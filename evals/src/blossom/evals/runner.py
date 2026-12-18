@@ -107,7 +107,9 @@ class CaseRunner:
         )
         while True:
             exchanges = await self._container.investigation.exchanges(case_id)
-            asked = next((item for item in exchanges if item.run_id == accepted.run_id), None)
+            asked = next(
+                (exchange for exchange in exchanges if exchange.run_id == accepted.run_id), None
+            )
             if asked is not None and asked.status not in ACTIVE_RUN_STATUSES:
                 return asked.answer
             await asyncio.sleep(POLL_INTERVAL_S)

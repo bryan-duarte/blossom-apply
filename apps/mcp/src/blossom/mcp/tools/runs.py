@@ -75,7 +75,9 @@ async def ask_agent(
     if not finished:
         return AgentRunResult(run_id=accepted.run_id, finished=False, message=STILL_RUNNING)
     exchanges = await container.investigation.exchanges(case_id)
-    answer = next((item.answer for item in exchanges if item.run_id == accepted.run_id), None)
+    answer = next(
+        (exchange.answer for exchange in exchanges if exchange.run_id == accepted.run_id), None
+    )
     return AgentRunResult(
         run_id=accepted.run_id,
         finished=True,

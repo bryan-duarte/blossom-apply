@@ -20,7 +20,7 @@ def _comparison(row: ModelComparisonRow) -> ModelComparison:
         dataset_version=row.dataset_version,
         case_count=row.case_count,
         judge_model=row.judge_model,
-        variants=[VariantSummary.model_validate(item) for item in row.summary[VARIANTS_KEY]],
+        variants=[VariantSummary.model_validate(variant) for variant in row.summary[VARIANTS_KEY]],
     )
 
 

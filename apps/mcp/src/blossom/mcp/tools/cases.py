@@ -88,7 +88,7 @@ async def find_cases(
     while scanned < MAX_CASES_SCANNED:
         page = await cases.queue(view == "done", queue_cursor, QUEUE_BATCH)
         scanned += len(page.items)
-        found.extend(CaseCard.of(item) for item in page.items if matches(item, view, risk, text))
+        found.extend(CaseCard.of(case) for case in page.items if matches(case, view, risk, text))
         queue_cursor = page.next_cursor
         if queue_cursor is None:
             break
