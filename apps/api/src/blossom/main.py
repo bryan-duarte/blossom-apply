@@ -16,6 +16,8 @@ from blossom.core.logging import configure_logging, get_logger
 from blossom.core.settings import get_demo_settings, get_settings
 
 REAPER_INTERVAL_S = 30
+# Every JSON body is small; the document upload sets its own, larger limit.
+MAX_BODY_BYTES = 256 * 1024
 EMBEDDING_BACKFILL_INTERVAL_S = 300
 
 logger = get_logger(__name__)
@@ -62,7 +64,7 @@ def create_app() -> FastAPI:
     settings = get_settings()
     get_demo_settings()  # Stop at start when the demo sign-in is not set up.
     configure_logging(settings.log_level)
-    app = FastAPI(title="Blossom refund review", lifespan=lifespan)
+    app = FastAPI(title="Blossom refund review", lifespan=lifespan, max_body_size=MAX_BODY_BYTES)
     app.state.limiter = limiter
     app.add_middleware(SlowAPIMiddleware)
     app.add_middleware(

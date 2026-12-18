@@ -19,6 +19,8 @@ The execution role needs these permissions:
 - `secretsmanager:GetSecretValue` on `arn:aws:secretsmanager:<REGION>:<ACCOUNT_ID>:secret:blossom-*`.
 - The usual image pull permissions (`ecr:GetAuthorizationToken`, `ecr:BatchGetImage`, `ecr:GetDownloadUrlForLayer`).
 
+Also cap the request body at the load balancer or WAF (for example a WAF size constraint of 3 MB on the body). The API refuses bodies over 256 KB, and document uploads over about 2 MB, but a cap in front stops a large upload before it reaches a task.
+
 ## Apply
 
 Run the commands from the repository root, in this order.
