@@ -10,6 +10,9 @@ from blossom.container import Container, build_container
 from blossom.core.logging import configure_logging
 from blossom.core.settings import McpSettings, get_settings
 from blossom.mcp.auth import CONTAINER_KEY, staff_token_verifier
+from blossom.mcp.resources import register_resources
+from blossom.mcp.tools.cases import register_case_tools
+from blossom.mcp.tools.policies import register_policy_tools
 from mcp.server.request_state import RequestStateSecurity
 
 SERVER_NAME = "blossom-analyst"
@@ -49,4 +52,7 @@ def build_server(settings: McpSettings) -> FastMCP:
         ),
     )
     mcp.custom_route("/health", methods=["GET"])(health)
+    register_case_tools(mcp)
+    register_policy_tools(mcp)
+    register_resources(mcp)
     return mcp

@@ -174,6 +174,9 @@ class PoliciesService:
     async def documents(self) -> list[PolicyDocumentView]:
         return await self._documents.list_documents()
 
+    async def document_sections(self, document_id: UUID) -> list[PolicyChunkView]:
+        return await self._documents.sections(document_id)
+
     async def search(self, query: str, top: int = DEFAULT_SEARCH_RESULTS) -> list[PolicyHit]:
         try:
             query_vector: list[float] | None = await self._embeddings.embed_query(query)

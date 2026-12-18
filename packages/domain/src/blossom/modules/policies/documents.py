@@ -7,6 +7,7 @@ from blossom.modules.policies.contract import (
     DocumentStatus,
     DocumentType,
     EmbeddedSection,
+    PolicyChunkView,
     PolicyDocumentView,
 )
 from blossom.modules.policies.models import PolicyChunk, PolicyDocument
@@ -131,6 +132,23 @@ class DocumentsRepository:
                 await session.execute(_document_views().where(PolicyDocument.id == document_id))
             ).first()
         return _view(row[0], row[1]) if row else None
+
+    async def sections(self, document_id: UUID) -> list[PolicyChunkView]:
+        async with self._sessions() as session:
+            rows = await session.execute(
+                select(
+                    PolicyChunk.id, PolicyDocument.title, PolicyChunk.heading, PolicyChunk.content
+                )
+                .join(PolicyDocument, PolicyDocument.id == PolicyChunk.document_id)
+                .where(PolicyChunk.document_id == document_id)
+                .order_by(PolicyChunk.ordinal)
+            )
+            return [
+                PolicyChunkView(
+                    chunk_id=chunk_id, document_title=title, heading=heading, content=content
+                )
+                for chunk_id, title, heading, content in rows
+            ]
 
 
 def _document_views() -> Select[PolicyDocument, int]:
