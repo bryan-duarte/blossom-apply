@@ -3,15 +3,16 @@ from psycopg.rows import dict_row
 from psycopg_pool import AsyncConnectionPool
 from pydantic import PostgresDsn
 
-MAX_POOL_SIZE = 10
+MIN_POOL_SIZE = 1
 
 
 class Checkpoints:
-    def __init__(self, url: PostgresDsn) -> None:
+    def __init__(self, url: PostgresDsn, max_pool_size: int) -> None:
         self._pool = AsyncConnectionPool(
             str(url),
             open=False,
-            max_size=MAX_POOL_SIZE,
+            min_size=MIN_POOL_SIZE,
+            max_size=max_pool_size,
             kwargs={"autocommit": True, "prepare_threshold": 0, "row_factory": dict_row},
         )
         self.saver = AsyncPostgresSaver(self._pool)  # type: ignore[arg-type]

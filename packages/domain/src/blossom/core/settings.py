@@ -1,7 +1,7 @@
 from functools import lru_cache
 from typing import Annotated
 
-from pydantic import BeforeValidator, Field, HttpUrl, PostgresDsn, SecretStr
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, HttpUrl, PostgresDsn, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ENV_CONFIG = SettingsConfigDict(env_file=".env", extra="ignore", frozen=True)
@@ -15,6 +15,13 @@ OptionalSecret = Annotated[SecretStr | None, BeforeValidator(_blank_to_none)]
 OptionalText = Annotated[str | None, BeforeValidator(_blank_to_none)]
 
 
+class PoolSize(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    size: int = Field(ge=1)
+    overflow: int = Field(ge=0)
+
+
 class DatabaseSettings(BaseSettings):
     model_config = ENV_CONFIG
 
@@ -24,6 +31,12 @@ class DatabaseSettings(BaseSettings):
     agent_ops_url: PostgresDsn = Field(alias="AGENT_OPS_DATABASE_URL")
     agents_url: PostgresDsn = Field(alias="AGENTS_DATABASE_URL")
     statement_timeout_ms: int = Field(5000, alias="DB_STATEMENT_TIMEOUT_MS", gt=0)
+    # Connections per process: app pools for each app engine, agent pools for each agent
+    # engine, plus the checkpoint pool and one LISTEN connection. Keep the total of every task
+    # under max_connections of the database, or put RDS Proxy or PgBouncer in front.
+    app_pool: PoolSize = Field(default_factory=lambda: PoolSize(size=5, overflow=5))
+    agent_pool: PoolSize = Field(default_factory=lambda: PoolSize(size=2, overflow=2))
+    checkpoint_pool_max: int = Field(4, alias="DB_CHECKPOINT_POOL_MAX", ge=1)
 
 
 class BedrockSettings(BaseSettings):
@@ -99,6 +112,7 @@ class WorkerSettings(BaseSettings):
     core_url: PostgresDsn = Field(alias="WORKER_CORE_DATABASE_URL")
     ops_url: PostgresDsn = Field(alias="WORKER_OPS_DATABASE_URL")
     statement_timeout_ms: int = Field(5000, alias="DB_STATEMENT_TIMEOUT_MS", gt=0)
+    pool: PoolSize = Field(default_factory=lambda: PoolSize(size=2, overflow=2))
     core_banking_url: HttpUrl = HttpUrl("http://core-banking-mock:8100")
     core_banking_timeout_s: float = Field(5.0, gt=0)
     log_level: str = "INFO"

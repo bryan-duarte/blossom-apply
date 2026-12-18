@@ -110,7 +110,7 @@ async def build_container(settings: Settings) -> Container:
     )
     run_events_listener = RunEventsListener(_plain_dsn(settings.db.ops_url))
     await run_events_listener.start()
-    checkpoints = Checkpoints(settings.db.agents_url)
+    checkpoints = Checkpoints(settings.db.agents_url, settings.db.checkpoint_pool_max)
     await checkpoints.open()
 
     jev_api_key = settings.jev.api_key.get_secret_value() if settings.jev.api_key else None
@@ -239,8 +239,8 @@ class WorkerContainer:
 
 
 def build_worker_container(settings: WorkerSettings) -> WorkerContainer:
-    core_engine = make_engine(str(settings.core_url), settings.statement_timeout_ms)
-    ops_engine = make_engine(str(settings.ops_url), settings.statement_timeout_ms)
+    core_engine = make_engine(str(settings.core_url), settings.statement_timeout_ms, settings.pool)
+    ops_engine = make_engine(str(settings.ops_url), settings.statement_timeout_ms, settings.pool)
     core_sessions = session_factory(core_engine)
     ops_sessions = session_factory(ops_engine)
     ops_unit_of_work = UnitOfWork(ops_sessions)
