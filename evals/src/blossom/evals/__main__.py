@@ -2,15 +2,24 @@ import argparse
 import asyncio
 import sys
 
+from blossom.container import Container, build_container
+from blossom.core.errors import DomainError
 from blossom.core.logging import configure_logging
-from blossom.core.settings import EvalSettings, eval_settings
-from blossom.evals.dataset import balance_problems, count_by_category, load_dataset
+from blossom.core.messages import message_for
+from blossom.core.settings import EvalSettings, eval_settings, get_settings
+from blossom.evals import candidates as candidate_review
+from blossom.evals.dataset import (
+    FEEDBACK_FILE,
+    balance_problems,
+    count_by_category,
+    load_dataset,
+)
 from blossom.evals.errors import DatasetError
 from blossom.evals.eval_database import reset_eval_databases
 from blossom.evals.evaluate import run_dataset
 from blossom.evals.report import render_report, write_report
 from blossom.evals.schemas import RunReport
-from blossom.modules.eval_feedback.contract import GoldenCase, GoldenCategory
+from blossom.modules.eval_feedback.contract import GoldenCase, GoldenCategory, Verdict
 
 EXIT_FAILED = 1
 DEFAULT_CONCURRENCY = 4
@@ -58,6 +67,39 @@ def run(arguments: argparse.Namespace) -> int:
     return 0 if report.pass_rate >= threshold else EXIT_FAILED
 
 
+async def review_candidates(arguments: argparse.Namespace) -> list[str]:
+    container = await build_container(get_settings())
+    try:
+        return await _candidate_action(container, arguments)
+    finally:
+        await container.close()
+
+
+async def _candidate_action(container: Container, arguments: argparse.Namespace) -> list[str]:
+    action = arguments.candidate_action
+    if action == "list":
+        return await candidate_review.list_pending(container)
+    if action == "export":
+        exported = await candidate_review.export(container)
+        return [f"exported {exported} new cases to {FEEDBACK_FILE}"]
+    verdict = Verdict(action)
+    line = await candidate_review.resolve(
+        container, arguments.staff_id, arguments.candidate_id, verdict
+    )
+    return [line]
+
+
+def candidates(arguments: argparse.Namespace) -> int:
+    configure_logging(RUN_LOG_LEVEL)
+    try:
+        lines = asyncio.run(review_candidates(arguments))
+    except DomainError as exc:
+        print(message_for(exc.code), file=sys.stderr)
+        return EXIT_FAILED
+    print("\n".join(lines) or "no candidates wait for a review")
+    return 0
+
+
 def add_selection_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--category", action="append", choices=[c.value for c in GoldenCategory])
     parser.add_argument("--cases", type=int, help="run only the first N cases")
@@ -74,6 +116,8 @@ def build_parser() -> argparse.ArgumentParser:
     add_selection_arguments(run_parser)
     run_parser.add_argument("--threshold", type=float, help="pass rate to reach, 0 to 1")
     run_parser.set_defaults(handler=run)
+    candidate_review.add_candidate_commands(commands)
+    commands.choices["candidates"].set_defaults(handler=candidates)
     return parser
 
 

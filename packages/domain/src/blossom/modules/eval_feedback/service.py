@@ -1,13 +1,20 @@
 from datetime import timedelta
 from uuid import UUID
 
+from blossom.core.actor import Actor, ActorRole
+from blossom.core.errors import Forbidden
 from blossom.core.logging import get_logger
 from blossom.core.messages import message_for
 from blossom.modules.ai_usage.client import AiUsageClient, TokenCounts, anthropic_usage
 from blossom.modules.ai_usage.contract import AiStep, NewAiUsage
 from blossom.modules.cases.client import CasesClient
+from blossom.modules.eval_feedback.contract import CandidateStatus, CandidateView, Verdict
 from blossom.modules.eval_feedback.drafter import GoldenCaseDrafter
-from blossom.modules.eval_feedback.errors import DrafterUnavailable
+from blossom.modules.eval_feedback.errors import (
+    CandidateNotFound,
+    CandidateNotReviewable,
+    DrafterUnavailable,
+)
 from blossom.modules.eval_feedback.repository import EvalCandidatesRepository
 from blossom.modules.eval_feedback.schemas import DraftJob, DraftOutcome
 from blossom.modules.eval_feedback.world import golden_case, posting_refs
@@ -49,6 +56,30 @@ class EvalFeedbackService:
             return False
         await self._draft(job)
         return True
+
+    async def pending(self) -> list[CandidateView]:
+        return await self._repository.with_status(CandidateStatus.PENDING_REVIEW)
+
+    async def resolve(self, actor: Actor, candidate_id: UUID, verdict: Verdict) -> CandidateView:
+        if actor.role is not ActorRole.SUPERVISOR:
+            raise Forbidden("supervisor_only")
+        resolved = await self._repository.resolve(candidate_id, verdict, actor.id)
+        if resolved is not None:
+            logger.info(
+                "eval_candidate_resolved",
+                extra={"candidate_id": str(candidate_id), "verdict": verdict},
+            )
+            return resolved
+        if await self._repository.find(candidate_id) is None:
+            raise CandidateNotFound()
+        raise CandidateNotReviewable()
+
+    async def accepted_for_export(self) -> list[CandidateView]:
+        return await self._repository.accepted_not_exported()
+
+    async def mark_exported(self, candidate_ids: list[UUID]) -> None:
+        if candidate_ids:
+            await self._repository.mark_exported(candidate_ids)
 
     async def _draft(self, job: DraftJob) -> None:
         case = await self._cases.find(job.case_id)

@@ -1,8 +1,10 @@
 # Common tasks. Run `make help` to list them.
 PY_TYPED := packages/domain/src apps/api/src apps/worker/src evals/src
+# Python tasks that read the main databases from your machine: the compose host becomes localhost.
+HOST_DB_ENV = $(shell sed -n 's/@postgres:5432/@localhost:5432/p' .env 2>/dev/null)
 
 .PHONY: help install up down lint typecheck format-check build api-client check-api-client check \
-	eval-db evals evals-validate
+	eval-db evals evals-validate candidates
 
 help: ## List the tasks
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-18s %s\n", $$1, $$2}'
@@ -51,3 +53,6 @@ evals: eval-db ## Paid: run the golden cases through the full pipeline and print
 
 evals-validate: ## Check the golden dataset files (no paid call)
 	uv run blossom-evals validate
+
+candidates: ## Review eval candidates: ARGS="list", "accept <id> --as S02", "discard ...", "export"
+	env $(HOST_DB_ENV) uv run blossom-evals candidates $(ARGS)
