@@ -24,6 +24,7 @@ from blossom.modules.conversations.service import ConversationsService
 from blossom.modules.decisions.client import DecisionCommands
 from blossom.modules.decisions.repository import DecisionsRepository
 from blossom.modules.decisions.service import DecisionsService
+from blossom.modules.eval_feedback.repository import EvalCandidatesRepository
 from blossom.modules.guardrails.service import GuardrailsService
 from blossom.modules.idempotency.service import IdempotencyService
 from blossom.modules.intake.client import IntakeCommands
@@ -197,6 +198,7 @@ async def build_container(settings: Settings) -> Container:
         audit,
         decisions_repository,
         refunds_repository,
+        EvalCandidatesRepository(ops_sessions),
     )
     return Container(
         conversations=conversations,
