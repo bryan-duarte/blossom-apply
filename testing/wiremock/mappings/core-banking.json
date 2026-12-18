@@ -44,6 +44,34 @@
       "response": { "status": 404, "jsonBody": { "detail": "member_not_found" } }
     },
     {
+      "name": "core banking: a refund that posts",
+      "request": { "method": "POST", "urlPath": "/lanes/ok/core-banking/refunds" },
+      "response": {
+        "status": 201,
+        "headers": { "Content-Type": "application/json" },
+        "jsonBody": {
+          "idem_key": "{{jsonPath request.body '$.idem_key'}}",
+          "transaction_id": 900001,
+          "posted_at": "2026-12-18T10:00:00Z"
+        },
+        "transformers": ["response-template"]
+      }
+    },
+    {
+      "name": "core banking: a refund that already posted",
+      "request": { "method": "GET", "urlPathPattern": "/lanes/ok/core-banking/refunds/[0-9a-f-]+" },
+      "response": {
+        "status": 200,
+        "headers": { "Content-Type": "application/json" },
+        "jsonBody": {
+          "idem_key": "{{request.pathSegments.[4]}}",
+          "transaction_id": 900001,
+          "posted_at": "2026-12-18T10:00:00Z"
+        },
+        "transformers": ["response-template"]
+      }
+    },
+    {
       "name": "core banking: a refund that core banking refuses",
       "request": { "method": "POST", "urlPath": "/lanes/refused/core-banking/refunds" },
       "response": { "status": 422, "jsonBody": { "detail": "amount_over_limit" } }

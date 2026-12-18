@@ -46,6 +46,7 @@ class ContainerEnvironment:
                 "app_rw": migration.app_db_password.get_secret_value(),
                 "agent_ro": migration.agent_ro_db_password.get_secret_value(),
                 "agent_writer": migration.agent_writer_db_password.get_secret_value(),
+                "refund_worker": migration.refund_worker_db_password.get_secret_value(),
             },
         )
 
