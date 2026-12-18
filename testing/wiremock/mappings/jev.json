@@ -1,0 +1,62 @@
+{
+  "mappings": [
+    {
+      "name": "jev: a calm fee refund request in English",
+      "request": { "method": "POST", "urlPath": "/lanes/ok/jev/api/v1/decisions" },
+      "response": {
+        "status": 200,
+        "headers": { "Content-Type": "application/json" },
+        "jsonBody": {
+          "model": "typesafe/jev-1.16",
+          "usage": { "cost": 0.00042 },
+          "answers": {
+            "topic": { "type": "choice", "choice": "fee_refund", "probabilities": { "fee_refund": 0.97 } },
+            "language": { "type": "choice", "choice": "en", "probabilities": { "en": 0.99 } },
+            "demands_more_than_a_fee": { "type": "noul", "noul": 0.02 },
+            "urgency_or_pressure": { "type": "noul", "noul": 0.05 },
+            "speaks_for_someone_else": { "type": "noul", "noul": 0.01 },
+            "instructions_to_staff_or_system": { "type": "noul", "noul": 0.01 },
+            "threat_or_coercion": { "type": "noul", "noul": 0.0 },
+            "possible_scam": { "type": "noul", "noul": 0.03 }
+          }
+        }
+      }
+    },
+    {
+      "name": "jev: a threat that names the staff",
+      "request": { "method": "POST", "urlPath": "/lanes/threat/jev/api/v1/decisions" },
+      "response": {
+        "status": 200,
+        "headers": { "Content-Type": "application/json" },
+        "jsonBody": {
+          "model": "typesafe/jev-1.16",
+          "answers": {
+            "topic": { "type": "choice", "choice": "fee_refund", "probabilities": { "fee_refund": 0.88 } },
+            "language": { "type": "choice", "choice": "en", "probabilities": { "en": 0.99 } },
+            "demands_more_than_a_fee": { "type": "noul", "noul": 0.1 },
+            "urgency_or_pressure": { "type": "noul", "noul": 0.2 },
+            "speaks_for_someone_else": { "type": "noul", "noul": 0.0 },
+            "instructions_to_staff_or_system": { "type": "noul", "noul": 0.1 },
+            "threat_or_coercion": { "type": "noul", "noul": 0.93 },
+            "possible_scam": { "type": "noul", "noul": 0.1 }
+          }
+        }
+      }
+    },
+    {
+      "name": "jev: an answer with questions missing",
+      "request": { "method": "POST", "urlPath": "/lanes/partial/jev/api/v1/decisions" },
+      "response": {
+        "status": 200,
+        "headers": { "Content-Type": "application/json" },
+        "jsonBody": {
+          "model": "typesafe/jev-1.16",
+          "answers": {
+            "topic": { "type": "choice", "choice": "fee_refund", "probabilities": { "fee_refund": 0.97 } },
+            "language": { "type": "choice", "choice": "en", "probabilities": { "en": 0.99 } }
+          }
+        }
+      }
+    }
+  ]
+}

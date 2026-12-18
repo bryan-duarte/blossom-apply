@@ -1,0 +1,19 @@
+{
+  "mappings": [
+    {
+      "name": "any host: a server error",
+      "request": { "urlPathPattern": "/lanes/server-error/.*" },
+      "response": { "status": 500, "body": "internal error" }
+    },
+    {
+      "name": "any host: a success with a body of the wrong shape",
+      "request": { "urlPathPattern": "/lanes/malformed/.*" },
+      "response": { "status": 200, "headers": { "Content-Type": "application/json" }, "body": "{\"unexpected\": true" }
+    },
+    {
+      "name": "any host: the connection drops",
+      "request": { "urlPathPattern": "/lanes/connection-reset/.*" },
+      "response": { "fault": "CONNECTION_RESET_BY_PEER" }
+    }
+  ]
+}

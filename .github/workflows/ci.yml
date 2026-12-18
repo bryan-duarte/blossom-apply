@@ -1,0 +1,54 @@
+# The quality gates and the test tiers of TESTS.md, on each pull request and each push to main.
+# No secret is used: no job calls a paid model. The e2e tier and the evals stay on the developer machine.
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Checks (lint, types, build, API client)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      # The settings load .env; the example values are the dev-only defaults.
+      - run: cp .env.example .env
+      - run: make install
+      - run: make check
+
+  tests:
+    name: Tests (unit, integration, API)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - run: cp .env.example .env
+      - run: uv sync
+      - run: make test
+      # Starts the Compose postgres and wiremock services, then runs the integration tier.
+      - run: make test-integration
+      - name: Show the container logs
+        if: failure()
+        run: docker compose --profile test logs postgres wiremock

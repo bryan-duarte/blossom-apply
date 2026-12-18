@@ -1,0 +1,23 @@
+# Shared test code: the pytest plugin, its fixtures and the helpers that put test data in place.
+[project]
+name = "blossom-testkit"
+version = "0.1.0"
+description = "Blossom refund review: pytest plugin and shared test helpers"
+requires-python = ">=3.12"
+dependencies = [
+    "blossom-domain",
+    "pytest>=9.0.0",
+]
+
+[project.entry-points.pytest11]
+blossom = "blossom_testkit.plugin"
+
+[tool.uv.sources]
+blossom-domain = { workspace = true }
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/blossom_testkit"]

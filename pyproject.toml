@@ -17,7 +17,10 @@ dev = [
     "boto3>=1.43.117",
     "import-linter>=2.18",
     "mypy>=2.5.0",
+    "blossom-testkit",
     "pre-commit>=4.7.0",
+    "pytest>=9.0.0",
+    "pytest-timeout>=2.4.0",
     "ruff>=0.17.8",
 ]
 
@@ -33,6 +36,7 @@ members = [
     "packages/db",
     "evals",
     "apps/mcp",
+    "packages/testkit",
 ]
 
 [tool.uv.sources]
@@ -43,6 +47,14 @@ blossom-db = { workspace = true }
 blossom-evals = { workspace = true }
 blossom-mcp = { workspace = true }
 core-banking-mock = { workspace = true }
+blossom-testkit = { workspace = true }
+
+# Tiers and rules: TESTS.md. The blossom_testkit plugin gives the fixtures and the markers.
+[tool.pytest.ini_options]
+testpaths = ["packages", "apps"]
+addopts = ["--import-mode=importlib", "--strict-markers", "-p", "no:asyncio"]
+python_files = ["test_*.py"]
+timeout = 120
 
 [tool.ruff]
 line-length = 100
@@ -53,7 +65,7 @@ extend-exclude = ["packages/db/migrations"]
 select = ["E", "F", "I", "UP", "B", "ASYNC", "SIM", "RUF"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["blossom", "core_banking_mock"]
+known-first-party = ["blossom", "blossom_testkit", "core_banking_mock"]
 
 [tool.mypy]
 python_version = "3.12"
@@ -67,6 +79,7 @@ mypy_path = [
     "apps/core-banking-mock",
     "evals/src",
     "apps/mcp/src",
+    "packages/testkit/src",
 ]
 
 [[tool.mypy.overrides]]

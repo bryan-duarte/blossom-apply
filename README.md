@@ -263,17 +263,19 @@ The brief asks for `frontend/` and `backend/`. This repo is a monorepo with one 
 ```bash
 make install         # uv sync + pnpm install
 make check           # ruff, mypy, import-linter, ESLint, Prettier, tsc and the build
+make test            # unit tests: the refund rules and the decision policy
+make test-integration # data queries, core banking, screening and the decision API on Postgres and WireMock
 make evals           # paid: the golden set through the full pipeline, prints the pass rate
 make compare-models  # paid: the model mix against Sonnet 5.5 only, shown on /advanced
 make e2e             # Playwright and MCP checks against the running stack
 make help            # every task
 ```
 
+The test tiers and their rules are in [TESTS.md](TESTS.md). CI (`.github/workflows/ci.yml`) runs `make check`, `make test` and `make test-integration` on each pull request.
+
 Install the git hooks once with `uv run pre-commit install`. After you change an API schema, run `make api-client` and commit the generated types; `make check` fails if they are out of date.
 
 ## What is still missing
 
-- No Python unit tests yet for the data queries and the decision rules, and no API test. The rules are covered today by the evals and the Playwright tests.
-- No CI workflow. The same gates run in pre-commit and `make check`.
 - No public URL and no demo video in the repo. The AWS task definitions exist, but the load balancer and database are not scripted.
 - LangSmith keys are in `.env.example` but tracing is not wired in.

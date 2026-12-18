@@ -1,0 +1,52 @@
+{
+  "mappings": [
+    {
+      "name": "core banking: a member in good standing",
+      "request": { "method": "GET", "urlPathPattern": "/lanes/ok/core-banking/members/[0-9]+/profile" },
+      "response": {
+        "status": 200,
+        "headers": { "Content-Type": "application/json" },
+        "jsonBody": {
+          "member_id": "{{request.pathSegments.[4]}}",
+          "name": "Ana Torres",
+          "email": "ana@example.test",
+          "phone": "+1 555 0100",
+          "member_since": "2019-04-02",
+          "in_good_standing": true,
+          "unpaid_debts": "0.00",
+          "fraud_flag": false
+        },
+        "transformers": ["response-template"]
+      }
+    },
+    {
+      "name": "core banking: a member with a fraud flag and unpaid debts",
+      "request": { "method": "GET", "urlPathPattern": "/lanes/flagged/core-banking/members/[0-9]+/profile" },
+      "response": {
+        "status": 200,
+        "headers": { "Content-Type": "application/json" },
+        "jsonBody": {
+          "member_id": "{{request.pathSegments.[4]}}",
+          "name": "Luis Paredes",
+          "email": "luis@example.test",
+          "phone": "+1 555 0101",
+          "member_since": "2024-11-20",
+          "in_good_standing": false,
+          "unpaid_debts": "42.50",
+          "fraud_flag": true
+        },
+        "transformers": ["response-template"]
+      }
+    },
+    {
+      "name": "core banking: a member id that does not exist",
+      "request": { "method": "GET", "urlPathPattern": "/lanes/not-found/core-banking/members/[0-9]+/profile" },
+      "response": { "status": 404, "jsonBody": { "detail": "member_not_found" } }
+    },
+    {
+      "name": "core banking: a refund that core banking refuses",
+      "request": { "method": "POST", "urlPath": "/lanes/refused/core-banking/refunds" },
+      "response": { "status": 422, "jsonBody": { "detail": "amount_over_limit" } }
+    }
+  ]
+}
