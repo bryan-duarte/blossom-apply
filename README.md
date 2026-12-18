@@ -260,28 +260,35 @@ Locally everything runs in Docker Compose. The plan originally was to deploy thi
 ```mermaid
 flowchart LR
     U([Luis and Ana]) --> WEB[Web<br/>React app]
-    U --> API[API<br/>FastAPI]
-    AG([Staff AI agents]) --> MCP[MCP server]
-    API --> PG[(Postgres 17 + pgvector<br/>core, ops, agents<br/>on a Railway volume)]
-    MCP --> PG
-    W[Refund worker] --> PG
-    MG[Migrate<br/>runs once per deploy] --> PG
-    API & W & MCP --> CB[Core banking mock<br/>private network only]
-    API --> BR[Bedrock<br/>Guardrails, Titan embeddings]
-    API --> AN[Anthropic API<br/>Haiku, Sonnet]
-    API --> OR[OpenRouter<br/>Jev]
-    API & W & MCP --> LS[LangSmith<br/>traces]
-    RV[Railway variables] -.-> API & W & MCP & MG
+    AG([Staff AI agents]) --> MCP
+
+    subgraph RW [Railway project]
+        WEB --> API[API<br/>FastAPI]
+        MCP[MCP server]
+        W[Refund worker]
+        MG[Migrate<br/>one-time job]
+        API & MCP & W & MG --> PG[(Postgres 17<br/>pgvector)]
+        API & MCP & W --> CB[Core banking<br/>mock]
+    end
+
+    subgraph AI [AI services]
+        AN[Anthropic<br/>Haiku, Sonnet]
+        OR[OpenRouter<br/>Jev]
+        BR[Bedrock<br/>Guardrails, Titan]
+        LS[LangSmith<br/>traces]
+    end
+
+    API & MCP --> AI
 
     classDef navy fill:#001D3D,stroke:#001D3D,color:#FFFFFF
     classDef clay fill:#EFEEED,stroke:#001D3D,color:#001D3D
     classDef terra fill:#DC634B,stroke:#DC634B,color:#FFFFFF
     class API,MCP,W,MG navy
-    class PG,WEB,CB,RV clay
+    class PG,WEB,CB clay
     class BR,AN,OR,LS terra
 ```
 
-Railway gives each public service (web, API, MCP server) an HTTPS domain. The other services talk on the Railway private network. Railway cannot mount the Postgres init folder, so [infra/postgres/Dockerfile](infra/postgres/Dockerfile) builds the init scripts into the image.
+Railway gives each public service (web, API, MCP server) an HTTPS domain. The other services talk on the Railway private network. Postgres keeps the core, ops and agents databases on a Railway volume, and the secrets are Railway variables. Railway cannot mount the Postgres init folder, so [infra/postgres/Dockerfile](infra/postgres/Dockerfile) builds the init scripts into the image.
 
 ### The original AWS plan
 
