@@ -26,6 +26,7 @@ class NewMessage(BaseModel):
 
     subject: str = Field(min_length=1, max_length=SUBJECT_MAX_CHARS)
     body: str = Field(min_length=1, max_length=BODY_MAX_CHARS)
+    transaction_id: int | None = Field(default=None, gt=0)
 
 
 class ConversationMessage(BaseModel):
@@ -45,6 +46,7 @@ class ConversationRecord(BaseModel):
     subject: str
     status: ConversationStatus
     created_at: datetime
+    transaction_id: int | None
 
 
 class OpenConversation(BaseModel):
@@ -73,6 +75,7 @@ class MemberConversationSummary(BaseModel):
     subject: str
     step: MemberStatusStep
     created_at: datetime
+    transaction_id: int | None
 
 
 class MemberConversation(MemberConversationSummary):

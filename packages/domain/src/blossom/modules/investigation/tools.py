@@ -69,8 +69,8 @@ class InvestigationTools:
             self._tool(self.get_case, "Read the masked member message, topic and language."),
             self._tool(
                 self.list_fee_day_transactions,
-                "Find the fee in the 30 days before the message and list that day's "
-                "transactions in posting order.",
+                "Find the fee the member chose, or else the latest fee in the 30 days before "
+                "the message, and list that day's transactions in posting order.",
             ),
             self._tool(self.get_refund_history, "List the fee refunds of the last 12 months."),
             self._tool(

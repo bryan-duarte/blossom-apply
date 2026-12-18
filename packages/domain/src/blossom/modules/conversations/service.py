@@ -27,6 +27,7 @@ def _summary(conversation: ConversationRecord) -> MemberConversationSummary:
         subject=conversation.subject,
         step=STEP_BY_STATUS[conversation.status],
         created_at=conversation.created_at,
+        transaction_id=conversation.transaction_id,
     )
 
 

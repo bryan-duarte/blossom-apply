@@ -10,9 +10,25 @@ from blossom.contracts.conversations import (
     NewMessage,
     OpenConversation,
 )
-from blossom.core.db.core_schema import Account, Conversation, Message
+from blossom.core.db.core_schema import Account, Conversation, Message, SubAccount, Transaction
+from blossom.modules.conversations.errors import TransactionNotFound
 
 ACCOUNT_HINT_DIGITS = 4
+
+
+async def _check_own_charge(session: AsyncSession, member_id: int, transaction_id: int) -> None:
+    charge = await session.scalar(
+        select(Transaction.id)
+        .join(SubAccount, SubAccount.id == Transaction.sub_account_id)
+        .join(Account, Account.id == SubAccount.account_id)
+        .where(
+            Transaction.id == transaction_id,
+            Account.member_id == member_id,
+            Transaction.amount < 0,
+        )
+    )
+    if charge is None:
+        raise TransactionNotFound()
 
 
 class ConversationsRepository:
@@ -21,6 +37,8 @@ class ConversationsRepository:
 
     async def create(self, member_id: int, message: NewMessage, sent_at: datetime) -> int:
         async with self._sessions.begin() as session:
+            if message.transaction_id is not None:
+                await _check_own_charge(session, member_id, message.transaction_id)
             created = await session.execute(
                 insert(Conversation)
                 .values(
@@ -28,6 +46,7 @@ class ConversationsRepository:
                     subject=message.subject,
                     status=ConversationStatus.WAITING_FOR_BANK,
                     created_at=sent_at,
+                    transaction_id=message.transaction_id,
                 )
                 .returning(Conversation.id)
             )

@@ -50,12 +50,11 @@ class RefundFactsBuilder:
             asked_on = await queries.message_date(session, case.conversation_id)
             if asked_on is None:
                 raise CaseNotReadyForFacts()
+            chosen = await queries.chosen_fee(session, case.conversation_id, patterns)
+            first_day = chosen.date if chosen else asked_on - timedelta(days=FEE_LOOKBACK_DAYS)
+            last_day = chosen.date if chosen else asked_on
             candidates = await queries.fee_candidates(
-                session,
-                case.member_id,
-                asked_on - timedelta(days=FEE_LOOKBACK_DAYS),
-                asked_on,
-                patterns,
+                session, case.member_id, first_day, last_day, patterns
             )
             fee_day = candidates[-1].date if candidates else None
             fees = [fee for fee in candidates if fee.date == fee_day]

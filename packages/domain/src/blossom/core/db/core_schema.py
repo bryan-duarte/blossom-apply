@@ -19,6 +19,7 @@ class Conversation(CoreBase):
     subject: Mapped[str] = mapped_column(String(200))
     status: Mapped[str] = mapped_column(String(32))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    transaction_id: Mapped[int | None] = mapped_column(ForeignKey("transactions.id"))
 
 
 class Message(CoreBase):

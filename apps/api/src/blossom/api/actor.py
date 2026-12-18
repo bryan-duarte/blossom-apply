@@ -3,7 +3,9 @@ from typing import Annotated
 
 from fastapi import Depends, Header, Query, Request
 
+from blossom.api.deps import container_of
 from blossom.contracts.actor import HEADER_ROLES, Actor, ActorRole
+from blossom.contracts.staff import StaffRole
 from blossom.core.errors import Forbidden, Unauthorized
 
 MEMBER_ID_PATTERN = re.compile(r"^\d{1,9}$")
@@ -21,21 +23,34 @@ def parse_actor(role: str | None, actor_id: str | None) -> Actor:
     return Actor(role=actor_role, id=actor_id)
 
 
+async def with_staff_role(request: Request, actor: Actor) -> Actor:
+    """Staff roles live in the database, so an admin can change them."""
+    if not actor.is_staff:
+        return actor
+    staff = await container_of(request).staff.find(actor.id)
+    if staff is None:
+        raise Unauthorized("unknown_actor")
+    if staff.role is StaffRole.NO_ACCESS:
+        raise Forbidden("no_access")
+    return Actor(role=ActorRole(staff.role), id=actor.id)
+
+
 async def current_actor(
     request: Request,
     x_actor_role: Annotated[str | None, Header()] = None,
     x_actor_id: Annotated[str | None, Header()] = None,
 ) -> Actor:
-    actor = parse_actor(x_actor_role, x_actor_id)
+    actor = await with_staff_role(request, parse_actor(x_actor_role, x_actor_id))
     request.state.actor = actor
     return actor
 
 
 async def stream_actor(
+    request: Request,
     role: Annotated[str | None, Query()] = None,
     actor_id: Annotated[str | None, Query(alias="id")] = None,
 ) -> Actor:
-    return parse_actor(role, actor_id)
+    return await with_staff_role(request, parse_actor(role, actor_id))
 
 
 async def require_member(actor: Annotated[Actor, Depends(current_actor)]) -> Actor:

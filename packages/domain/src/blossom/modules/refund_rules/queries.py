@@ -63,6 +63,17 @@ async def message_date(session: AsyncSession, conversation_id: int) -> date | No
     return created_at.date() if created_at else None
 
 
+async def chosen_fee(
+    session: AsyncSession, conversation_id: int, patterns: list[str]
+) -> TransactionView | None:
+    row = await session.scalar(
+        select(Transaction)
+        .join(Conversation, Conversation.transaction_id == Transaction.id)
+        .where(Conversation.id == conversation_id, fee_filter(patterns))
+    )
+    return _view(row, patterns) if row else None
+
+
 async def fee_candidates(
     session: AsyncSession, member_id: int, first_day: date, last_day: date, patterns: list[str]
 ) -> list[TransactionView]:
