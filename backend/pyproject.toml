@@ -90,5 +90,5 @@ forbidden_modules = ["blossom.modules"]
 allow_indirect_imports = true
 
 [[tool.mypy.overrides]]
-module = ["asyncpg", "asyncpg.*", "aiobotocore.*", "botocore.*", "pypdf.*"]
+module = ["asyncpg", "asyncpg.*", "aiobotocore.*", "botocore.*", "boto3", "boto3.*", "pypdf.*"]
 ignore_missing_imports = true
