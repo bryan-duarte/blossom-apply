@@ -11,6 +11,7 @@ from blossom.core.messages import message_for
 from blossom.modules.investigation.contract import (
     ACTIVE_RUN_STATUSES,
     RunKind,
+    RunOutcome,
     RunRecord,
     RunStatus,
     RunSummary,
@@ -41,6 +42,7 @@ def summary_of(run: RunRecord) -> RunSummary:
         is_active=run.status in ACTIVE_RUN_STATUSES,
         question=run.question,
         outcome_reason=message_for(run.outcome_reason_code) if run.outcome_reason_code else None,
+        outcome_note=run.outcome_note,
         started_at=run.created_at,
         finished_at=run.finished_at,
     )
@@ -95,13 +97,16 @@ class RunsRepository:
             except Exception:
                 logger.exception("heartbeat_failed", extra={"run_id": str(run_id)})
 
-    async def finish(
-        self, session: AsyncSession, run_id: UUID, status: RunStatus, reason_code: str | None
-    ) -> bool:
+    async def finish(self, session: AsyncSession, run_id: UUID, outcome: RunOutcome) -> bool:
         finished = await session.scalar(
             update(AgentRun)
             .where(AgentRun.id == run_id, AgentRun.status.in_(ACTIVE_STATUS_VALUES))
-            .values(status=status, outcome_reason_code=reason_code, finished_at=func.now())
+            .values(
+                status=outcome.status,
+                outcome_reason_code=outcome.reason_code,
+                outcome_note=outcome.note,
+                finished_at=func.now(),
+            )
             .returning(AgentRun.id)
         )
         return finished is not None

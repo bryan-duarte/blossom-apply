@@ -20,6 +20,7 @@ class AgentRun(OpsBase):
     actor_id: Mapped[str] = mapped_column(String(32))
     question: Mapped[str | None] = mapped_column(Text)
     outcome_reason_code: Mapped[str | None] = mapped_column(String(64))
+    outcome_note: Mapped[str | None] = mapped_column(Text)
     lease_expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

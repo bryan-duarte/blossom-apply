@@ -2886,6 +2886,18 @@
             ],
             "title": "Outcome Reason"
           },
+          "outcome_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outcome Note",
+            "description": "The note of the assistant for the team member on a hand-off."
+          },
           "started_at": {
             "type": "string",
             "format": "date-time",

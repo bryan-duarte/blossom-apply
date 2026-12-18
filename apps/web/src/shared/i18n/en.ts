@@ -119,6 +119,7 @@ export const en = {
   'case.noRequest': 'There is no request to decide yet.',
   'case.whyPerson': 'Why a person must look',
   'case.needsPerson': 'This case needs a person.',
+  'case.assistantNote': 'Note from the assistant:',
   'case.runAgain': 'Run the assistant again',
   'case.runAgainHint': 'The assistant reads the case again with the current rules.',
   'case.done': 'Done',

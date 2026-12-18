@@ -870,6 +870,11 @@ export interface components {
             /** Outcome Reason */
             outcome_reason: string | null;
             /**
+             * Outcome Note
+             * @description The note of the assistant for the team member on a hand-off.
+             */
+            outcome_note?: string | null;
+            /**
              * Started At
              * Format: date-time
              */

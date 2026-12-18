@@ -6,6 +6,7 @@ from langchain_core.tools import BaseTool, StructuredTool
 from pydantic import BaseModel, Field
 
 from blossom.core.messages import message_for
+from blossom.core.redaction import redact
 from blossom.modules.cases.client import CasesClient
 from blossom.modules.investigation.contract import RunOutcome, RunStatus
 from blossom.modules.investigation.outcomes import RunOutcomes
@@ -219,7 +220,12 @@ class InvestigationTools:
     ) -> str:
         _, run_id = _run_ids(runtime)
         self._outcomes.record(
-            run_id, RunOutcome(status=RunStatus.HANDED_OFF, reason_code=f"handoff_{reason_code}")
+            run_id,
+            RunOutcome(
+                status=RunStatus.HANDED_OFF,
+                reason_code=f"handoff_{reason_code}",
+                note=redact(note.strip()) or None,
+            ),
         )
         return "Handed off. A team member will review the case."
 

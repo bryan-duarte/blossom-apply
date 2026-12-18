@@ -147,21 +147,20 @@ class AgentRunner:
             payload={
                 "status": outcome.status,
                 "reason": message_for(outcome.reason_code) if outcome.reason_code else None,
+                "note": outcome.note,
             },
         )
 
     async def _finish(self, run: RunRecord, outcome: RunOutcome) -> bool:
         try:
             async with self._unit_of_work.transaction() as session:
-                finished = await self._runs.finish(
-                    session, run.id, outcome.status, outcome.reason_code
-                )
+                finished = await self._runs.finish(session, run.id, outcome)
                 for target in _case_targets(run, outcome) if finished else []:
                     await self._cases.move(session, run.case_id, target, outcome.reason_code)
         except Conflict:
             logger.warning("case_not_moved_after_run", extra={"run_id": str(run.id)})
             async with self._unit_of_work.transaction() as session:
-                return await self._runs.finish(session, run.id, outcome.status, outcome.reason_code)
+                return await self._runs.finish(session, run.id, outcome)
         return finished
 
 
