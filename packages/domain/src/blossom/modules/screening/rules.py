@@ -4,6 +4,7 @@ from blossom.contracts.screening import RiskLevel, RiskReason, ScreeningInput
 from blossom.modules.screening.questions import (
     DEMANDS_MORE_THAN_A_FEE,
     INSTRUCTIONS_TO_STAFF_OR_SYSTEM,
+    POSSIBLE_SCAM,
     SPEAKS_FOR_SOMEONE_ELSE,
     THREAT_OR_COERCION,
     URGENCY_OR_PRESSURE,
@@ -53,10 +54,17 @@ def s05_third_party(screening: ScreeningInput) -> RiskReason | None:
     return RiskReason(rule_id="S05", level=RiskLevel.REVIEW, reason_code="speaks_for_someone_else")
 
 
+def s06_possible_scam(screening: ScreeningInput) -> RiskReason | None:
+    if _signal(screening, POSSIBLE_SCAM) < HARD_SIGNAL_THRESHOLD:
+        return None
+    return RiskReason(rule_id="S06", level=RiskLevel.HIGH, reason_code="possible_scam")
+
+
 RULES: tuple[Rule, ...] = (
     s01_injection,
     s02_instructions_to_staff,
     s03_threat,
     s04_pressure_or_amount,
     s05_third_party,
+    s06_possible_scam,
 )
