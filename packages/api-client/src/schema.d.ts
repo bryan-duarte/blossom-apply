@@ -38,6 +38,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/runs/{run_id}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Run Events */
+        get: operations["run_events_runs__run_id__events_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/member/conversations": {
         parameters: {
             query?: never;
@@ -177,17 +194,17 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/runs/{run_id}/events": {
+    "/runs/{run_id}/events/ticket": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Run Events */
-        get: operations["run_events_runs__run_id__events_get"];
+        get?: never;
         put?: never;
-        post?: never;
+        /** Run Events Ticket */
+        post: operations["run_events_ticket_runs__run_id__events_ticket_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -579,6 +596,16 @@ export interface components {
          * @enum {string}
          */
         DocumentType: "md" | "txt" | "pdf";
+        /** EventsTicket */
+        EventsTicket: {
+            /** Ticket */
+            ticket: string;
+            /**
+             * Expires At
+             * @description When the ticket ends, in Unix seconds.
+             */
+            expires_at: number;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -1063,6 +1090,41 @@ export interface operations {
             };
         };
     };
+    run_events_runs__run_id__events_get: {
+        parameters: {
+            query: {
+                ticket: string;
+            };
+            header?: {
+                "last-event-id"?: number | null;
+            };
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_conversations_member_conversations_get: {
         parameters: {
             query?: never;
@@ -1433,14 +1495,12 @@ export interface operations {
             };
         };
     };
-    run_events_runs__run_id__events_get: {
+    run_events_ticket_runs__run_id__events_ticket_post: {
         parameters: {
-            query?: {
-                role?: string | null;
-                id?: string | null;
-            };
+            query?: never;
             header?: {
-                "last-event-id"?: number | null;
+                "x-actor-role"?: string | null;
+                "x-actor-id"?: string | null;
             };
             path: {
                 run_id: string;
@@ -1455,7 +1515,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/event-stream": unknown;
+                    "application/json": components["schemas"]["EventsTicket"];
                 };
             };
             /** @description Validation Error */

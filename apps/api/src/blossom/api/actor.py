@@ -1,11 +1,15 @@
 import re
+import time
 from typing import Annotated
+from uuid import UUID
 
 from fastapi import Depends, Header, Query, Request
 
 from blossom.api.deps import container_of
+from blossom.api.session import actor_of_ticket
 from blossom.core.actor import HEADER_ROLES, Actor, ActorRole
 from blossom.core.errors import Forbidden, Unauthorized
+from blossom.core.settings import get_demo_settings
 from blossom.modules.staff.contract import StaffRole
 
 MEMBER_ID_PATTERN = re.compile(r"^\d{1,9}$")
@@ -45,12 +49,12 @@ async def current_actor(
     return actor
 
 
-async def stream_actor(
-    request: Request,
-    role: Annotated[str | None, Query()] = None,
-    actor_id: Annotated[str | None, Query(alias="id")] = None,
-) -> Actor:
-    return await with_staff_role(request, parse_actor(role, actor_id))
+async def stream_actor(request: Request, run_id: UUID, ticket: Annotated[str, Query()]) -> Actor:
+    """The actor of an event stream comes from its signed ticket, bound to this run."""
+    actor = actor_of_ticket(ticket, run_id, get_demo_settings(), time.time())
+    actor = await with_staff_role(request, parse_actor(actor.role, actor.id))
+    request.state.actor = actor
+    return actor
 
 
 async def require_member(actor: Annotated[Actor, Depends(current_actor)]) -> Actor:

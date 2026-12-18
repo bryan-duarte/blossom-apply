@@ -77,6 +77,7 @@ def create_app() -> FastAPI:
     app.add_exception_handler(RateLimitExceeded, too_many_requests)
     app.include_router(health.router)
     app.include_router(session.router)
+    app.include_router(runs.stream_router)
     signed_in = [Depends(session.require_demo_session)]
     for router in (
         member.router,

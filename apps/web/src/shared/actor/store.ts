@@ -24,11 +24,6 @@ export function saveActor(role: ActorRole): void {
   localStorage.setItem(STORAGE_KEY, role)
 }
 
-export function actorQuery(): string {
-  const actor = currentActor()
-  return new URLSearchParams({ role: actor.role, id: actor.id }).toString()
-}
-
 export type ActorArea = 'member' | 'staff'
 
 export const HOME_PATHS = { member: '/ana', staff: '/luis' } as const

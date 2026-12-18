@@ -1,3 +1,4 @@
+import time
 from collections.abc import AsyncIterator
 from typing import Annotated
 from uuid import UUID
@@ -8,17 +9,26 @@ from fastapi.sse import EventSourceResponse, ServerSentEvent
 from blossom.api.actor import StaffActor, require_staff_stream
 from blossom.api.deps import container_of
 from blossom.api.rate_limit import SENSITIVE_RATE, limiter
+from blossom.api.session import EventsTicket, issue_events_ticket
 from blossom.container import Container
+from blossom.core.settings import get_demo_settings
 from blossom.modules.investigation.contract import AgentExchange, AgentQuestion, RunAccepted
 
 router = APIRouter(tags=["runs"])
+# The event stream signs in with its ticket, so it sits outside the session-checked routers.
+stream_router = APIRouter(tags=["runs"])
 
 FOLLOW_UP_RATE = "20/minute"
 
 AppContainer = Annotated[Container, Depends(container_of)]
 
 
-@router.get(
+@router.post("/runs/{run_id}/events/ticket")
+async def run_events_ticket(run_id: UUID, actor: StaffActor) -> EventsTicket:
+    return issue_events_ticket(run_id, actor, get_demo_settings(), time.time())
+
+
+@stream_router.get(
     "/runs/{run_id}/events",
     response_class=EventSourceResponse,
     dependencies=[Depends(require_staff_stream)],

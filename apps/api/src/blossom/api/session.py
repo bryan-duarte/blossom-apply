@@ -4,16 +4,20 @@ import hashlib
 import hmac
 import time
 from typing import Annotated
+from uuid import UUID
 
-from fastapi import APIRouter, Header, Query, Request
+from fastapi import APIRouter, Header, Request
 from pydantic import BaseModel, Field
 
 from blossom.api.rate_limit import SENSITIVE_RATE, limiter
+from blossom.core.actor import HEADER_ROLES, Actor, ActorRole
 from blossom.core.errors import Unauthorized
 from blossom.core.settings import DemoSettings, get_demo_settings
 
 BEARER_PREFIX = "Bearer "
 SECONDS_PER_HOUR = 3600
+EVENTS_TICKET_SECONDS = 60
+TICKET_PARTS = 4
 EMAIL_MAX_CHARS = 254
 PASSWORD_MAX_CHARS = 200
 
@@ -26,6 +30,11 @@ class SignInCommand(BaseModel):
 class DemoSession(BaseModel):
     token: str
     expires_at: int = Field(description="When the session ends, in Unix seconds.")
+
+
+class EventsTicket(BaseModel):
+    ticket: str
+    expires_at: int = Field(description="When the ticket ends, in Unix seconds.")
 
 
 router = APIRouter(tags=["session"])
@@ -42,6 +51,45 @@ def _signature(expires_at: int, settings: DemoSettings) -> str:
     password_digest = hashlib.sha256(settings.password.get_secret_value().encode()).digest()
     key = hmac.new(secret, b"blossom-demo-session:" + password_digest, hashlib.sha256).digest()
     return hmac.new(key, str(expires_at).encode(), hashlib.sha256).hexdigest()
+
+
+def _ticket_signature(
+    run_id: UUID, role: str, actor_id: str, expires_at: int, settings: DemoSettings
+) -> str:
+    message = f"events:{run_id}:{role}:{actor_id}:{expires_at}".encode()
+    return hmac.new(_ticket_key(settings), message, hashlib.sha256).hexdigest()
+
+
+def _ticket_key(settings: DemoSettings) -> bytes:
+    secret = settings.session_secret.get_secret_value().encode()
+    return hmac.new(secret, b"blossom-events-ticket", hashlib.sha256).digest()
+
+
+def issue_events_ticket(
+    run_id: UUID, actor: Actor, settings: DemoSettings, now: float
+) -> EventsTicket:
+    """An event stream cannot send headers, so it gets a short ticket for one run and actor,
+    never the session token, which then stays out of URLs, access logs and history."""
+    expires_at = int(now) + EVENTS_TICKET_SECONDS
+    signature = _ticket_signature(run_id, actor.role, actor.id, expires_at, settings)
+    return EventsTicket(
+        ticket=f"{expires_at}.{actor.role}.{actor.id}.{signature}", expires_at=expires_at
+    )
+
+
+def actor_of_ticket(ticket: str, run_id: UUID, settings: DemoSettings, now: float) -> Actor:
+    parts = ticket.split(".")
+    if len(parts) != TICKET_PARTS:
+        raise Unauthorized("events_ticket_invalid")
+    expires_raw, role, actor_id, signature = parts
+    known_roles = {known.value for known in HEADER_ROLES}
+    if not expires_raw.isdigit() or role not in known_roles or not actor_id:
+        raise Unauthorized("events_ticket_invalid")
+    expires_at = int(expires_raw)
+    expected = _ticket_signature(run_id, role, actor_id, expires_at, settings)
+    if expires_at <= now or not _same(signature, expected):
+        raise Unauthorized("events_ticket_invalid")
+    return Actor(role=ActorRole(role), id=actor_id)
 
 
 def issue_session(settings: DemoSettings, now: float) -> DemoSession:
@@ -72,10 +120,9 @@ async def sign_in(request: Request, command: SignInCommand) -> DemoSession:
 
 async def require_demo_session(
     authorization: Annotated[str | None, Header(include_in_schema=False)] = None,
-    session: Annotated[str | None, Query(include_in_schema=False)] = None,
 ) -> None:
-    """Event streams cannot send headers, so they pass the token as ?session=."""
-    token = session
+    """The token comes only in the Authorization header. Event streams use a ticket instead."""
+    token = None
     if authorization is not None and authorization.startswith(BEARER_PREFIX):
         token = authorization.removeprefix(BEARER_PREFIX)
     if token is None or not session_is_valid(token, get_demo_settings(), time.time()):

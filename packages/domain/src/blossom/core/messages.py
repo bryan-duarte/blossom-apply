@@ -12,6 +12,7 @@ CATALOG: dict[Language, dict[str, str]] = {
         "not_found": "We could not find what you asked for.",
         "conversation_not_found": "We could not find this conversation.",
         "case_not_found": "We could not find this case.",
+        "events_ticket_invalid": "This live view ended. Please reload the page.",
         "rules_changed": "Someone changed the rules. Please review the new version.",
         "document_type_not_supported": "Please add a Markdown, text or PDF file.",
         "document_too_large": "This file is too large. Please add a file of 2 MB or less.",

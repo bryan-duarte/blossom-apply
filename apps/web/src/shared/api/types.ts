@@ -46,6 +46,7 @@ export type AccountTransaction = Schema<'AccountTransaction'>
 export type NewMessage = Schema<'NewMessage'>
 
 export type StaffMember = Schema<'StaffMember'>
+export type EventsTicket = Schema<'EventsTicket'>
 export type StaffRole = Schema<'StaffRole'>
 
 // Run events arrive over SSE, so they are not in the OpenAPI schema.
