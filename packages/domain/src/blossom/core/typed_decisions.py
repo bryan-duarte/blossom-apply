@@ -4,6 +4,7 @@ from decimal import Decimal, InvalidOperation
 from typing import Any
 
 import httpx
+from langsmith import traceable
 from tenacity import (
     AsyncRetrying,
     RetryCallState,
@@ -21,11 +22,13 @@ from blossom.core.decision_questions import (
 from blossom.core.errors import TypedDecisionsUnavailable
 from blossom.core.logging import get_logger
 from blossom.core.observability import elapsed_ms
+from blossom.core.tracing import annotate, usage_of
 
 DECISIONS_PATH = "/api/v1/decisions"
 RETRYABLE_STATUS = frozenset({429, 503, 529})
 MAX_ATTEMPTS = 3
 MAX_RETRY_WAIT_S = 4.0
+JEV_PROVIDER = "openrouter"
 exponential_backoff = wait_exponential_jitter(initial=0.5, max=MAX_RETRY_WAIT_S)
 
 logger = get_logger(__name__)
@@ -53,6 +56,7 @@ class TypedDecisionsClient:
         self._model = model
         self._timeout_s = timeout_s
 
+    @traceable(name="jev-decision", run_type="llm")
     async def decide(self, state: str, questions: dict[str, Question]) -> DecisionAnswers:
         if self._api_key is None:
             raise TypedDecisionsUnavailable("jev_not_configured")
@@ -68,6 +72,17 @@ class TypedDecisionsClient:
         except (httpx.HTTPError, TimeoutError) as exc:
             raise TypedDecisionsUnavailable(type(exc).__name__) from exc
         answers = _answers_from_wire(payload, elapsed_ms(started_at))
+        usage = payload.get("usage") or {}
+        annotate(
+            metadata={
+                "ls_provider": JEV_PROVIDER,
+                "ls_model_name": answers.served_model or self._model,
+                "latency_ms": answers.latency_ms,
+            },
+            usage=usage_of(
+                answers.cost_usd, usage.get("prompt_tokens"), usage.get("completion_tokens")
+            ),
+        )
         logger.info(
             "jev_decision", extra={"model": answers.served_model, "cost_usd": answers.cost_usd}
         )
