@@ -1,10 +1,21 @@
 import argparse
+import asyncio
 import sys
 
+from blossom.core.logging import configure_logging
+from blossom.core.settings import EvalSettings, eval_settings
 from blossom.evals.dataset import count_by_category, load_dataset
 from blossom.evals.errors import DatasetError
+from blossom.evals.eval_database import reset_eval_databases
+from blossom.evals.evaluate import run_dataset
+from blossom.evals.report import render_report, write_report
+from blossom.evals.schemas import RunReport
+from blossom.modules.eval_feedback.contract import GoldenCase, GoldenCategory
 
 EXIT_FAILED = 1
+DEFAULT_CONCURRENCY = 4
+CURRENT_MIX = "mixed"
+RUN_LOG_LEVEL = "WARNING"
 
 
 def validate(_: argparse.Namespace) -> int:
@@ -19,12 +30,47 @@ def validate(_: argparse.Namespace) -> int:
     return 0
 
 
+def selected_cases(arguments: argparse.Namespace) -> list[GoldenCase]:
+    cases = load_dataset()
+    if arguments.category:
+        cases = [case for case in cases if case.category in arguments.category]
+    return cases[: arguments.cases] if arguments.cases else cases
+
+
+async def reset_and_run(
+    evals: EvalSettings, cases: list[GoldenCase], concurrency: int
+) -> RunReport:
+    await reset_eval_databases(evals)
+    return await run_dataset(eval_settings(), cases, CURRENT_MIX, concurrency)
+
+
+def run(arguments: argparse.Namespace) -> int:
+    configure_logging(RUN_LOG_LEVEL)
+    evals = EvalSettings()
+    threshold = arguments.threshold if arguments.threshold is not None else evals.pass_threshold
+    cases = selected_cases(arguments)
+    report = asyncio.run(reset_and_run(evals, cases, arguments.concurrency))
+    path = write_report(report)
+    print(render_report(report, threshold, path))
+    return 0 if report.pass_rate >= threshold else EXIT_FAILED
+
+
+def add_selection_arguments(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--category", action="append", choices=[c.value for c in GoldenCategory])
+    parser.add_argument("--cases", type=int, help="run only the first N cases")
+    parser.add_argument("--concurrency", type=int, default=DEFAULT_CONCURRENCY)
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="blossom-evals", description="Blossom refund evals")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("validate", help="check the golden files; no paid call").set_defaults(
         handler=validate
     )
+    run_parser = commands.add_parser("run", help="paid: run the golden cases and score them")
+    add_selection_arguments(run_parser)
+    run_parser.add_argument("--threshold", type=float, help="pass rate to reach, 0 to 1")
+    run_parser.set_defaults(handler=run)
     return parser
 
 

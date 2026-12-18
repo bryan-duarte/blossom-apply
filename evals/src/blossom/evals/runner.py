@@ -2,7 +2,6 @@ import asyncio
 import time
 from uuid import UUID
 
-from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 from blossom.container import Container, build_container
@@ -10,6 +9,7 @@ from blossom.core.logging import get_logger
 from blossom.core.observability import elapsed_ms
 from blossom.core.settings import EvalSettings, Settings
 from blossom.evals.errors import CaseRunError
+from blossom.evals.eval_database import admin_url_for
 from blossom.evals.fixtures import insert_fixture
 from blossom.evals.schemas import InsertedFixture, Observation
 from blossom.modules.ai_usage.contract import AiUsageSummary
@@ -20,18 +20,11 @@ from blossom.modules.investigation.contract import ACTIVE_RUN_STATUSES
 from blossom.modules.run_events.contract import RunEventType
 
 EVAL_ANALYST_ID = "S14"
-ASYNC_DRIVER = "postgresql+asyncpg"
 POLL_INTERVAL_S = 2.0
 CASE_TIMEOUT_MARGIN_S = 60.0
 IN_FLIGHT_STATUSES = frozenset({CaseStatus.SCREENING, CaseStatus.READY, CaseStatus.INVESTIGATING})
 
 logger = get_logger(__name__)
-
-
-def eval_core_admin_url(evals: EvalSettings, settings: Settings) -> str:
-    core_database = make_url(str(settings.db.core_url)).database
-    admin_url = make_url(str(evals.admin_url)).set(drivername=ASYNC_DRIVER, database=core_database)
-    return admin_url.render_as_string(hide_password=False)
 
 
 class CaseRunner:
@@ -124,7 +117,7 @@ async def observe_dataset(
     settings: Settings, cases: list[GoldenCase], concurrency: int
 ) -> list[Observation]:
     """Each case gets the number of its place in the list, so its fixture member is its own."""
-    admin_engine = create_async_engine(eval_core_admin_url(EvalSettings(), settings))
+    admin_engine = create_async_engine(admin_url_for(EvalSettings(), settings.db.core_url))
     container = await build_container(settings)
     runner = CaseRunner(container, admin_engine, settings.agent.run_timeout_s)
     slots = asyncio.Semaphore(concurrency)

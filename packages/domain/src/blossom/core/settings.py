@@ -143,6 +143,7 @@ class EvalSettings(BaseSettings):
     core_banking_url: HttpUrl = Field(
         HttpUrl("http://localhost:8100"), alias="EVAL_CORE_BANKING_URL"
     )
+    pass_threshold: float = Field(0.8, alias="EVAL_PASS_THRESHOLD", ge=0, le=1)
 
 
 @lru_cache

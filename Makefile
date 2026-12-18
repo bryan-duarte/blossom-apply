@@ -2,7 +2,7 @@
 PY_TYPED := packages/domain/src apps/api/src apps/worker/src evals/src
 
 .PHONY: help install up down lint typecheck format-check build api-client check-api-client check \
-	eval-db
+	eval-db evals evals-validate
 
 help: ## List the tasks
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-18s %s\n", $$1, $$2}'
@@ -45,3 +45,9 @@ check: lint typecheck format-check build check-api-client ## Every quality gate
 
 eval-db: ## Create, migrate and seed the eval databases (needs the stack up)
 	uv run python packages/db/scripts/prepare_eval_db.py
+
+evals: eval-db ## Paid: run the golden cases through the full pipeline and print the pass rate
+	uv run blossom-evals run $(ARGS)
+
+evals-validate: ## Check the golden dataset files (no paid call)
+	uv run blossom-evals validate
