@@ -58,6 +58,7 @@ class OpenConversation(BaseModel):
     member_text: str
     first_message_id: int
     account_last4: str | None
+    transaction_id: int | None = None
 
 
 class MemberMessage(BaseModel):

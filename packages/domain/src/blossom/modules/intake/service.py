@@ -35,6 +35,12 @@ def status_for(injection_detected: bool, screening: ScreeningResult) -> CaseStat
     return CaseStatus.READY if is_clear_fee_refund else CaseStatus.NEEDS_TRIAGE
 
 
+def asked_about_a_fee(screening: ScreeningResult) -> ScreeningResult:
+    # The member sent the message from a fee's refund button, so the topic is known.
+    # The risk reasons stay, so a dangerous message is still blocked.
+    return screening.model_copy(update={"topic": Topic.FEE_REFUND, "topic_probability": 1.0})
+
+
 def attention_reason(status: CaseStatus, screening: ScreeningResult) -> str | None:
     if status in (CaseStatus.READY, CaseStatus.OUT_OF_SCOPE):
         return None
@@ -118,6 +124,8 @@ class IntakeService:
                 attention_reason_code="guardrails_unavailable",
             )
         screening = await self._screening.screen(verdict)
+        if conversation.transaction_id is not None:
+            screening = asked_about_a_fee(screening)
         status = status_for(verdict.injection_detected, screening)
         return NewCase(
             **base,

@@ -120,6 +120,7 @@ class ConversationsRepository:
             member_text="\n\n".join(message.body for message in member_messages),
             first_message_id=member_messages[0].id,
             account_last4=account_number[-ACCOUNT_HINT_DIGITS:] if account_number else None,
+            transaction_id=conversation.transaction_id,
         )
 
     async def ids_waiting_for_bank(self) -> list[int]:
