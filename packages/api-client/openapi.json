@@ -1502,6 +1502,144 @@
         ],
         "title": "AgentQuestion"
       },
+      "AiProvider": {
+        "type": "string",
+        "enum": [
+          "anthropic",
+          "openrouter",
+          "aws_bedrock"
+        ],
+        "title": "AiProvider"
+      },
+      "AiStep": {
+        "type": "string",
+        "enum": [
+          "input_check",
+          "screening",
+          "investigation",
+          "policy_research",
+          "policy_search",
+          "evidence_check",
+          "question_check"
+        ],
+        "title": "AiStep"
+      },
+      "AiUsageLine": {
+        "properties": {
+          "step": {
+            "$ref": "#/components/schemas/AiStep"
+          },
+          "provider": {
+            "$ref": "#/components/schemas/AiProvider"
+          },
+          "model_label": {
+            "type": "string",
+            "title": "Model Label"
+          },
+          "role": {
+            "type": "string",
+            "title": "Role"
+          },
+          "calls": {
+            "type": "integer",
+            "title": "Calls"
+          },
+          "input_tokens": {
+            "type": "integer",
+            "title": "Input Tokens"
+          },
+          "output_tokens": {
+            "type": "integer",
+            "title": "Output Tokens"
+          },
+          "cache_read_tokens": {
+            "type": "integer",
+            "title": "Cache Read Tokens"
+          },
+          "cache_write_tokens": {
+            "type": "integer",
+            "title": "Cache Write Tokens"
+          },
+          "latency_ms": {
+            "type": "integer",
+            "title": "Latency Ms"
+          },
+          "cost_usd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Usd"
+          },
+          "fallback_used": {
+            "type": "boolean",
+            "title": "Fallback Used"
+          }
+        },
+        "type": "object",
+        "required": [
+          "step",
+          "provider",
+          "model_label",
+          "role",
+          "calls",
+          "input_tokens",
+          "output_tokens",
+          "cache_read_tokens",
+          "cache_write_tokens",
+          "latency_ms",
+          "cost_usd",
+          "fallback_used"
+        ],
+        "title": "AiUsageLine"
+      },
+      "AiUsageSummary": {
+        "properties": {
+          "total_cost_usd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Cost Usd"
+          },
+          "has_unknown_cost": {
+            "type": "boolean",
+            "title": "Has Unknown Cost"
+          },
+          "calls": {
+            "type": "integer",
+            "title": "Calls"
+          },
+          "latency_ms": {
+            "type": "integer",
+            "title": "Latency Ms"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/AiUsageLine"
+            },
+            "type": "array",
+            "title": "Lines"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total_cost_usd",
+          "has_unknown_cost",
+          "calls",
+          "latency_ms",
+          "lines"
+        ],
+        "title": "AiUsageSummary"
+      },
       "Body_add_document_policies_documents_post": {
         "properties": {
           "file": {
@@ -1616,6 +1754,9 @@
             },
             "type": "array",
             "title": "Decisions"
+          },
+          "ai_usage": {
+            "$ref": "#/components/schemas/AiUsageSummary"
           }
         },
         "type": "object",
@@ -1632,7 +1773,8 @@
           "attention_reason",
           "latest_run",
           "refund_request",
-          "decisions"
+          "decisions",
+          "ai_usage"
         ],
         "title": "CaseDetail"
       },

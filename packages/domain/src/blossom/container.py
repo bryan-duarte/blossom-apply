@@ -136,7 +136,11 @@ async def build_container(settings: Settings) -> Container:
     refund_request_views = RefundRequestViews(refund_requests_repository, policies)
     decisions_repository = DecisionsRepository(ops_sessions)
     cases = CasesService(
-        CasesRepository(ops_sessions), runs, refund_request_views, decisions_repository
+        CasesRepository(ops_sessions),
+        runs,
+        refund_request_views,
+        decisions_repository,
+        ai_usage,
     )
     members = CoreBankingClient(core_banking_http)
     refund_rules = RefundRulesService(

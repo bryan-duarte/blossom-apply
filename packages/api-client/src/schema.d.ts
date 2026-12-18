@@ -313,6 +313,54 @@ export interface components {
             /** Text */
             text: string;
         };
+        /**
+         * AiProvider
+         * @enum {string}
+         */
+        AiProvider: "anthropic" | "openrouter" | "aws_bedrock";
+        /**
+         * AiStep
+         * @enum {string}
+         */
+        AiStep: "input_check" | "screening" | "investigation" | "policy_research" | "policy_search" | "evidence_check" | "question_check";
+        /** AiUsageLine */
+        AiUsageLine: {
+            step: components["schemas"]["AiStep"];
+            provider: components["schemas"]["AiProvider"];
+            /** Model Label */
+            model_label: string;
+            /** Role */
+            role: string;
+            /** Calls */
+            calls: number;
+            /** Input Tokens */
+            input_tokens: number;
+            /** Output Tokens */
+            output_tokens: number;
+            /** Cache Read Tokens */
+            cache_read_tokens: number;
+            /** Cache Write Tokens */
+            cache_write_tokens: number;
+            /** Latency Ms */
+            latency_ms: number;
+            /** Cost Usd */
+            cost_usd: string | null;
+            /** Fallback Used */
+            fallback_used: boolean;
+        };
+        /** AiUsageSummary */
+        AiUsageSummary: {
+            /** Total Cost Usd */
+            total_cost_usd: string | null;
+            /** Has Unknown Cost */
+            has_unknown_cost: boolean;
+            /** Calls */
+            calls: number;
+            /** Latency Ms */
+            latency_ms: number;
+            /** Lines */
+            lines: components["schemas"]["AiUsageLine"][];
+        };
         /** Body_add_document_policies_documents_post */
         Body_add_document_policies_documents_post: {
             /**
@@ -352,6 +400,7 @@ export interface components {
             refund_request: components["schemas"]["RefundRequestView"] | null;
             /** Decisions */
             decisions: components["schemas"]["DecisionView"][];
+            ai_usage: components["schemas"]["AiUsageSummary"];
         };
         /**
          * CaseStatus
