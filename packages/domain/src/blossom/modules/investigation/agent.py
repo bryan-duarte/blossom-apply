@@ -44,7 +44,6 @@ def build_agent(
         api_key=settings.api_key,
         timeout=settings.call_timeout_s,
         max_retries=settings.max_retries,
-        temperature=0,
     )
     limits: list[AgentMiddleware[Any, Any, Any]] = [
         TodoListMiddleware(),

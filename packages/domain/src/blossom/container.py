@@ -118,7 +118,6 @@ async def build_container(settings: Settings) -> Container:
         ai_runtime.client, settings.bedrock.guardrail_id, settings.bedrock.guardrail_version
     )
     screening = ScreeningService(typed_decisions)
-    conversations = ConversationsService(ConversationsRepository(core_sessions))
     runs = RunsRepository(ops_sessions)
     policies = PoliciesService(
         ops_unit_of_work,
@@ -128,6 +127,7 @@ async def build_container(settings: Settings) -> Container:
         EmbeddingsService(ai_runtime.client, settings.bedrock.embedding_model),
         audit,
     )
+    conversations = ConversationsService(ConversationsRepository(core_sessions), policies)
     refund_requests_repository = RefundRequestsRepository(ops_sessions)
     refund_request_views = RefundRequestViews(refund_requests_repository, policies)
     decisions_repository = DecisionsRepository(ops_sessions)

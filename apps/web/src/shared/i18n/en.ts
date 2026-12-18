@@ -133,6 +133,7 @@ export const en = {
   'screen.pii': 'Personal data',
   'screen.piiNone': 'Nothing to hide',
   'screen.piiHid': 'Hid {items}',
+  'screen.hiddenData': '{item} hidden',
   'screen.language': 'Language',
   'screen.amount': 'Amount asked about',
   'screen.unknown': 'Not clear',

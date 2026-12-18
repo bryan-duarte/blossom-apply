@@ -22,16 +22,24 @@ logger = get_logger(__name__)
 def status_for(injection_detected: bool, screening: ScreeningResult) -> CaseStatus:
     is_other_topic = screening.topic is not None and screening.topic is not Topic.FEE_REFUND
     is_dangerous = injection_detected or screening.risk_level is RiskLevel.HIGH
-    if is_other_topic:
-        return CaseStatus.OUT_OF_SCOPE
+    # Danger first: an attack must reach a person even when it is sorted as another topic.
     if is_dangerous:
         return CaseStatus.BLOCKED
+    if is_other_topic:
+        return CaseStatus.OUT_OF_SCOPE
     is_clear_fee_refund = (
         screening.topic is Topic.FEE_REFUND
         and screening.topic_probability >= AUTO_RUN_MIN_TOPIC_PROBABILITY
         and screening.risk_level is RiskLevel.LOW
     )
     return CaseStatus.READY if is_clear_fee_refund else CaseStatus.NEEDS_TRIAGE
+
+
+def asked_about_a_fee(screening: ScreeningResult) -> ScreeningResult:
+    # The member sent the message from a refundable fee's refund button, and the member API
+    # accepts only a refundable fee as the link, so the topic is known. The risk reasons stay,
+    # so a dangerous message is still blocked.
+    return screening.model_copy(update={"topic": Topic.FEE_REFUND, "topic_probability": 1.0})
 
 
 def attention_reason(status: CaseStatus, screening: ScreeningResult) -> str | None:
@@ -117,6 +125,8 @@ class IntakeService:
                 attention_reason_code="guardrails_unavailable",
             )
         screening = await self._screening.screen(verdict)
+        if conversation.transaction_id is not None:
+            screening = asked_about_a_fee(screening)
         status = status_for(verdict.injection_detected, screening)
         return NewCase(
             **base,
