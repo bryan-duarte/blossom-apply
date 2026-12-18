@@ -1,0 +1,65 @@
+services:
+  postgres:
+    image: pgvector/pgvector:1.0.0-pg17-trixie
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-blossom}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-blossom}
+      POSTGRES_DB: postgres
+    ports: ["${POSTGRES_PORT:-5432}:5432"]
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-blossom} -d blossom_agents"]
+      interval: 5s
+      retries: 20
+
+  migrate:
+    build: ./backend
+    env_file: .env
+    command: ["sh", "scripts/migrate.sh"]
+    depends_on:
+      postgres: { condition: service_healthy }
+    restart: "no"
+
+  worker:
+    build: ./backend
+    env_file: .env
+    command: ["python", "-m", "blossom.workers.refund_dispatcher"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      core-banking-mock: { condition: service_healthy }
+
+  core-banking-mock:
+    build: ./core-banking-mock
+    env_file: .env
+    ports: ["8100:8100"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8100/health')"]
+      interval: 10s
+      retries: 10
+
+  api:
+    build: ./backend
+    env_file: .env
+    ports: ["8000:8000"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      core-banking-mock: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 10s
+      retries: 10
+
+  frontend:
+    build: ./frontend
+    environment:
+      VITE_API_URL: http://localhost:8000
+    ports: ["5173:5173"]
+    depends_on:
+      api: { condition: service_healthy }
+
+volumes:
+  postgres-data:

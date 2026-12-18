@@ -1,0 +1,197 @@
+from dataclasses import dataclass
+from typing import Any
+
+import httpx
+from pydantic import PostgresDsn
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from blossom.core.aws import AiRuntime
+from blossom.core.db.checkpointer import Checkpoints
+from blossom.core.db.engines import Engines, UnitOfWork, session_factory
+from blossom.core.settings import Settings
+from blossom.core.typed_decisions import TypedDecisionsClient
+from blossom.modules.audit.service import AuditService
+from blossom.modules.cases.repository import CasesRepository
+from blossom.modules.cases.service import CasesService
+from blossom.modules.conversations.repository import ConversationsRepository
+from blossom.modules.conversations.service import ConversationsService
+from blossom.modules.decisions.repository import DecisionsRepository
+from blossom.modules.decisions.service import DecisionsService
+from blossom.modules.guardrails.service import GuardrailsService
+from blossom.modules.idempotency.service import IdempotencyService
+from blossom.modules.intake.service import IntakeService
+from blossom.modules.investigation.agent import build_agent
+from blossom.modules.investigation.outcomes import RunOutcomes
+from blossom.modules.investigation.runner import AgentRunner
+from blossom.modules.investigation.runs import RunsRepository
+from blossom.modules.investigation.service import InvestigationService
+from blossom.modules.investigation.tools import InvestigationTools
+from blossom.modules.members.core_banking import CoreBankingClient
+from blossom.modules.policies.documents import DocumentsRepository
+from blossom.modules.policies.embeddings import EmbeddingsService
+from blossom.modules.policies.rule_sets import RuleSetsRepository
+from blossom.modules.policies.service import PoliciesService
+from blossom.modules.refund_requests.evidence_check import EvidenceChecker
+from blossom.modules.refund_requests.repository import RefundRequestsRepository
+from blossom.modules.refund_requests.service import RefundRequestsService
+from blossom.modules.refund_requests.views import RefundRequestViews
+from blossom.modules.refund_rules.facts import RefundFactsBuilder
+from blossom.modules.refund_rules.service import RefundRulesService
+from blossom.modules.refunds.repository import RefundsRepository
+from blossom.modules.run_events.listener import RunEventsListener
+from blossom.modules.run_events.service import RunEventsService
+from blossom.modules.run_events.store import RunEventsStore
+from blossom.modules.screening.service import ScreeningService
+
+
+@dataclass
+class Container:
+    settings: Settings
+    engines: Engines
+    core_sessions: async_sessionmaker[AsyncSession]
+    ops_sessions: async_sessionmaker[AsyncSession]
+    ops_unit_of_work: UnitOfWork
+    idempotency: IdempotencyService
+    audit: AuditService
+    ai_runtime: AiRuntime
+    guardrails: GuardrailsService
+    jev_http: httpx.AsyncClient
+    screening: ScreeningService
+    conversations: ConversationsService
+    cases: CasesService
+    intake: IntakeService
+    investigation: InvestigationService
+    policies: PoliciesService
+    core_banking_http: httpx.AsyncClient
+    members: CoreBankingClient
+    refund_rules: RefundRulesService
+    refund_requests: RefundRequestsService
+    run_events_listener: RunEventsListener
+    run_events: RunEventsService
+    checkpoints: Checkpoints
+    run_outcomes: RunOutcomes
+    agent: Any
+    decisions: DecisionsService
+
+    async def close(self) -> None:
+        await self.checkpoints.close()
+        await self.run_events_listener.stop()
+        await self.core_banking_http.aclose()
+        await self.jev_http.aclose()
+        await self.ai_runtime.close()
+        await self.engines.dispose()
+
+
+def _plain_dsn(url: PostgresDsn) -> str:
+    return str(url).replace("postgresql+asyncpg://", "postgresql://", 1)
+
+
+async def build_container(settings: Settings) -> Container:
+    engines = Engines.from_settings(settings.db)
+    core_sessions = session_factory(engines.core_app)
+    ops_sessions = session_factory(engines.ops_app)
+    ops_unit_of_work = UnitOfWork(ops_sessions)
+    ai_runtime = AiRuntime(settings.bedrock)
+    await ai_runtime.open()
+    jev_http = httpx.AsyncClient(base_url=str(settings.jev.base_url))
+    core_banking_http = httpx.AsyncClient(
+        base_url=str(settings.core_banking_url), timeout=settings.core_banking_timeout_s
+    )
+    run_events_listener = RunEventsListener(_plain_dsn(settings.db.ops_url))
+    await run_events_listener.start()
+    checkpoints = Checkpoints(settings.db.agents_url)
+    await checkpoints.open()
+
+    jev_api_key = settings.jev.api_key.get_secret_value() if settings.jev.api_key else None
+    typed_decisions = TypedDecisionsClient(
+        jev_http, jev_api_key, settings.jev.model, settings.jev.timeout_s
+    )
+    audit = AuditService()
+    idempotency = IdempotencyService()
+    guardrails = GuardrailsService(
+        ai_runtime.client, settings.bedrock.guardrail_id, settings.bedrock.guardrail_version
+    )
+    screening = ScreeningService(typed_decisions)
+    conversations = ConversationsService(ConversationsRepository(core_sessions))
+    runs = RunsRepository(ops_sessions)
+    policies = PoliciesService(
+        ops_unit_of_work,
+        session_factory(engines.ops_agent),
+        RuleSetsRepository(ops_sessions),
+        DocumentsRepository(ops_sessions),
+        EmbeddingsService(ai_runtime.client, settings.bedrock.embedding_model),
+        audit,
+    )
+    refund_requests_repository = RefundRequestsRepository(ops_sessions)
+    refund_request_views = RefundRequestViews(refund_requests_repository, policies)
+    decisions_repository = DecisionsRepository(ops_sessions)
+    cases = CasesService(
+        CasesRepository(ops_sessions), runs, refund_request_views, decisions_repository
+    )
+    members = CoreBankingClient(core_banking_http)
+    refund_rules = RefundRulesService(
+        RefundFactsBuilder(session_factory(engines.core_agent), cases, members)
+    )
+    refund_requests = RefundRequestsService(
+        ops_unit_of_work,
+        cases,
+        refund_requests_repository,
+        refund_request_views,
+        refund_rules,
+        policies,
+        EvidenceChecker(typed_decisions),
+    )
+    run_outcomes = RunOutcomes()
+    tools = InvestigationTools(
+        cases, refund_rules, policies, members, refund_requests, run_outcomes
+    )
+    run_events = RunEventsService(RunEventsStore(ops_sessions), run_events_listener)
+    agent = build_agent(settings.agent, tools, checkpoints.saver)
+    runner = AgentRunner(
+        agent,
+        runs,
+        run_events,
+        cases,
+        ops_unit_of_work,
+        run_outcomes,
+        settings.agent.run_timeout_s,
+    )
+    investigation = InvestigationService(ops_unit_of_work, runs, cases, runner, run_events)
+    decisions = DecisionsService(
+        ops_unit_of_work,
+        idempotency,
+        refund_request_views,
+        policies,
+        cases,
+        audit,
+        decisions_repository,
+        RefundsRepository(ops_sessions),
+    )
+    return Container(
+        settings=settings,
+        engines=engines,
+        core_sessions=core_sessions,
+        ops_sessions=ops_sessions,
+        ops_unit_of_work=ops_unit_of_work,
+        idempotency=idempotency,
+        audit=audit,
+        ai_runtime=ai_runtime,
+        guardrails=guardrails,
+        jev_http=jev_http,
+        screening=screening,
+        conversations=conversations,
+        cases=cases,
+        intake=IntakeService(conversations, guardrails, screening, cases, investigation),
+        investigation=investigation,
+        policies=policies,
+        core_banking_http=core_banking_http,
+        members=members,
+        refund_rules=refund_rules,
+        refund_requests=refund_requests,
+        run_events_listener=run_events_listener,
+        run_events=run_events,
+        checkpoints=checkpoints,
+        run_outcomes=run_outcomes,
+        agent=agent,
+        decisions=decisions,
+    )

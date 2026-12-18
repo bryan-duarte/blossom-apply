@@ -1,0 +1,43 @@
+repos:
+  - repo: local
+    hooks:
+      - id: ruff-check
+        name: ruff check
+        entry: uv run --project backend ruff check --fix
+        language: system
+        types: [python]
+      - id: ruff-format
+        name: ruff format
+        entry: uv run --project backend ruff format
+        language: system
+        types: [python]
+      - id: mypy-backend
+        name: mypy (backend)
+        entry: bash -c 'cd backend && uv run mypy src'
+        language: system
+        files: ^backend/
+        pass_filenames: false
+      - id: import-linter
+        name: import-linter (backend)
+        entry: bash -c 'cd backend && uv run lint-imports'
+        language: system
+        files: ^backend/src/
+        pass_filenames: false
+      - id: mypy-core-banking-mock
+        name: mypy (core-banking-mock)
+        entry: bash -c 'cd core-banking-mock && uv run mypy core_banking_mock'
+        language: system
+        files: ^core-banking-mock/
+        pass_filenames: false
+      - id: eslint
+        name: eslint
+        entry: bash -c 'cd frontend && pnpm lint'
+        language: system
+        files: ^frontend/
+        pass_filenames: false
+      - id: prettier
+        name: prettier
+        entry: bash -c 'cd frontend && pnpm format:check'
+        language: system
+        files: ^frontend/
+        pass_filenames: false
