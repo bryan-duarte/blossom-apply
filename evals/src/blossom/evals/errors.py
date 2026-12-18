@@ -8,3 +8,7 @@ class CaseRunError(Exception):
     def __init__(self, code: str) -> None:
         super().__init__(code)
         self.code = code
+
+
+class UnsupportedJudgeQuestion(TypeError):
+    """The Jev judge answers yes-or-no questions only."""

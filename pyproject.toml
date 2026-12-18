@@ -165,4 +165,5 @@ ignored_imports = [
     "blossom.evals.** -> blossom.modules.*.contract",
     "blossom.evals.** -> blossom.modules.cases.detail",
     "blossom.evals.** -> blossom.container",
+    "blossom.prompts.** -> blossom.modules.*.contract",
 ]

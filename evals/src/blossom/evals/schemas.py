@@ -27,3 +27,11 @@ class Observation(BaseModel):
     latency_ms: int
     transaction_ids: dict[str, int]
     error_code: str | None = None
+
+
+class MetricOutcome(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    passed: bool
+    score: float | None = None
+    reason: str | None = None
