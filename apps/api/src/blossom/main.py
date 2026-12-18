@@ -25,22 +25,12 @@ from blossom.container import Container, build_container
 from blossom.core.logging import configure_logging, get_logger
 from blossom.core.settings import get_demo_settings, get_settings
 
-REAPER_INTERVAL_S = 30
 # Every JSON body is small; the document upload sets its own, larger limit.
 MAX_BODY_BYTES = 256 * 1024
 EMBEDDING_BACKFILL_INTERVAL_S = 300
 EVAL_DRAFT_IDLE_INTERVAL_S = 5
 
 logger = get_logger(__name__)
-
-
-async def reap_stale_runs_forever(container: Container) -> None:
-    while True:
-        try:
-            await container.investigation.reap_stale_runs()
-        except Exception:
-            logger.exception("reaper_failed")
-        await asyncio.sleep(REAPER_INTERVAL_S)
 
 
 async def backfill_embeddings_forever(container: Container) -> None:
@@ -72,7 +62,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.container = container
     background_tasks = [
         asyncio.create_task(container.intake.process_waiting()),
-        asyncio.create_task(reap_stale_runs_forever(container)),
+        asyncio.create_task(container.reap_stale_runs_forever()),
         asyncio.create_task(backfill_embeddings_forever(container)),
         asyncio.create_task(draft_eval_candidates_forever(container)),
     ]

@@ -1,3 +1,4 @@
+import asyncio
 from dataclasses import dataclass
 
 import httpx
@@ -7,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from blossom.core.aws import AiRuntime
 from blossom.core.db.checkpointer import Checkpoints
 from blossom.core.db.engines import Engines, UnitOfWork, make_engine, session_factory
+from blossom.core.logging import get_logger
 from blossom.core.settings import Settings, WorkerSettings
 from blossom.core.typed_decisions import TypedDecisionsClient
 from blossom.modules.accounts.client import AccountQueries
@@ -66,6 +68,10 @@ from blossom.modules.staff.client import StaffAdmin
 from blossom.modules.staff.repository import StaffRepository
 from blossom.modules.staff.service import StaffService
 
+REAPER_INTERVAL_S = 30
+
+logger = get_logger(__name__)
+
 
 @dataclass
 class Resources:
@@ -109,6 +115,15 @@ class Container:
 
     async def close(self) -> None:
         await self.resources.close()
+
+    async def reap_stale_runs_forever(self) -> None:
+        """Every process that runs the agent also fails its runs that stopped without an end."""
+        while True:
+            try:
+                await self.investigation.reap_stale_runs()
+            except Exception:
+                logger.exception("reaper_failed")
+            await asyncio.sleep(REAPER_INTERVAL_S)
 
 
 def _plain_dsn(url: PostgresDsn) -> str:

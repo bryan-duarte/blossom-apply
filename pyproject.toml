@@ -8,6 +8,7 @@ dependencies = [
     "blossom-worker",
     "blossom-db",
     "blossom-evals",
+    "blossom-mcp",
     "core-banking-mock",
 ]
 
@@ -31,6 +32,7 @@ members = [
     "packages/domain",
     "packages/db",
     "evals",
+    "apps/mcp",
 ]
 
 [tool.uv.sources]
@@ -39,6 +41,7 @@ blossom-api = { workspace = true }
 blossom-worker = { workspace = true }
 blossom-db = { workspace = true }
 blossom-evals = { workspace = true }
+blossom-mcp = { workspace = true }
 core-banking-mock = { workspace = true }
 
 [tool.ruff]
@@ -63,6 +66,7 @@ mypy_path = [
     "apps/worker/src",
     "apps/core-banking-mock",
     "evals/src",
+    "apps/mcp/src",
 ]
 
 [[tool.mypy.overrides]]
@@ -153,7 +157,25 @@ ignored_imports = [
 name = "Shared packages never import the apps"
 type = "forbidden"
 source_modules = ["blossom.core", "blossom.modules", "blossom.prompts", "blossom.container"]
-forbidden_modules = ["blossom.api", "blossom.main", "blossom.workers", "blossom.evals"]
+forbidden_modules = [
+    "blossom.api",
+    "blossom.main",
+    "blossom.workers",
+    "blossom.evals",
+    "blossom.mcp",
+]
+
+# The MCP server reaches modules as the API does: through contracts and the container.
+# It imports starlette through FastMCP, so it stays out of the "No FastAPI" sources.
+[[tool.importlinter.contracts]]
+name = "MCP never touches module internals"
+type = "forbidden"
+source_modules = ["blossom.mcp"]
+forbidden_modules = ["blossom.modules", "blossom.api", "blossom.main", "blossom.workers"]
+ignored_imports = [
+    "blossom.mcp.** -> blossom.modules.*.contract",
+    "blossom.mcp.** -> blossom.container",
+]
 
 # Evals drive the app as a caller does: through the container and the module contracts.
 [[tool.importlinter.contracts]]

@@ -119,6 +119,18 @@ class WorkerSettings(BaseSettings):
     log_level: str = "INFO"
 
 
+class McpSettings(BaseSettings):
+    """The analyst MCP server. Each bearer token maps to one staff id; only the MCP reads it."""
+
+    model_config = ENV_CONFIG
+
+    staff_tokens: dict[str, str] = Field(alias="MCP_STAFF_TOKENS", min_length=1, repr=False)
+    host: str = Field("127.0.0.1", alias="MCP_HOST")
+    port: int = Field(8200, alias="MCP_PORT", gt=0, lt=65536)
+    # Seals the confirmation state that the client sends back, so it cannot be changed.
+    request_state_key: SecretStr = Field(alias="MCP_REQUEST_STATE_KEY", min_length=32)
+
+
 class MigrationSettings(BaseSettings):
     model_config = ENV_CONFIG
 

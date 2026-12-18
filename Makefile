@@ -1,5 +1,5 @@
 # Common tasks. Run `make help` to list them.
-PY_TYPED := packages/domain/src apps/api/src apps/worker/src evals/src
+PY_TYPED := packages/domain/src apps/api/src apps/worker/src evals/src apps/mcp/src
 # Python tasks that read the main databases from your machine: the compose host becomes localhost.
 HOST_DB_ENV = $(shell sed -n 's/@postgres:5432/@localhost:5432/p' .env 2>/dev/null)
 
