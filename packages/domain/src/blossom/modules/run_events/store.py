@@ -3,7 +3,7 @@ from uuid import UUID
 from sqlalchemy import insert, select, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from blossom.contracts.runs import NewRunEvent, RunEvent
+from blossom.modules.run_events.contract import NewRunEvent, RunEvent
 from blossom.modules.run_events.models import RunEventRow
 
 CHANNEL = "run_events"

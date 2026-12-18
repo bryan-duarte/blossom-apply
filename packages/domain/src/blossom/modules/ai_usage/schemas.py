@@ -2,7 +2,7 @@ from decimal import Decimal
 
 from pydantic import BaseModel, ConfigDict
 
-from blossom.contracts.ai_usage import AiProvider, AiStep
+from blossom.modules.ai_usage.contract import AiProvider, AiStep
 
 
 class UsageGroup(BaseModel):

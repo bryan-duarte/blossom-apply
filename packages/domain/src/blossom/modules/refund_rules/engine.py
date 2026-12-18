@@ -1,6 +1,11 @@
-from blossom.contracts.policies import RuleSet
-from blossom.contracts.refund_rules import RefundFacts, RuleEffect, RuleEvaluation, RuleResult
 from blossom.core.logging import get_logger
+from blossom.modules.policies.contract import RuleSet
+from blossom.modules.refund_rules.contract import (
+    RefundFacts,
+    RuleEffect,
+    RuleEvaluation,
+    RuleResult,
+)
 from blossom.modules.refund_rules.rules import RULES, Rule
 
 logger = get_logger(__name__)

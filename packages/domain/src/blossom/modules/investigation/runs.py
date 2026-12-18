@@ -6,15 +6,15 @@ from sqlalchemy import func, select, text, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from blossom.contracts.runs import (
+from blossom.core.logging import get_logger
+from blossom.core.messages import message_for
+from blossom.modules.investigation.contract import (
     ACTIVE_RUN_STATUSES,
     RunKind,
     RunRecord,
     RunStatus,
     RunSummary,
 )
-from blossom.core.logging import get_logger
-from blossom.core.messages import message_for
 from blossom.modules.investigation.models import AgentRun
 
 LEASE = timedelta(seconds=60)

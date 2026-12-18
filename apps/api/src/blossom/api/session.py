@@ -6,14 +6,27 @@ import time
 from typing import Annotated
 
 from fastapi import APIRouter, Header, Query, Request
+from pydantic import BaseModel, Field
 
 from blossom.api.rate_limit import SENSITIVE_RATE, limiter
-from blossom.contracts.session_api import DemoSession, SignInCommand
 from blossom.core.errors import Unauthorized
 from blossom.core.settings import DemoSettings, get_demo_settings
 
 BEARER_PREFIX = "Bearer "
 SECONDS_PER_HOUR = 3600
+EMAIL_MAX_CHARS = 254
+PASSWORD_MAX_CHARS = 200
+
+
+class SignInCommand(BaseModel):
+    email: str = Field(max_length=EMAIL_MAX_CHARS)
+    password: str = Field(max_length=PASSWORD_MAX_CHARS)
+
+
+class DemoSession(BaseModel):
+    token: str
+    expires_at: int = Field(description="When the session ends, in Unix seconds.")
+
 
 router = APIRouter(tags=["session"])
 

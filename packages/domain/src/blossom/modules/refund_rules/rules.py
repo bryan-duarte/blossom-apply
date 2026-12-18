@@ -1,8 +1,8 @@
 from collections.abc import Callable
 
-from blossom.contracts.policies import RuleValues
-from blossom.contracts.refund_rules import RefundFacts, RuleEffect, RuleResult
-from blossom.contracts.screening import RiskLevel
+from blossom.modules.policies.contract import RuleValues
+from blossom.modules.refund_rules.contract import RefundFacts, RuleEffect, RuleResult
+from blossom.modules.screening.contract import RiskLevel
 
 Rule = Callable[[RefundFacts, RuleValues], RuleResult]
 

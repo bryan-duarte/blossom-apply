@@ -4,8 +4,8 @@ from decimal import Decimal
 from sqlalchemy import ColumnElement, and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from blossom.contracts.refund_rules import TransactionKind, TransactionView
 from blossom.core.db.core_schema import Account, Conversation, SubAccount, Transaction
+from blossom.modules.refund_rules.contract import TransactionKind, TransactionView
 
 REFUND_MARKER = "fee refund"
 

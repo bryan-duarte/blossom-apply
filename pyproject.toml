@@ -61,28 +61,62 @@ root_packages = ["blossom"]
 include_external_packages = true
 exclude_type_checking_imports = true
 
+# Each module owns a public `contract.py` (leaf DTOs) and `client.py` (Protocol facade).
+# Other modules, core and the API may import only those two files of a module.
 [[tool.importlinter.contracts]]
 name = "No FastAPI below the API layer"
 type = "forbidden"
-source_modules = ["blossom.modules", "blossom.clients", "blossom.contracts", "blossom.core", "blossom.workers"]
+source_modules = ["blossom.modules", "blossom.core", "blossom.prompts", "blossom.workers"]
 forbidden_modules = ["fastapi", "starlette"]
 
 [[tool.importlinter.contracts]]
 name = "Contracts are leaf DTOs"
 type = "forbidden"
-source_modules = ["blossom.contracts"]
-forbidden_modules = ["blossom.api", "blossom.clients", "blossom.core", "blossom.modules", "blossom.workers"]
+source_modules = ["blossom.modules.*.contract", "blossom.modules.cases.detail"]
+forbidden_modules = [
+    "blossom.api",
+    "blossom.workers",
+    "blossom.container",
+    "blossom.prompts",
+    "blossom.modules.*.client",
+    "blossom.modules.*.service",
+    "blossom.modules.*.repository",
+    "blossom.modules.*.models",
+]
 
 [[tool.importlinter.contracts]]
 name = "Core is shared infrastructure"
 type = "forbidden"
 source_modules = ["blossom.core"]
-forbidden_modules = ["blossom.api", "blossom.clients", "blossom.modules", "blossom.workers"]
+forbidden_modules = ["blossom.api", "blossom.modules", "blossom.prompts", "blossom.workers"]
+allow_indirect_imports = true
+ignored_imports = ["blossom.core.** -> blossom.modules.*.contract"]
 
 [[tool.importlinter.contracts]]
-name = "Modules talk only through clients"
+name = "Prompts are leaf templates"
+type = "forbidden"
+source_modules = ["blossom.prompts"]
+forbidden_modules = [
+    "blossom.api",
+    "blossom.workers",
+    "blossom.container",
+    "blossom.modules.*.client",
+    "blossom.modules.*.service",
+    "blossom.modules.*.repository",
+    "blossom.modules.*.models",
+]
+
+[[tool.importlinter.contracts]]
+name = "Modules talk only through contracts and clients"
 type = "independence"
 modules = ["blossom.modules.*"]
+ignored_imports = [
+    "blossom.modules.** -> blossom.modules.*.contract",
+    "blossom.modules.** -> blossom.modules.*.client",
+    "blossom.modules.** -> blossom.modules.cases.detail",
+    "blossom.core.** -> blossom.modules.*.contract",
+    "blossom.prompts.** -> blossom.modules.*.contract",
+]
 
 [[tool.importlinter.contracts]]
 name = "API never touches module internals"
@@ -90,9 +124,13 @@ type = "forbidden"
 source_modules = ["blossom.api"]
 forbidden_modules = ["blossom.modules"]
 allow_indirect_imports = true
+ignored_imports = [
+    "blossom.api.** -> blossom.modules.*.contract",
+    "blossom.api.** -> blossom.modules.cases.detail",
+]
 
 [[tool.importlinter.contracts]]
 name = "Shared packages never import the apps"
 type = "forbidden"
-source_modules = ["blossom.core", "blossom.contracts", "blossom.clients", "blossom.modules", "blossom.container"]
+source_modules = ["blossom.core", "blossom.modules", "blossom.prompts", "blossom.container"]
 forbidden_modules = ["blossom.api", "blossom.main", "blossom.workers"]

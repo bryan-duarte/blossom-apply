@@ -3,7 +3,7 @@ from uuid import UUID
 from sqlalchemy import func, insert, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from blossom.contracts.ai_usage import CostSource, NewAiUsage
+from blossom.modules.ai_usage.contract import CostSource, NewAiUsage
 from blossom.modules.ai_usage.models import AiUsageRow
 from blossom.modules.ai_usage.schemas import UsageGroup
 

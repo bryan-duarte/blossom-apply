@@ -7,8 +7,8 @@ from blossom.api.actor import StaffActor
 from blossom.api.deps import container_of
 from blossom.api.rate_limit import SENSITIVE_RATE, limiter
 from blossom.container import Container
-from blossom.contracts.decisions_api import DecisionCommand, DecisionResult
 from blossom.core.errors import InvalidInput
+from blossom.modules.decisions.contract import DecisionCommand, DecisionResult
 
 router = APIRouter(tags=["decisions"])
 

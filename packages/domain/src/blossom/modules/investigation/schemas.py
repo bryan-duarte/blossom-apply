@@ -4,8 +4,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
-from blossom.contracts.ai_usage import AiStep
-from blossom.contracts.refund_rules import TransactionKind
+from blossom.modules.ai_usage.contract import AiStep
+from blossom.modules.refund_rules.contract import TransactionKind
 
 HandoffReason = Literal[
     "fee_not_found",

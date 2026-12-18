@@ -1,7 +1,7 @@
 from sqlalchemy import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from blossom.contracts.audit import AuditEntry
+from blossom.modules.audit.contract import AuditEntry
 from blossom.modules.audit.models import AuditEvent
 
 

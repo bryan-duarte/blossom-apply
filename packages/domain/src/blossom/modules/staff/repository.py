@@ -1,7 +1,7 @@
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from blossom.contracts.staff import StaffMember, StaffRole
+from blossom.modules.staff.contract import StaffMember, StaffRole
 from blossom.modules.staff.models import Staff
 
 

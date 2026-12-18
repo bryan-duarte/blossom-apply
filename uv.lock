@@ -472,6 +472,7 @@ dependencies = [
     { name = "pypdf" },
     { name = "sqlalchemy", extra = ["asyncio"] },
     { name = "tenacity" },
+    { name = "tzdata" },
 ]
 
 [package.metadata]
@@ -492,6 +493,7 @@ requires-dist = [
     { name = "pypdf", specifier = ">=7.4.1" },
     { name = "sqlalchemy", extras = ["asyncio"], specifier = ">=2.1.10" },
     { name = "tenacity", specifier = ">=8.2.3" },
+    { name = "tzdata", specifier = ">=2026.6" },
 ]
 
 [[package]]

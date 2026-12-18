@@ -2,12 +2,9 @@ from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from blossom.clients.ai_usage import AiUsageClient
-from blossom.clients.decisions import DecisionViews
-from blossom.clients.investigation import RunSummaries
-from blossom.clients.refund_requests import RefundRequestReader
-from blossom.contracts.case_detail import CaseDetail
-from blossom.contracts.cases import (
+from blossom.core.messages import message_for
+from blossom.modules.ai_usage.client import AiUsageClient
+from blossom.modules.cases.contract import (
     CaseRecord,
     CaseStatus,
     CaseSummary,
@@ -15,10 +12,13 @@ from blossom.contracts.cases import (
     ReasonView,
     ScreeningView,
 )
-from blossom.core.messages import message_for
+from blossom.modules.cases.detail import CaseDetail
 from blossom.modules.cases.errors import CaseNotFound
 from blossom.modules.cases.repository import CasesRepository
 from blossom.modules.cases.state import transition
+from blossom.modules.decisions.client import DecisionViews
+from blossom.modules.investigation.client import RunSummaries
+from blossom.modules.refund_requests.client import RefundRequestReader
 
 
 def member_label(case: CaseRecord) -> str:

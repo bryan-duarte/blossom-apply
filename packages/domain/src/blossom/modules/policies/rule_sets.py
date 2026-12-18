@@ -1,7 +1,7 @@
 from sqlalchemy import func, insert, select, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from blossom.contracts.policies import RuleSet, RuleValues
+from blossom.modules.policies.contract import RuleSet, RuleValues
 from blossom.modules.policies.errors import NoActiveRuleSet, RulesChanged
 from blossom.modules.policies.models import PolicyRuleSet
 

@@ -4,11 +4,11 @@ from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from blossom.clients.cases import CasesClient
-from blossom.clients.members import MembersClient
-from blossom.contracts.policies import RuleValues
-from blossom.contracts.refund_rules import RefundFacts, TransactionView
+from blossom.modules.cases.client import CasesClient
+from blossom.modules.members.client import MembersClient
+from blossom.modules.policies.contract import RuleValues
 from blossom.modules.refund_rules import queries
+from blossom.modules.refund_rules.contract import RefundFacts, TransactionView
 from blossom.modules.refund_rules.errors import CaseNotReadyForFacts
 
 FEE_LOOKBACK_DAYS = 30

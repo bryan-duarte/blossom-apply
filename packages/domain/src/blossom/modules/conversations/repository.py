@@ -3,14 +3,14 @@ from datetime import datetime
 from sqlalchemy import func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from blossom.contracts.conversations import (
+from blossom.core.db.core_schema import Account, Conversation, Message, SubAccount, Transaction
+from blossom.modules.conversations.contract import (
     ConversationMessage,
     ConversationRecord,
     ConversationStatus,
     NewMessage,
     OpenConversation,
 )
-from blossom.core.db.core_schema import Account, Conversation, Message, SubAccount, Transaction
 from blossom.modules.conversations.errors import NotARefundableFee, TransactionNotFound
 
 ACCOUNT_HINT_DIGITS = 4

@@ -6,8 +6,8 @@ from blossom.api.actor import StaffActor, SupervisorActor
 from blossom.api.deps import container_of
 from blossom.api.rate_limit import SENSITIVE_RATE, limiter
 from blossom.container import Container
-from blossom.contracts.staff import ChangeRole, StaffMember
 from blossom.core.errors import NotFound
+from blossom.modules.staff.contract import ChangeRole, StaffMember
 
 router = APIRouter(prefix="/staff", tags=["staff"])
 

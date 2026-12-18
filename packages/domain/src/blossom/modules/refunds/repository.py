@@ -4,7 +4,13 @@ from uuid import UUID, uuid4
 from sqlalchemy import func, insert, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from blossom.contracts.refunds import OutboxStatus, RefundJob, RefundOrder, ReplyJob, ReplyOrder
+from blossom.modules.refunds.contract import (
+    OutboxStatus,
+    RefundJob,
+    RefundOrder,
+    ReplyJob,
+    ReplyOrder,
+)
 from blossom.modules.refunds.models import MemberReply, RefundOutbox
 
 LEASE = timedelta(seconds=60)

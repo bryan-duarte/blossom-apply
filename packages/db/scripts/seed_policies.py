@@ -8,13 +8,13 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
-from blossom.contracts.policies import RuleValues
 from blossom.core.aws import AiRuntime
 from blossom.core.db.engines import UnitOfWork, session_factory
 from blossom.core.settings import BedrockSettings, MigrationSettings
 from blossom.modules.ai_usage.repository import AiUsageRepository
 from blossom.modules.ai_usage.service import AiUsageService
 from blossom.modules.audit.service import AuditService
+from blossom.modules.policies.contract import RuleValues
 from blossom.modules.policies.documents import DocumentsRepository
 from blossom.modules.policies.embeddings import EmbeddingsService
 from blossom.modules.policies.extract import document_title, document_type

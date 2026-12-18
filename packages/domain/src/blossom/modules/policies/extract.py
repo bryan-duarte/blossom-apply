@@ -4,7 +4,7 @@ from pathlib import PurePath
 from pypdf import PdfReader
 from pypdf.errors import PdfReadError
 
-from blossom.contracts.policies import DocumentType
+from blossom.modules.policies.contract import DocumentType
 from blossom.modules.policies.errors import DocumentRejected, DocumentUnreadable
 
 MAX_DOCUMENT_BYTES = 2 * 1024 * 1024

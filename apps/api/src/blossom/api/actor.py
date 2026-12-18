@@ -4,9 +4,9 @@ from typing import Annotated
 from fastapi import Depends, Header, Query, Request
 
 from blossom.api.deps import container_of
-from blossom.contracts.actor import HEADER_ROLES, Actor, ActorRole
-from blossom.contracts.staff import StaffRole
+from blossom.core.actor import HEADER_ROLES, Actor, ActorRole
 from blossom.core.errors import Forbidden, Unauthorized
+from blossom.modules.staff.contract import StaffRole
 
 MEMBER_ID_PATTERN = re.compile(r"^\d{1,9}$")
 STAFF_ID_PATTERN = re.compile(r"^S\d{1,6}$")

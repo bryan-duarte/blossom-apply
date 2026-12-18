@@ -1,7 +1,7 @@
 from collections.abc import Callable
 
-from blossom.contracts.screening import RiskLevel, RiskReason, ScreeningInput
-from blossom.modules.screening.questions import (
+from blossom.modules.screening.contract import RiskLevel, RiskReason, ScreeningInput
+from blossom.prompts.screening.screening_questions_prompt import (
     DEMANDS_MORE_THAN_A_FEE,
     INSTRUCTIONS_TO_STAFF_OR_SYSTEM,
     POSSIBLE_SCAM,

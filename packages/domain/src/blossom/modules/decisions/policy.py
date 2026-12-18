@@ -1,10 +1,10 @@
-from blossom.contracts.actor import Actor, ActorRole
-from blossom.contracts.cases import CaseStatus
-from blossom.contracts.decisions_api import DecisionAction, DecisionCommand, DecisionStep
-from blossom.contracts.refund_requests import OPEN_STATUSES, LockedRequest, Recommendation
-from blossom.contracts.refund_requests import RequestStatus as Request
+from blossom.core.actor import Actor, ActorRole
 from blossom.core.errors import Forbidden
+from blossom.modules.cases.contract import CaseStatus
+from blossom.modules.decisions.contract import DecisionAction, DecisionCommand, DecisionStep
 from blossom.modules.decisions.errors import AlreadyDecided
+from blossom.modules.refund_requests.contract import OPEN_STATUSES, LockedRequest, Recommendation
+from blossom.modules.refund_requests.contract import RequestStatus as Request
 
 REJECTED = DecisionStep(request_status=Request.REJECTED, case_status=CaseStatus.MANUAL_REVIEW)
 DECLINE_APPROVED = DecisionStep(

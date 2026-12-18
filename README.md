@@ -26,7 +26,7 @@ apps/
   web/                 React + TanStack Router front end
   core-banking-mock/   Simulated core banking: member profile and refunds
 packages/
-  domain/              Feature modules, contracts, clients, shared core (settings, DB engines, AWS)
+  domain/              Feature modules (each with its contract and client), prompts, shared core
   db/                  Alembic migrations (core, ops), seed data and setup scripts; the `migrate` job
   api-client/          TypeScript types generated from the API's OpenAPI schema
 infra/postgres/        Database init script (creates the three databases)
@@ -39,7 +39,8 @@ Where to find the parts the brief names:
 | Brief | Location |
 | --- | --- |
 | `api` | `apps/api/src/blossom/api/` |
-| `agents`, `tools` | `packages/domain/src/blossom/modules/investigation/` (`agent.py`, `tools.py`, `prompts.py`) |
+| `agents`, `tools` | `packages/domain/src/blossom/modules/investigation/` (`agent.py`, `tools.py`) |
+| `prompts` | `packages/domain/src/blossom/prompts/`, one prompt class per file, grouped by feature |
 | `db` | `packages/db/` (migrations, seed) and `packages/domain/src/blossom/core/db/` (engines, schemas) |
 
 ## Architecture rules
@@ -47,11 +48,16 @@ Where to find the parts the brief names:
 [import-linter](https://import-linter.readthedocs.io/) enforces these rules (see the root `pyproject.toml`):
 
 - Only `blossom.api` imports FastAPI.
-- `blossom.contracts` holds leaf DTOs and imports nothing from the app.
-- `blossom.core` is shared infrastructure and imports no feature code.
-- Feature modules are independent. They talk to each other only through `blossom.clients`.
-- The API never imports module internals.
+- Each feature module owns a public `contract.py` (leaf DTOs) and `client.py` (the Protocol other modules call). Everything else in a module is private.
+- Feature modules are independent. They import only the `contract.py` and `client.py` of another module.
+- `blossom.core` is shared infrastructure. From feature code it imports only module contracts.
+- `blossom.prompts` holds every prompt. It imports only module contracts and core, never module internals.
+- The API imports only module contracts (and `modules/cases/detail.py`), never module internals.
 - Shared packages never import the apps.
+
+## Prompts
+
+Every prompt is a frozen dataclass in `blossom/prompts/<feature>/`, one prompt per file, as in panoptico. The typed fields are the values the text needs, `prompt_str` gives the text, and `version` goes up each time the text changes. Jev prompts subclass `QuestionsPromptBase` and also give the typed `questions`.
 
 ## Develop
 

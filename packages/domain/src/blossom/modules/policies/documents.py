@@ -3,7 +3,7 @@ from uuid import UUID
 from sqlalchemy import Integer, Select, func, insert, select, type_coerce, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from blossom.contracts.policies import (
+from blossom.modules.policies.contract import (
     DocumentStatus,
     DocumentType,
     EmbeddedSection,

@@ -4,9 +4,9 @@ from sqlalchemy import case, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from blossom.contracts.cases import CaseRecord, CaseStatus, NewCase
-from blossom.contracts.screening import Topic
+from blossom.modules.cases.contract import CaseRecord, CaseStatus, NewCase
 from blossom.modules.cases.models import Case
+from blossom.modules.screening.contract import Topic
 
 QUEUE_PRIORITY = (
     CaseStatus.AWAITING_DECISION,

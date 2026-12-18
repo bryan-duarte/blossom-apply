@@ -3,8 +3,8 @@ from uuid import UUID
 from sqlalchemy import func, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from blossom.contracts.cases import CaseStatus
 from blossom.core.errors import Conflict
+from blossom.modules.cases.contract import CaseStatus
 from blossom.modules.cases.models import Case
 
 ALLOWED: dict[CaseStatus, frozenset[CaseStatus]] = {

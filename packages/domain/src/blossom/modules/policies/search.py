@@ -1,7 +1,7 @@
 from sqlalchemy import TextClause, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from blossom.contracts.policies import PolicyChunkView, PolicyHit
+from blossom.modules.policies.contract import PolicyChunkView, PolicyHit
 from blossom.modules.policies.documents import TS_CONFIG_BY_LANGUAGE
 from blossom.modules.policies.models import PolicyChunk, PolicyDocument
 
