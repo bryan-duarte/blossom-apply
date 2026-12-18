@@ -12,6 +12,7 @@ from blossom.core.settings import McpSettings, get_settings
 from blossom.mcp.auth import CONTAINER_KEY, staff_token_verifier
 from blossom.mcp.resources import register_resources
 from blossom.mcp.tools.cases import register_case_tools
+from blossom.mcp.tools.decisions import register_decision_tools
 from blossom.mcp.tools.policies import register_policy_tools
 from mcp.server.request_state import RequestStateSecurity
 
@@ -53,6 +54,7 @@ def build_server(settings: McpSettings) -> FastMCP:
     )
     mcp.custom_route("/health", methods=["GET"])(health)
     register_case_tools(mcp)
+    register_decision_tools(mcp)
     register_policy_tools(mcp)
     register_resources(mcp)
     return mcp

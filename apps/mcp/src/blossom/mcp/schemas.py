@@ -79,3 +79,26 @@ class PolicySearchResult(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     items: list[PolicyHit]
+
+
+class DecisionOutcome(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    status: Literal["done", "sent_to_supervisor", "cancelled"]
+    request_status: RequestStatus | None = None
+    case_status: CaseStatus | None = None
+    message: str
+
+
+class DecisionPreview(BaseModel):
+    """The request that the person saw in the confirmation. It travels sealed in the
+    request state, so a change of the case between the question and the answer shows."""
+
+    model_config = ConfigDict(frozen=True)
+
+    request_id: UUID
+    version: int
+
+
+class ConfirmAnswer(BaseModel):
+    confirm: bool = Field(description="True to do it now.")
