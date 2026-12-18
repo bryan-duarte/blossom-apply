@@ -12,7 +12,8 @@ QUESTIONS: dict[str, Question] = {
         prompt=(
             "A credit union assistant recommends an action on a fee refund request. "
             "Do the facts clearly support the recommendation?"
-        )
+        ),
+        instructions="Answer yes only if the facts given here support the recommendation.",
     )
 }
 

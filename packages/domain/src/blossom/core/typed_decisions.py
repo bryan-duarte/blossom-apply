@@ -94,8 +94,8 @@ def _answers_from_wire(payload: JevPayload) -> DecisionAnswers:
     for key, answer in (payload.get("answers") or {}).items():
         if not isinstance(answer, dict):
             continue
-        if answer.get("type") == "noul" and isinstance(answer.get("probability"), int | float):
-            noul[key] = float(answer["probability"])
+        if answer.get("type") == "noul" and isinstance(answer.get("noul"), int | float):
+            noul[key] = float(answer["noul"])
         elif answer.get("type") == "choice" and isinstance(answer.get("choice"), str):
             probabilities = answer.get("probabilities") or {}
             choices[key] = ChoiceAnswer(

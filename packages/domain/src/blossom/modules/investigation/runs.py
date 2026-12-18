@@ -2,7 +2,7 @@ import asyncio
 from datetime import timedelta
 from uuid import UUID
 
-from sqlalchemy import func, select, update
+from sqlalchemy import func, select, text, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -22,6 +22,11 @@ HEARTBEAT_S = 15
 FOLLOW_UP_HISTORY_LIMIT = 50
 logger = get_logger(__name__)
 ACTIVE_STATUS_VALUES = [status.value for status in ACTIVE_RUN_STATUSES]
+# Literal values, not bound parameters: with bound parameters, Postgres cannot match the
+# partial unique index once it switches the prepared statement to a generic plan.
+ACTIVE_RUN_PREDICATE = text(
+    "status IN (" + ", ".join(f"'{value}'" for value in sorted(ACTIVE_STATUS_VALUES)) + ")"
+)
 
 
 def _record(row: AgentRun) -> RunRecord:
@@ -65,7 +70,7 @@ class RunsRepository:
             )
             .on_conflict_do_nothing(
                 index_elements=["case_id"],
-                index_where=AgentRun.status.in_(ACTIVE_STATUS_VALUES),
+                index_where=ACTIVE_RUN_PREDICATE,
             )
             .returning(AgentRun)
         )

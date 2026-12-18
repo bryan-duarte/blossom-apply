@@ -9,6 +9,7 @@ class NoulQuestion(BaseModel):
 
     type: Literal["noul"] = "noul"
     prompt: str
+    instructions: str = Field(min_length=1)
 
 
 class ChoiceQuestion(BaseModel):
@@ -16,7 +17,8 @@ class ChoiceQuestion(BaseModel):
 
     type: Literal["choice"] = "choice"
     prompt: str
-    criteria: list[str] = Field(min_length=2)
+    # Option name to a short description. Jev answers with one option name.
+    criteria: dict[str, str] = Field(min_length=2)
 
 
 Question = NoulQuestion | ChoiceQuestion
