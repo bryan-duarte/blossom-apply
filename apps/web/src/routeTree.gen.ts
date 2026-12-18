@@ -12,9 +12,12 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as ConsoleRouteImport } from './routes/_console'
 import { Route as AnaRouteImport } from './routes/ana'
+import { Route as ConsoleDocumentsRouteImport } from './routes/_console.documents'
 import { Route as ConsoleLuisRouteImport } from './routes/_console.luis'
 import { Route as ConsoleRolesRouteImport } from './routes/_console.roles'
 import { Route as ConsoleRulesRouteImport } from './routes/_console.rules'
+import { Route as AnaIndexRouteImport } from './routes/ana.index'
+import { Route as AnaRequestsRouteImport } from './routes/ana.requests'
 import { Route as ConsoleLuisIndexRouteImport } from './routes/_console.luis.index'
 import { Route as ConsoleLuisCasesCaseIdRouteImport } from './routes/_console.luis.cases.$caseId'
 
@@ -32,6 +35,11 @@ const AnaRoute = AnaRouteImport.update({
   path: '/ana',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ConsoleDocumentsRoute = ConsoleDocumentsRouteImport.update({
+  id: '/documents',
+  path: '/documents',
+  getParentRoute: () => ConsoleRoute,
+} as any)
 const ConsoleLuisRoute = ConsoleLuisRouteImport.update({
   id: '/luis',
   path: '/luis',
@@ -47,6 +55,16 @@ const ConsoleRulesRoute = ConsoleRulesRouteImport.update({
   path: '/rules',
   getParentRoute: () => ConsoleRoute,
 } as any)
+const AnaIndexRoute = AnaIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AnaRoute,
+} as any)
+const AnaRequestsRoute = AnaRequestsRouteImport.update({
+  id: '/requests',
+  path: '/requests',
+  getParentRoute: () => AnaRoute,
+} as any)
 const ConsoleLuisIndexRoute = ConsoleLuisIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -60,18 +78,23 @@ const ConsoleLuisCasesCaseIdRoute = ConsoleLuisCasesCaseIdRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/ana': typeof AnaRoute
+  '/ana': typeof AnaRouteWithChildren
+  '/documents': typeof ConsoleDocumentsRoute
   '/luis': typeof ConsoleLuisRouteWithChildren
   '/roles': typeof ConsoleRolesRoute
   '/rules': typeof ConsoleRulesRoute
+  '/ana/requests': typeof AnaRequestsRoute
+  '/ana/': typeof AnaIndexRoute
   '/luis/': typeof ConsoleLuisIndexRoute
   '/luis/cases/$caseId': typeof ConsoleLuisCasesCaseIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/ana': typeof AnaRoute
+  '/documents': typeof ConsoleDocumentsRoute
   '/roles': typeof ConsoleRolesRoute
   '/rules': typeof ConsoleRulesRoute
+  '/ana/requests': typeof AnaRequestsRoute
+  '/ana': typeof AnaIndexRoute
   '/luis': typeof ConsoleLuisIndexRoute
   '/luis/cases/$caseId': typeof ConsoleLuisCasesCaseIdRoute
 }
@@ -79,10 +102,13 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/_console': typeof ConsoleRouteWithChildren
-  '/ana': typeof AnaRoute
+  '/ana': typeof AnaRouteWithChildren
+  '/_console/documents': typeof ConsoleDocumentsRoute
   '/_console/luis': typeof ConsoleLuisRouteWithChildren
   '/_console/roles': typeof ConsoleRolesRoute
   '/_console/rules': typeof ConsoleRulesRoute
+  '/ana/requests': typeof AnaRequestsRoute
+  '/ana/': typeof AnaIndexRoute
   '/_console/luis/': typeof ConsoleLuisIndexRoute
   '/_console/luis/cases/$caseId': typeof ConsoleLuisCasesCaseIdRoute
 }
@@ -91,21 +117,35 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/ana'
+    | '/documents'
     | '/luis'
     | '/roles'
     | '/rules'
+    | '/ana/requests'
+    | '/ana/'
     | '/luis/'
     | '/luis/cases/$caseId'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/ana' | '/roles' | '/rules' | '/luis' | '/luis/cases/$caseId'
+  to:
+    | '/'
+    | '/documents'
+    | '/roles'
+    | '/rules'
+    | '/ana/requests'
+    | '/ana'
+    | '/luis'
+    | '/luis/cases/$caseId'
   id:
     | '__root__'
     | '/'
     | '/_console'
     | '/ana'
+    | '/_console/documents'
     | '/_console/luis'
     | '/_console/roles'
     | '/_console/rules'
+    | '/ana/requests'
+    | '/ana/'
     | '/_console/luis/'
     | '/_console/luis/cases/$caseId'
   fileRoutesById: FileRoutesById
@@ -113,7 +153,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   ConsoleRoute: typeof ConsoleRouteWithChildren
-  AnaRoute: typeof AnaRoute
+  AnaRoute: typeof AnaRouteWithChildren
 }
 
 declare module '@tanstack/react-router' {
@@ -139,6 +179,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AnaRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_console/documents': {
+      id: '/_console/documents'
+      path: '/documents'
+      fullPath: '/documents'
+      preLoaderRoute: typeof ConsoleDocumentsRouteImport
+      parentRoute: typeof ConsoleRoute
+    }
     '/_console/luis': {
       id: '/_console/luis'
       path: '/luis'
@@ -159,6 +206,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/rules'
       preLoaderRoute: typeof ConsoleRulesRouteImport
       parentRoute: typeof ConsoleRoute
+    }
+    '/ana/': {
+      id: '/ana/'
+      path: '/'
+      fullPath: '/ana/'
+      preLoaderRoute: typeof AnaIndexRouteImport
+      parentRoute: typeof AnaRoute
+    }
+    '/ana/requests': {
+      id: '/ana/requests'
+      path: '/requests'
+      fullPath: '/ana/requests'
+      preLoaderRoute: typeof AnaRequestsRouteImport
+      parentRoute: typeof AnaRoute
     }
     '/_console/luis/': {
       id: '/_console/luis/'
@@ -192,12 +253,14 @@ const ConsoleLuisRouteWithChildren = ConsoleLuisRoute._addFileChildren(
 )
 
 interface ConsoleRouteChildren {
+  ConsoleDocumentsRoute: typeof ConsoleDocumentsRoute
   ConsoleLuisRoute: typeof ConsoleLuisRouteWithChildren
   ConsoleRolesRoute: typeof ConsoleRolesRoute
   ConsoleRulesRoute: typeof ConsoleRulesRoute
 }
 
 const ConsoleRouteChildren: ConsoleRouteChildren = {
+  ConsoleDocumentsRoute: ConsoleDocumentsRoute,
   ConsoleLuisRoute: ConsoleLuisRouteWithChildren,
   ConsoleRolesRoute: ConsoleRolesRoute,
   ConsoleRulesRoute: ConsoleRulesRoute,
@@ -206,10 +269,22 @@ const ConsoleRouteChildren: ConsoleRouteChildren = {
 const ConsoleRouteWithChildren =
   ConsoleRoute._addFileChildren(ConsoleRouteChildren)
 
+interface AnaRouteChildren {
+  AnaRequestsRoute: typeof AnaRequestsRoute
+  AnaIndexRoute: typeof AnaIndexRoute
+}
+
+const AnaRouteChildren: AnaRouteChildren = {
+  AnaRequestsRoute: AnaRequestsRoute,
+  AnaIndexRoute: AnaIndexRoute,
+}
+
+const AnaRouteWithChildren = AnaRoute._addFileChildren(AnaRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   ConsoleRoute: ConsoleRouteWithChildren,
-  AnaRoute: AnaRoute,
+  AnaRoute: AnaRouteWithChildren,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

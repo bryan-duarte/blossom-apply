@@ -94,6 +94,10 @@ function Sidebar({ me }: { me: StaffMember }) {
             <Icon name="sliders" />
             <span className="truncate">{t('nav.rules')}</span>
           </Link>
+          <Link to="/documents" className={navItem} activeProps={{ className: navActive }}>
+            <Icon name="book" />
+            <span className="truncate">{t('nav.documents')}</span>
+          </Link>
         </Group>
       )}
       <div className="mt-auto hidden items-center gap-3 rounded-2xl bg-clay/60 p-3 lg:flex">
