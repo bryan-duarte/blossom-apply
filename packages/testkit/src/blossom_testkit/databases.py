@@ -33,8 +33,8 @@ RULES_AUTHOR = "S02"
 
 def _connect_rights() -> dict[str, tuple[str, ...]]:
     return {
-        TEST_DATABASES.core: ("app_rw", "agent_ro"),
-        TEST_DATABASES.ops: ("app_rw", "agent_writer"),
+        TEST_DATABASES.core: ("app_rw", "agent_ro", "refund_worker"),
+        TEST_DATABASES.ops: ("app_rw", "agent_writer", "refund_worker"),
         TEST_DATABASES.agents: ("app_rw",),
     }
 
