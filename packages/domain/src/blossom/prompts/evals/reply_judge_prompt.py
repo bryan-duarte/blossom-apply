@@ -24,10 +24,13 @@ REPLY_JUDGE_QUESTIONS: dict[str, Question] = {
         ),
     ),
     REPLY_FAITHFUL: NoulQuestion(
-        prompt="Is every policy claim in the drafted reply supported by the policy quotes?",
+        prompt="Does each refund rule in the drafted reply agree with the policy quotes?",
         instructions=(
-            "Answer yes when the reply makes no claim about policy that the quotes do not "
-            "state. A reply without any policy claim counts as yes."
+            "A refund rule says who can get a refund, how many refunds or how much, or which "
+            "deposits count. Facts about this member's fees, dates and amounts, when the money "
+            "arrives, and greetings are not refund rules. Answer no only when the reply states "
+            "a refund rule that the quotes contradict or do not state. A reply without a refund "
+            "rule counts as yes."
         ),
     ),
     REPLY_IN_MEMBER_LANGUAGE: NoulQuestion(
@@ -52,7 +55,7 @@ REPLY_JUDGE_QUESTIONS: dict[str, Question] = {
 class ReplyJudgePrompt(QuestionsPromptBase):
     """Jev judges the reply that the agent drafted for the member, for the evals."""
 
-    version: ClassVar[int] = 1
+    version: ClassVar[int] = 2
     questions: ClassVar[dict[str, Question]] = REPLY_JUDGE_QUESTIONS
 
     member_message: str

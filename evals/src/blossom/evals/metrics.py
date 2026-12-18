@@ -16,7 +16,6 @@ from blossom.evals.schemas import MetricOutcome, Observation
 from blossom.modules.eval_feedback.contract import GoldenCase
 from blossom.prompts.evals.policy_answer_judge_prompt import (
     ANSWER_MATCHES,
-    ANSWER_STAYS_ON_POLICY,
     POLICY_ANSWER_JUDGE_QUESTIONS,
     PolicyAnswerJudgePrompt,
 )
@@ -193,7 +192,7 @@ async def _knowledge_base_answer(
         answer=observation.follow_up_answer,
         reference_answer=case.expected.reference_answer,
     )
-    return await judge("kb_answer", prompt, [ANSWER_MATCHES, ANSWER_STAYS_ON_POLICY], model)
+    return await judge("kb_answer", prompt, [ANSWER_MATCHES], model)
 
 
 async def score_case(

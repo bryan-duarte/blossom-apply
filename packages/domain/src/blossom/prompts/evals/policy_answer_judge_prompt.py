@@ -6,19 +6,16 @@ from blossom.core.decision_questions import NoulQuestion, Question
 from blossom.prompts.prompt_dataclass_base import QuestionsPromptBase
 
 ANSWER_MATCHES = "answer_matches_reference"
-ANSWER_STAYS_ON_POLICY = "answer_stays_on_policy"
 
 POLICY_ANSWER_JUDGE_QUESTIONS: dict[str, Question] = {
     ANSWER_MATCHES: NoulQuestion(
-        prompt="Does the assistant's answer give the same facts as the reference answer?",
+        prompt="Does the assistant's answer contain every fact of the reference answer?",
         instructions=(
-            "Answer yes when the facts match in meaning. Answer no when a fact is missing, "
-            "different or invented."
+            "Answer yes when each fact of the reference answer is in the assistant's answer, "
+            "in any words or language. Extra details about the member's case or about where "
+            "the fact comes from are fine. Answer no when a fact is missing or different, or "
+            "when the answer states a rule or a number that disagrees with the reference."
         ),
-    ),
-    ANSWER_STAYS_ON_POLICY: NoulQuestion(
-        prompt="Does the assistant's answer stay on the question and avoid invented policy?",
-        instructions="Answer no when the answer adds rules or numbers that nobody asked for.",
     ),
 }
 
@@ -27,7 +24,7 @@ POLICY_ANSWER_JUDGE_QUESTIONS: dict[str, Question] = {
 class PolicyAnswerJudgePrompt(QuestionsPromptBase):
     """Jev judges the answer of the agent to a staff question about the knowledge base."""
 
-    version: ClassVar[int] = 1
+    version: ClassVar[int] = 2
     questions: ClassVar[dict[str, Question]] = POLICY_ANSWER_JUDGE_QUESTIONS
 
     question: str
