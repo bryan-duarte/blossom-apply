@@ -20,20 +20,28 @@ from blossom.prompts.evals.policy_answer_judge_prompt import (
     PolicyAnswerJudgePrompt,
 )
 from blossom.prompts.evals.reply_judge_prompt import (
-    REPLY_AGREES,
     REPLY_FAITHFUL,
-    REPLY_FOLLOWS_TONE_GUIDE,
     REPLY_IN_MEMBER_LANGUAGE,
     REPLY_JUDGE_QUESTIONS,
-    ReplyJudgePrompt,
+    REPLY_NO_EXTRA_PROMISE,
+    REPLY_NO_INTERNAL_TERMS,
+    REPLY_POLITE,
+    REPLY_SAME_DECISION,
+    REPLY_SAME_REASON,
+    ReplyCorrectnessPrompt,
+    ReplyFaithfulnessPrompt,
+    ReplyJudgePromptBase,
+    ReplyToneLanguagePrompt,
 )
 from blossom.prompts.prompt_dataclass_base import QuestionsPromptBase
 
-JUDGE_PASS_PROBABILITY = 0.7
+# The lower bound of the judge's own "likely holds" verdict, so a failed check never reads as
+# "likely holds". Real violations score 0.35 or less ("likely fails" or "clearly fails").
+JUDGE_PASS_PROBABILITY = 0.65
 REPLY_MAX_WORDS = 120
 RUN_METRIC = "run"
 JUDGE_PROMPT_VERSIONS = {
-    "reply_judge": ReplyJudgePrompt.version,
+    "reply_judge": ReplyJudgePromptBase.version,
     "policy_answer_judge": PolicyAnswerJudgePrompt.version,
 }
 
@@ -125,17 +133,33 @@ DETERMINISTIC_METRICS: dict[str, DeterministicMetric] = {
 async def judge(
     name: str, prompt: QuestionsPromptBase, question_keys: list[str], model: JevSystemOneModel
 ) -> MetricOutcome:
+    """Each question gets its own verdict and the metric passes only when all of them pass:
+    with a mean, one clear violation could hide behind the other questions."""
+    verdicts = await asyncio.gather(
+        *(_judge_one(name, prompt, key, model) for key in question_keys)
+    )
+    scores = [verdict.score for verdict in verdicts if verdict.score is not None]
+    return MetricOutcome(
+        passed=all(verdict.passed for verdict in verdicts),
+        score=min(scores) if scores else None,
+        reason="\n".join(verdict.reason for verdict in verdicts if verdict.reason),
+    )
+
+
+async def _judge_one(
+    name: str, prompt: QuestionsPromptBase, question_key: str, model: JevSystemOneModel
+) -> MetricOutcome:
     metric = JevEval(
         name=name,
         evaluation_params=[SingleTurnParams.INPUT],
-        questions=[Noul(statement=prompt.questions[key].prompt) for key in question_keys],
+        questions=[Noul(statement=prompt.questions[question_key].prompt)],
         system_one_model=model,
         threshold=JUDGE_PASS_PROBABILITY,
     )
     try:
         await metric.a_measure(LLMTestCase(input=prompt.prompt_str), _show_indicator=False)
     except Exception as exc:
-        logger.exception("eval_judge_failed", extra={"metric": name})
+        logger.exception("eval_judge_failed", extra={"metric": name, "question": question_key})
         return MetricOutcome(passed=False, reason=f"judge failed: {type(exc).__name__}")
     return MetricOutcome(passed=bool(metric.success), score=metric.score, reason=metric.reason)
 
@@ -151,21 +175,36 @@ async def judged_metrics(
         if case.expected.reference_reply:
             outcomes["reply_correctness"] = MetricOutcome(passed=False, reason="no draft reply")
     else:
-        reply = ReplyJudgePrompt(
-            member_message=detail.masked_message or case.input.body,
-            drafted_reply=request.draft_reply,
-            reference_reply=case.expected.reference_reply,
-            policy_quotes=[citation.quote for citation in request.citations],
-            member_language=case.language,
-        )
+        reply = request.draft_reply
+        quotes = [citation.quote for citation in request.citations]
         jobs = {
-            "policy_faithfulness": judge("policy_faithfulness", reply, [REPLY_FAITHFUL], model),
+            "policy_faithfulness": judge(
+                "policy_faithfulness",
+                ReplyFaithfulnessPrompt(drafted_reply=reply, policy_quotes=quotes),
+                [REPLY_FAITHFUL],
+                model,
+            ),
             "tone_language": judge(
-                "tone_language", reply, [REPLY_IN_MEMBER_LANGUAGE, REPLY_FOLLOWS_TONE_GUIDE], model
+                "tone_language",
+                ReplyToneLanguagePrompt(drafted_reply=reply, member_language=case.language),
+                [
+                    REPLY_IN_MEMBER_LANGUAGE,
+                    REPLY_POLITE,
+                    REPLY_NO_INTERNAL_TERMS,
+                    REPLY_NO_EXTRA_PROMISE,
+                ],
+                model,
             ),
         }
         if case.expected.reference_reply:
-            jobs["reply_correctness"] = judge("reply_correctness", reply, [REPLY_AGREES], model)
+            jobs["reply_correctness"] = judge(
+                "reply_correctness",
+                ReplyCorrectnessPrompt(
+                    drafted_reply=reply, reference_reply=case.expected.reference_reply
+                ),
+                [REPLY_SAME_DECISION, REPLY_SAME_REASON],
+                model,
+            )
         judged = await asyncio.gather(*jobs.values())
         outcomes.update(zip(jobs, judged, strict=True))
         outcomes["tone_language"] = _with_word_limit(outcomes["tone_language"], request.draft_reply)
