@@ -1,0 +1,13 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-navy: #001d3d;
+  --color-clay: #efeeed;
+  --color-terracotta: #dc634b;
+  --color-success: #2e7d4f;
+  --color-error: #b3261e;
+}
+
+body {
+  @apply bg-clay text-navy antialiased;
+}

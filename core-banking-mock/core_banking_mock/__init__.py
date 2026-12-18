@@ -1,0 +1,1 @@
+"""Simulated core banking system."""
