@@ -16,6 +16,7 @@ from blossom.modules.cases.client import CasesClient
 from blossom.modules.cases.contract import CaseStatus
 from blossom.modules.investigation.contract import RunKind, RunOutcome, RunRecord, RunStatus
 from blossom.modules.investigation.events import to_events
+from blossom.modules.investigation.facts_cache import RunFactsCache
 from blossom.modules.investigation.outcomes import RunOutcomes
 from blossom.modules.investigation.resilience import is_busy
 from blossom.modules.investigation.runs import RunsRepository
@@ -57,6 +58,7 @@ class AgentRunner:
         cases: CasesClient,
         unit_of_work: UnitOfWork,
         outcomes: RunOutcomes,
+        facts_cache: RunFactsCache,
         run_timeout_s: float,
         usage: AiUsageClient,
         primary_model: str,
@@ -67,6 +69,7 @@ class AgentRunner:
         self._cases = cases
         self._unit_of_work = unit_of_work
         self._outcomes = outcomes
+        self._facts_cache = facts_cache
         self._run_timeout_s = run_timeout_s
         self._usage = usage
         self._primary_model = primary_model
@@ -83,6 +86,7 @@ class AgentRunner:
         finally:
             heartbeat.cancel()
             self._outcomes.take(run.id)
+            self._facts_cache.forget(run.id)
         finished = await self._finish(run, outcome)
         _emit_run_outcome(run, outcome)
         if not finished:

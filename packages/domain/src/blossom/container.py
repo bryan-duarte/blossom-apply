@@ -25,6 +25,7 @@ from blossom.modules.guardrails.service import GuardrailsService
 from blossom.modules.idempotency.service import IdempotencyService
 from blossom.modules.intake.service import IntakeService
 from blossom.modules.investigation.agent import build_agent
+from blossom.modules.investigation.facts_cache import RunFactsCache
 from blossom.modules.investigation.outcomes import RunOutcomes
 from blossom.modules.investigation.runner import AgentRunner
 from blossom.modules.investigation.runs import RunsRepository
@@ -158,8 +159,9 @@ async def build_container(settings: Settings) -> Container:
         refunds_repository,
     )
     run_outcomes = RunOutcomes()
+    facts_cache = RunFactsCache()
     tools = InvestigationTools(
-        cases, refund_rules, policies, members, refund_requests, run_outcomes
+        cases, refund_rules, policies, members, refund_requests, run_outcomes, facts_cache
     )
     run_events = RunEventsService(RunEventsStore(ops_sessions), run_events_listener)
     agent = build_agent(settings.agent, tools, checkpoints.saver)
@@ -170,6 +172,7 @@ async def build_container(settings: Settings) -> Container:
         cases,
         ops_unit_of_work,
         run_outcomes,
+        facts_cache,
         settings.agent.run_timeout_s,
         ai_usage,
         settings.agent.model,
