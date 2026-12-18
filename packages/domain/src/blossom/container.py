@@ -12,6 +12,8 @@ from blossom.core.settings import Settings
 from blossom.core.typed_decisions import TypedDecisionsClient
 from blossom.modules.accounts.repository import AccountsRepository
 from blossom.modules.accounts.service import AccountsService
+from blossom.modules.ai_usage.repository import AiUsageRepository
+from blossom.modules.ai_usage.service import AiUsageService
 from blossom.modules.audit.service import AuditService
 from blossom.modules.cases.repository import CasesRepository
 from blossom.modules.cases.service import CasesService
@@ -57,6 +59,7 @@ class Container:
     ops_unit_of_work: UnitOfWork
     idempotency: IdempotencyService
     audit: AuditService
+    ai_usage: AiUsageService
     ai_runtime: AiRuntime
     guardrails: GuardrailsService
     jev_http: httpx.AsyncClient
@@ -113,6 +116,7 @@ async def build_container(settings: Settings) -> Container:
         jev_http, jev_api_key, settings.jev.model, settings.jev.timeout_s
     )
     audit = AuditService()
+    ai_usage = AiUsageService(AiUsageRepository(ops_sessions))
     idempotency = IdempotencyService()
     guardrails = GuardrailsService(
         ai_runtime.client, settings.bedrock.guardrail_id, settings.bedrock.guardrail_version
@@ -181,6 +185,7 @@ async def build_container(settings: Settings) -> Container:
         ops_unit_of_work=ops_unit_of_work,
         idempotency=idempotency,
         audit=audit,
+        ai_usage=ai_usage,
         ai_runtime=ai_runtime,
         guardrails=guardrails,
         jev_http=jev_http,
