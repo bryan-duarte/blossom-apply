@@ -91,13 +91,14 @@ class DecisionOutcome(BaseModel):
 
 
 class DecisionPreview(BaseModel):
-    """The request that the person saw in the confirmation. It travels sealed in the
-    request state, so a change of the case between the question and the answer shows."""
+    """What the person confirmed. It travels sealed in the request state, so a change of the
+    case, or other arguments on the answer round, shows before anything is saved."""
 
     model_config = ConfigDict(frozen=True)
 
     request_id: UUID
     version: int
+    command_digest: str = Field(description="SHA-256 of the confirmed command and actor.")
 
 
 class ConfirmAnswer(BaseModel):

@@ -1,3 +1,6 @@
+import hashlib
+import json
+import re
 from typing import Annotated, Literal
 from uuid import UUID, uuid5
 
@@ -51,6 +54,9 @@ SENSITIVE = ToolAnnotations(
 )
 CANCELLED = DecisionOutcome(status="cancelled", message="Cancelled; nothing changed.")
 CASE_CHANGED = "The case changed. Call get_case and review it again."
+DECISION_CHANGED = "The decision is not the one the person confirmed. Call decide_case again."
+SHOWN_TEXT_MAX_CHARS = 300
+CONTROL_CHARACTERS = re.compile(r"[\x00-\x1f\x7f]+")
 
 
 async def decide_case(
@@ -75,19 +81,37 @@ async def decide_case(
         request, action, final_reply, reason_code, note, eval_note, acknowledged_rule_change
     )
     message = confirmation_text(case, request, command)
+    preview = DecisionPreview(
+        request_id=request.id,
+        version=request.version,
+        command_digest=digest(actor, case_id, command),
+    )
     if not uses_input_required(ctx):
         answer = await ctx.elicit(message, response_type=ConfirmAnswer)
         accepted = isinstance(answer, AcceptedElicitation) and answer.data.confirm
         return await commit(ctx, actor, case_id, command) if accepted else CANCELLED
     if ctx.input_responses is None:
-        preview = DecisionPreview(request_id=request.id, version=request.version)
         return confirmation_request(message, preview)
     if not was_confirmed(ctx):
         return CANCELLED
-    confirmed_preview = DecisionPreview.model_validate_json(ctx.request_state or "{}")
-    if confirmed_preview != DecisionPreview(request_id=request.id, version=request.version):
+    confirmed = DecisionPreview.model_validate_json(ctx.request_state or "{}")
+    if (confirmed.request_id, confirmed.version) != (request.id, request.version):
         raise ToolError(CASE_CHANGED)
+    if confirmed.command_digest != preview.command_digest:
+        raise ToolError(DECISION_CHANGED)
     return await commit(ctx, actor, case_id, command)
+
+
+def digest(actor: Actor, case_id: UUID, command: DecisionCommand) -> str:
+    confirmed = {"actor": actor.principal, **command.fingerprint(case_id)}
+    return hashlib.sha256(json.dumps(confirmed, sort_keys=True).encode()).hexdigest()
+
+
+def shown(untrusted_text: str) -> str:
+    """Member and agent text, on one line, cut, and quoted so it cannot pose as the action."""
+    one_line = CONTROL_CHARACTERS.sub(" ", untrusted_text).strip()
+    is_cut = len(one_line) > SHOWN_TEXT_MAX_CHARS
+    return json.dumps(one_line[:SHOWN_TEXT_MAX_CHARS] + ("..." if is_cut else ""))
 
 
 def open_request(case: CaseDetail) -> RefundRequestView:
@@ -128,18 +152,19 @@ def decision_command(
 def confirmation_text(
     case: CaseDetail, request: RefundRequestView, command: DecisionCommand
 ) -> str:
-    subject = f'case "{case.subject}"'
+    """The action comes first in a fixed sentence; the text of others follows as fields."""
     if command.action is DecisionAction.REJECT:
-        return (
-            f"Reject the request for {subject} ({command.reason_code}). No money moves, and the "
-            "case goes back to the list."
+        action = (
+            f"REJECT the request ({command.reason_code}). No money moves, and the case goes back "
+            "to the list."
         )
-    reply = f'Reply to the member: "{command.final_reply}"'
-    if request.recommendation is Recommendation.DECLINE:
-        return f"Send the decline for {subject}. {reply}"
+    elif request.recommendation is Recommendation.DECLINE:
+        action = "SEND THE DECLINE to the member. No money moves."
+    else:
+        action = f"APPROVE A ${request.amount} REFUND. This sends money through core banking."
     return (
-        f"Approve a ${request.amount} refund for {subject}. {reply} "
-        "This sends money through core banking."
+        f"{action}\nCase: {case.id}\nCase subject: {shown(case.subject)}\n"
+        f"Reply to the member: {shown(command.final_reply)}"
     )
 
 
