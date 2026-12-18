@@ -13,7 +13,6 @@ from blossom.clients.refund_rules import RefundRulesClient
 from blossom.contracts.refund_requests import Citation, Recommendation, RefundProposal
 from blossom.contracts.refund_rules import RefundFacts
 from blossom.contracts.runs import RunOutcome, RunStatus
-from blossom.core.logging import get_logger
 from blossom.core.messages import message_for
 from blossom.modules.investigation.outcomes import RunOutcomes
 from blossom.modules.investigation.schemas import (
@@ -32,8 +31,6 @@ TOOL_UNAVAILABLE = (
     "This information is not available right now. Call hand_off_to_person with "
     "reason tool_unavailable."
 )
-
-logger = get_logger(__name__)
 
 
 def _run_ids(runtime: ToolRuntime) -> tuple[UUID, UUID]:
@@ -114,8 +111,6 @@ class InvestigationTools:
 
     async def list_fee_day_transactions(self, runtime: ToolRuntime) -> str:
         facts = await self._facts(runtime)
-        if facts is None:
-            return TOOL_UNAVAILABLE
         return _json(
             FeeDay(
                 fee_day=facts.fee_day,
@@ -140,8 +135,6 @@ class InvestigationTools:
 
     async def get_refund_history(self, runtime: ToolRuntime) -> str:
         facts = await self._facts(runtime)
-        if facts is None:
-            return TOOL_UNAVAILABLE
         return _json(
             [
                 PastRefund(
@@ -154,13 +147,9 @@ class InvestigationTools:
     async def get_member_standing(self, runtime: ToolRuntime) -> str:
         case_id, _ = _run_ids(runtime)
         case = await self._cases.find(case_id)
-        try:
-            profile = await self._members.profile(case.member_id) if case else None
-        except Exception:
-            logger.exception("tool_failed", extra={"tool": "get_member_standing"})
-            profile = None
-        if profile is None:
+        if case is None:
             return TOOL_UNAVAILABLE
+        profile = await self._members.profile(case.member_id)
         return _json(
             MemberStanding(
                 in_good_standing=profile.in_good_standing,
@@ -227,11 +216,7 @@ class InvestigationTools:
         )
         return "Handed off. A team member will review the case."
 
-    async def _facts(self, runtime: ToolRuntime) -> RefundFacts | None:
+    async def _facts(self, runtime: ToolRuntime) -> RefundFacts:
         case_id, _ = _run_ids(runtime)
-        try:
-            rule_set = await self._policies.active_rule_set()
-            return await self._rules.build_facts(case_id, FACTS_ONLY_CONFIDENCE, rule_set)
-        except Exception:
-            logger.exception("tool_failed", extra={"tool": "facts"})
-            return None
+        rule_set = await self._policies.active_rule_set()
+        return await self._rules.build_facts(case_id, FACTS_ONLY_CONFIDENCE, rule_set)
