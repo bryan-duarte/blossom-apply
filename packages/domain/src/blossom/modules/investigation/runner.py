@@ -24,6 +24,7 @@ from blossom.core.messages import message_for
 from blossom.core.observability import bind_run
 from blossom.modules.investigation.events import to_events
 from blossom.modules.investigation.outcomes import RunOutcomes
+from blossom.modules.investigation.resilience import is_busy
 from blossom.modules.investigation.runs import RunsRepository
 
 MILLISECONDS = 1000
@@ -44,6 +45,8 @@ def failed(reason_code: str) -> RunOutcome:
 def reason_for(exc: Exception) -> str:
     if isinstance(exc, ModelCallLimitExceededError | ToolCallLimitExceededError):
         return "run_limit_reached"
+    if is_busy(exc):
+        return "assistant_busy"
     if isinstance(exc, APIError):
         return "assistant_unavailable"
     return "run_failed"

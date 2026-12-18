@@ -42,6 +42,7 @@ CATALOG: dict[Language, dict[str, str]] = {
         "assistant_unavailable": (
             "The assistant could not finish. Please review this case yourself."
         ),
+        "assistant_busy": "The assistant is busy right now. Please review this case yourself.",
         "run_timed_out": "The assistant took too long. Please review this case yourself.",
         "run_limit_reached": "The assistant needed too many steps. Please review this case.",
         "run_failed": "The assistant could not finish. Please review this case yourself.",

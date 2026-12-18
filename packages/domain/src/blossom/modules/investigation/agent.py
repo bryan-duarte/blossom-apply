@@ -17,6 +17,7 @@ from langgraph.checkpoint.base import BaseCheckpointSaver
 
 from blossom.core.settings import AgentSettings
 from blossom.modules.investigation.prompts import MAIN_PROMPT, POLICY_RESEARCHER_PROMPT
+from blossom.modules.investigation.resilience import model_layers
 from blossom.modules.investigation.tools import InvestigationTools
 
 FILESYSTEM_TOOLS = frozenset(
@@ -32,19 +33,8 @@ def build_agent(
 ) -> Any:
     if settings.api_key is None:
         return None
-    register_harness_profile(
-        f"anthropic:{settings.model}",
-        HarnessProfile(
-            excluded_tools=FILESYSTEM_TOOLS,
-            general_purpose_subagent=GeneralPurposeSubagentProfile(enabled=False),
-        ),
-    )
-    model = ChatAnthropic(
-        model=settings.model,
-        api_key=settings.api_key,
-        timeout=settings.call_timeout_s,
-        max_retries=settings.max_retries,
-    )
+    model = _chat_model(settings, settings.model)
+    fallback = _chat_model(settings, settings.fallback_model) if settings.fallback_model else None
     limits: list[AgentMiddleware[Any, Any, Any]] = [
         TodoListMiddleware(),
         ToolCallLimitMiddleware(run_limit=TOOL_CALLS_PER_RUN, exit_behavior="error"),
@@ -60,9 +50,26 @@ def build_agent(
                 "description": "Finds the credit union rule that applies and returns exact quotes.",
                 "system_prompt": POLICY_RESEARCHER_PROMPT,
                 "tools": tools.policy_tools(),
+                "middleware": model_layers(settings, fallback),
             }
         ],
-        middleware=limits,
+        middleware=[*model_layers(settings, fallback), *limits],
         checkpointer=checkpointer,
         name="refund-investigator",
+    )
+
+
+def _chat_model(settings: AgentSettings, model_name: str) -> ChatAnthropic:
+    register_harness_profile(
+        f"anthropic:{model_name}",
+        HarnessProfile(
+            excluded_tools=FILESYSTEM_TOOLS,
+            general_purpose_subagent=GeneralPurposeSubagentProfile(enabled=False),
+        ),
+    )
+    return ChatAnthropic(
+        model=model_name,
+        api_key=settings.api_key,
+        timeout=settings.call_timeout_s,
+        max_retries=settings.max_retries,
     )
