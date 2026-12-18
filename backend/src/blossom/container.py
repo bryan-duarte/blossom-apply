@@ -15,6 +15,8 @@ from blossom.modules.conversations.service import ConversationsService
 from blossom.modules.guardrails.service import GuardrailsService
 from blossom.modules.idempotency.service import IdempotencyService
 from blossom.modules.intake.service import IntakeService
+from blossom.modules.policies.documents import DocumentsRepository
+from blossom.modules.policies.embeddings import EmbeddingsService
 from blossom.modules.policies.rule_sets import RuleSetsRepository
 from blossom.modules.policies.service import PoliciesService
 from blossom.modules.screening.jev_client import JevClient
@@ -61,7 +63,13 @@ async def build_container(settings: Settings) -> Container:
     cases = CasesService(CasesRepository(ops_sessions))
     ops_unit_of_work = UnitOfWork(ops_sessions)
     audit = AuditService()
-    policies = PoliciesService(ops_unit_of_work, RuleSetsRepository(ops_sessions), audit)
+    policies = PoliciesService(
+        ops_unit_of_work,
+        RuleSetsRepository(ops_sessions),
+        DocumentsRepository(ops_sessions),
+        EmbeddingsService(ai_runtime.client, settings.bedrock.embedding_model),
+        audit,
+    )
     return Container(
         settings=settings,
         engines=engines,

@@ -1,17 +1,46 @@
+from uuid import UUID
+
 from blossom.clients.audit import AuditClient
 from blossom.contracts.actor import Actor
 from blossom.contracts.audit import AuditEntry
-from blossom.contracts.policies import RuleSet, RuleSetsView, SaveRuleSet
+from blossom.contracts.policies import (
+    DocumentType,
+    EmbeddedSection,
+    PolicyDocumentView,
+    RuleSet,
+    RuleSetsView,
+    SaveRuleSet,
+)
 from blossom.core.db.engines import UnitOfWork
+from blossom.core.logging import get_logger
+from blossom.modules.policies.chunking import split_into_sections
+from blossom.modules.policies.documents import DocumentsRepository
+from blossom.modules.policies.embeddings import EmbeddingsService
+from blossom.modules.policies.errors import DocumentUnreadable
+from blossom.modules.policies.extract import (
+    check_size,
+    document_title,
+    document_type,
+    extract_text,
+)
 from blossom.modules.policies.rule_sets import RuleSetsRepository
+
+logger = get_logger(__name__)
 
 
 class PoliciesService:
     def __init__(
-        self, unit_of_work: UnitOfWork, rule_sets: RuleSetsRepository, audit: AuditClient
+        self,
+        unit_of_work: UnitOfWork,
+        rule_sets: RuleSetsRepository,
+        documents: DocumentsRepository,
+        embeddings: EmbeddingsService,
+        audit: AuditClient,
     ) -> None:
         self._unit_of_work = unit_of_work
         self._rule_sets = rule_sets
+        self._documents = documents
+        self._embeddings = embeddings
         self._audit = audit
 
     async def active_rule_set(self) -> RuleSet:
@@ -37,3 +66,43 @@ class PoliciesService:
                 ),
             )
         return saved
+
+    async def add_document(self, actor: Actor, filename: str, content: bytes) -> PolicyDocumentView:
+        file_type = document_type(filename)
+        check_size(content)
+        document_id = await self._documents.create(document_title(filename), file_type, actor.id)
+        document = await self._documents.find(document_id)
+        assert document is not None
+        return document
+
+    async def ingest(self, document_id: UUID, content: bytes, file_type: DocumentType) -> None:
+        document = await self._documents.find(document_id)
+        if document is None:
+            return
+        try:
+            sections = split_into_sections(extract_text(content, file_type), document.title)
+        except DocumentUnreadable as exc:
+            await self._documents.mark_failed(document_id, str(exc))
+            return
+        if not sections:
+            await self._documents.mark_failed(document_id, "document_has_no_text")
+            return
+        embeddings = await self._embeddings.embed_all(
+            [f"{section.heading}\n{section.content}" for section in sections]
+        )
+        if embeddings is None:
+            logger.warning(
+                "document_saved_without_embeddings", extra={"document_id": str(document_id)}
+            )
+        embedded_sections = [
+            EmbeddedSection(
+                heading=section.heading,
+                content=section.content,
+                embedding=embeddings[position] if embeddings else None,
+            )
+            for position, section in enumerate(sections)
+        ]
+        await self._documents.save_sections(document_id, embedded_sections)
+
+    async def documents(self) -> list[PolicyDocumentView]:
+        return await self._documents.list_documents()

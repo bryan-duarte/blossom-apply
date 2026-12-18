@@ -1,6 +1,8 @@
 from datetime import datetime
 from decimal import Decimal
+from enum import StrEnum
 from typing import Annotated
+from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -40,3 +42,39 @@ class SaveRuleSet(BaseModel):
 
     values: RuleValues
     based_on_version: int = Field(ge=1)
+
+
+class DocumentStatus(StrEnum):
+    PROCESSING = "processing"
+    READY = "ready"
+    FAILED = "failed"
+
+
+class DocumentType(StrEnum):
+    MARKDOWN = "md"
+    TEXT = "txt"
+    PDF = "pdf"
+
+
+class PolicyDocumentView(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    id: UUID
+    title: str
+    file_type: DocumentType
+    status: DocumentStatus
+    error: str | None
+    chunk_count: int
+    created_by: str
+    created_at: datetime
+
+
+class DocumentSection(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    heading: str
+    content: str
+
+
+class EmbeddedSection(DocumentSection):
+    embedding: list[float] | None
