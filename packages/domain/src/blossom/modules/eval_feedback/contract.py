@@ -2,6 +2,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from enum import StrEnum
 from typing import Literal
+from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -124,3 +125,64 @@ class GoldenCase(BaseModel):
         if self.expected.reference_answer and not self.follow_up_question:
             raise ValueError("reference_answer needs a follow_up_question")
         return self
+
+
+class CandidateKind(StrEnum):
+    REJECT = "reject"
+    EDIT = "edit"
+
+
+class CandidateStatus(StrEnum):
+    QUEUED = "queued"
+    PENDING_REVIEW = "pending_review"
+    ACCEPTED = "accepted"
+    DISCARDED = "discarded"
+    FAILED = "failed"
+
+
+class Verdict(StrEnum):
+    ACCEPT = "accept"
+    DISCARD = "discard"
+
+
+class NewCandidate(BaseModel):
+    """A staff correction, copied from the decision so the module never reads that table."""
+
+    model_config = ConfigDict(frozen=True)
+
+    decision_id: UUID
+    case_id: UUID
+    refund_request_id: UUID
+    kind: CandidateKind
+    actor_id: str
+    reason_code: str | None
+    note: str | None
+    eval_note: str | None
+    draft_reply: str
+    final_reply: str
+
+
+class GoldenDraft(BaseModel):
+    """What Haiku writes for a candidate: the expected result and why."""
+
+    model_config = GOLDEN_CONFIG
+
+    description: str = Field(min_length=1, max_length=DESCRIPTION_MAX_CHARS)
+    expected: Expected
+    rationale: str = Field(min_length=1, max_length=500)
+
+
+class CandidateView(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    id: UUID
+    case_id: UUID
+    kind: CandidateKind
+    status: CandidateStatus
+    eval_note: str | None
+    reason_code: str | None
+    golden: GoldenCase | None
+    rationale: str | None
+    drafted_model: str | None
+    error_code: str | None
+    created_at: datetime
