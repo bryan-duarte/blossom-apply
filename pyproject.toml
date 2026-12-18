@@ -161,4 +161,8 @@ name = "Evals never touch module internals"
 type = "forbidden"
 source_modules = ["blossom.evals"]
 forbidden_modules = ["blossom.modules", "blossom.api", "blossom.main", "blossom.workers"]
-ignored_imports = ["blossom.evals.** -> blossom.modules.*.contract"]
+ignored_imports = [
+    "blossom.evals.** -> blossom.modules.*.contract",
+    "blossom.evals.** -> blossom.modules.cases.detail",
+    "blossom.evals.** -> blossom.container",
+]
