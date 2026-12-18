@@ -65,6 +65,7 @@ async def build_container(settings: Settings) -> Container:
     audit = AuditService()
     policies = PoliciesService(
         ops_unit_of_work,
+        session_factory(engines.ops_agent),
         RuleSetsRepository(ops_sessions),
         DocumentsRepository(ops_sessions),
         EmbeddingsService(ai_runtime.client, settings.bedrock.embedding_model),

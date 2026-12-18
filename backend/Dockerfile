@@ -15,6 +15,7 @@ RUN uv sync --frozen --no-dev --no-install-project
 COPY alembic.core.ini alembic.ops.ini ./
 COPY migrations ./migrations
 COPY scripts ./scripts
+COPY seed ./seed
 COPY src ./src
 RUN uv sync --frozen --no-dev
 

@@ -1,5 +1,7 @@
 from uuid import UUID
 
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
 from blossom.clients.audit import AuditClient
 from blossom.contracts.actor import Actor
 from blossom.contracts.audit import AuditEntry
@@ -7,6 +9,7 @@ from blossom.contracts.policies import (
     DocumentType,
     EmbeddedSection,
     PolicyDocumentView,
+    PolicyHit,
     RuleSet,
     RuleSetsView,
     SaveRuleSet,
@@ -16,7 +19,7 @@ from blossom.core.logging import get_logger
 from blossom.modules.policies.chunking import split_into_sections
 from blossom.modules.policies.documents import DocumentsRepository
 from blossom.modules.policies.embeddings import EmbeddingsService
-from blossom.modules.policies.errors import DocumentUnreadable
+from blossom.modules.policies.errors import DocumentUnreadable, EmbeddingsUnavailable
 from blossom.modules.policies.extract import (
     check_size,
     document_title,
@@ -24,20 +27,25 @@ from blossom.modules.policies.extract import (
     extract_text,
 )
 from blossom.modules.policies.rule_sets import RuleSetsRepository
+from blossom.modules.policies.search import search_chunks
 
 logger = get_logger(__name__)
+
+DEFAULT_SEARCH_RESULTS = 5
 
 
 class PoliciesService:
     def __init__(
         self,
         unit_of_work: UnitOfWork,
+        search_sessions: async_sessionmaker[AsyncSession],
         rule_sets: RuleSetsRepository,
         documents: DocumentsRepository,
         embeddings: EmbeddingsService,
         audit: AuditClient,
     ) -> None:
         self._unit_of_work = unit_of_work
+        self._search_sessions = search_sessions
         self._rule_sets = rule_sets
         self._documents = documents
         self._embeddings = embeddings
@@ -106,3 +114,11 @@ class PoliciesService:
 
     async def documents(self) -> list[PolicyDocumentView]:
         return await self._documents.list_documents()
+
+    async def search(self, query: str, top: int = DEFAULT_SEARCH_RESULTS) -> list[PolicyHit]:
+        try:
+            query_vector: list[float] | None = await self._embeddings.embed(query)
+        except EmbeddingsUnavailable:
+            query_vector = None
+        async with self._search_sessions() as session:
+            return await search_chunks(session, query, query_vector, top)

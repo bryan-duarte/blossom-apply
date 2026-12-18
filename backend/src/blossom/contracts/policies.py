@@ -78,3 +78,14 @@ class DocumentSection(BaseModel):
 
 class EmbeddedSection(DocumentSection):
     embedding: list[float] | None
+
+
+class PolicyHit(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    chunk_id: int
+    document_id: UUID
+    document_title: str
+    heading: str
+    content: str
+    score: float
