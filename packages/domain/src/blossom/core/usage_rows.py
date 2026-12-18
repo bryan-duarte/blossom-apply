@@ -1,9 +1,9 @@
 from decimal import Decimal
 from uuid import UUID
 
-from blossom.contracts.ai_usage import AiProvider, AiStep, CostSource, NewAiUsage
-from blossom.contracts.guardrails import GuardrailVerdict
 from blossom.core.ai_catalog import GUARDRAIL_MODEL
+from blossom.modules.ai_usage.contract import AiProvider, AiStep, CostSource, NewAiUsage
+from blossom.modules.guardrails.contract import GuardrailVerdict
 
 
 def _cost_source(cost_usd: Decimal | None, known: CostSource) -> CostSource:

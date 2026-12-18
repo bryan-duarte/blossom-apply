@@ -12,7 +12,7 @@ from tenacity import (
     wait_exponential_jitter,
 )
 
-from blossom.contracts.decisions import (
+from blossom.core.decision_questions import (
     ChoiceAnswer,
     DecisionAnswers,
     JevPayload,

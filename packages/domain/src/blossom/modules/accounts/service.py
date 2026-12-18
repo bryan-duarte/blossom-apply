@@ -1,8 +1,8 @@
-from blossom.clients.policies import PoliciesClient
-from blossom.contracts.accounts import AccountTransaction, MemberAccount
 from blossom.core.db.core_schema import Transaction
+from blossom.modules.accounts.contract import AccountTransaction, MemberAccount
 from blossom.modules.accounts.errors import AccountNotFound
 from blossom.modules.accounts.repository import AccountsRepository
+from blossom.modules.policies.client import PoliciesClient
 
 LAST_DIGITS = 4
 REFUND_MARKER = "fee refund"

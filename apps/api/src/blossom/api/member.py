@@ -6,8 +6,8 @@ from blossom.api.actor import MemberActor
 from blossom.api.deps import container_of
 from blossom.api.rate_limit import SENSITIVE_RATE, limiter
 from blossom.container import Container
-from blossom.contracts.accounts import MemberAccount
-from blossom.contracts.conversations import (
+from blossom.modules.accounts.contract import MemberAccount
+from blossom.modules.conversations.contract import (
     MemberConversation,
     MemberConversationSummary,
     NewMessage,

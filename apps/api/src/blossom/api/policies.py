@@ -6,7 +6,7 @@ from blossom.api.actor import StaffActor, SupervisorActor
 from blossom.api.deps import container_of
 from blossom.api.rate_limit import SENSITIVE_RATE, limiter
 from blossom.container import Container
-from blossom.contracts.policies import PolicyDocumentView, RuleSet, RuleSetsView, SaveRuleSet
+from blossom.modules.policies.contract import PolicyDocumentView, RuleSet, RuleSetsView, SaveRuleSet
 
 router = APIRouter(prefix="/policies", tags=["policies"])
 

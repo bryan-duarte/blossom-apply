@@ -1,7 +1,6 @@
 from datetime import UTC, datetime
 
-from blossom.clients.policies import PoliciesClient
-from blossom.contracts.conversations import (
+from blossom.modules.conversations.contract import (
     ConversationRecord,
     ConversationStatus,
     MemberConversation,
@@ -13,6 +12,7 @@ from blossom.contracts.conversations import (
 )
 from blossom.modules.conversations.errors import ConversationNotFound
 from blossom.modules.conversations.repository import ConversationsRepository
+from blossom.modules.policies.client import PoliciesClient
 
 STEP_BY_STATUS = {
     ConversationStatus.WAITING_FOR_BANK: MemberStatusStep.RECEIVED,

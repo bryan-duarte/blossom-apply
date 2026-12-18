@@ -1,9 +1,9 @@
 from decimal import Decimal
 from uuid import UUID
 
-from blossom.contracts.ai_usage import AiUsageLine, AiUsageSummary, NewAiUsage
 from blossom.core.ai_catalog import model_info
 from blossom.core.logging import get_logger
+from blossom.modules.ai_usage.contract import AiUsageLine, AiUsageSummary, NewAiUsage
 from blossom.modules.ai_usage.repository import AiUsageRepository
 from blossom.modules.ai_usage.schemas import UsageGroup
 

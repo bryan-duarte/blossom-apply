@@ -2,7 +2,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from decimal import Decimal
 
-from blossom.contracts.ai_usage import AiProvider
+from blossom.modules.ai_usage.contract import AiProvider
 
 GUARDRAIL_MODEL = "bedrock-guardrail"
 TITAN_EMBEDDINGS_V2 = "amazon.titan-embed-text-v2:0"

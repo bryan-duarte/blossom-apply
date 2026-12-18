@@ -3,10 +3,10 @@ from uuid import UUID, uuid4
 from sqlalchemy import insert, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from blossom.contracts.actor import Actor
-from blossom.contracts.decisions_api import DecisionCommand, DecisionView
-from blossom.contracts.refund_requests import LockedRequest
+from blossom.core.actor import Actor
+from blossom.modules.decisions.contract import DecisionCommand, DecisionView
 from blossom.modules.decisions.models import Decision
+from blossom.modules.refund_requests.contract import LockedRequest
 
 
 class DecisionsRepository:

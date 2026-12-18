@@ -1,6 +1,9 @@
-from blossom.contracts.decisions import DecisionAnswers
-from blossom.contracts.guardrails import GuardrailVerdict
-from blossom.contracts.screening import (
+from blossom.core.decision_questions import DecisionAnswers
+from blossom.core.errors import TypedDecisionsUnavailable
+from blossom.core.logging import get_logger
+from blossom.core.typed_decisions import TypedDecisionsClient
+from blossom.modules.guardrails.contract import GuardrailVerdict
+from blossom.modules.screening.contract import (
     RISK_ORDER,
     RiskLevel,
     RiskReason,
@@ -8,16 +11,13 @@ from blossom.contracts.screening import (
     ScreeningResult,
     Topic,
 )
-from blossom.core.errors import TypedDecisionsUnavailable
-from blossom.core.logging import get_logger
-from blossom.core.typed_decisions import TypedDecisionsClient
-from blossom.modules.screening.questions import (
+from blossom.modules.screening.rules import RULES, s01_injection
+from blossom.prompts.screening.screening_questions_prompt import (
     LANGUAGE,
-    SCREENING_QUESTIONS,
     SUPPORTED_LANGUAGES,
     TOPIC,
+    ScreeningQuestionsPrompt,
 )
-from blossom.modules.screening.rules import RULES, s01_injection
 
 logger = get_logger(__name__)
 
@@ -38,7 +38,8 @@ class ScreeningService:
         if verdict.masked_text is None:
             return _unavailable(verdict)
         try:
-            answers = await self._typed_decisions.decide(verdict.masked_text, SCREENING_QUESTIONS)
+            prompt = ScreeningQuestionsPrompt(masked_message=verdict.masked_text)
+            answers = await self._typed_decisions.decide(prompt.prompt_str, prompt.questions)
         except TypedDecisionsUnavailable as exc:
             logger.warning("screening_unavailable", extra={"cause": str(exc)})
             return _unavailable(verdict)

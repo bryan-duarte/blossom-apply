@@ -5,15 +5,9 @@ from langchain.tools import ToolRuntime
 from langchain_core.tools import BaseTool, StructuredTool
 from pydantic import BaseModel, Field
 
-from blossom.clients.cases import CasesClient
-from blossom.clients.members import MembersClient
-from blossom.clients.policies import PoliciesClient
-from blossom.clients.refund_requests import RefundRequestsClient
-from blossom.clients.refund_rules import RefundRulesClient
-from blossom.contracts.refund_requests import Citation, Recommendation, RefundProposal
-from blossom.contracts.refund_rules import RefundFacts
-from blossom.contracts.runs import RunOutcome, RunStatus
 from blossom.core.messages import message_for
+from blossom.modules.cases.client import CasesClient
+from blossom.modules.investigation.contract import RunOutcome, RunStatus
 from blossom.modules.investigation.outcomes import RunOutcomes
 from blossom.modules.investigation.schemas import (
     CaseForAgent,
@@ -23,6 +17,33 @@ from blossom.modules.investigation.schemas import (
     MemberStanding,
     PastRefund,
 )
+from blossom.modules.members.client import MembersClient
+from blossom.modules.policies.client import PoliciesClient
+from blossom.modules.refund_requests.client import RefundRequestsClient
+from blossom.modules.refund_requests.contract import Citation, Recommendation, RefundProposal
+from blossom.modules.refund_rules.client import RefundRulesClient
+from blossom.modules.refund_rules.contract import RefundFacts
+from blossom.prompts.investigation.tools.create_refund_request_tool_prompt import (
+    CreateRefundRequestToolPrompt,
+)
+from blossom.prompts.investigation.tools.get_case_tool_prompt import GetCaseToolPrompt
+from blossom.prompts.investigation.tools.get_member_standing_tool_prompt import (
+    GetMemberStandingToolPrompt,
+)
+from blossom.prompts.investigation.tools.get_refund_history_tool_prompt import (
+    GetRefundHistoryToolPrompt,
+)
+from blossom.prompts.investigation.tools.get_refund_rules_tool_prompt import (
+    GetRefundRulesToolPrompt,
+)
+from blossom.prompts.investigation.tools.hand_off_to_person_tool_prompt import (
+    HandOffToPersonToolPrompt,
+)
+from blossom.prompts.investigation.tools.list_fee_day_transactions_tool_prompt import (
+    ListFeeDayTransactionsToolPrompt,
+)
+from blossom.prompts.investigation.tools.search_policies_tool_prompt import SearchPoliciesToolPrompt
+from blossom.prompts.prompt_dataclass_base import PromptDataclassBase
 
 DEFAULT_SEARCH_RESULTS = 5
 MAX_SEARCH_RESULTS = 8
@@ -63,36 +84,22 @@ class InvestigationTools:
 
     def main_tools(self) -> list[BaseTool]:
         return [
-            self._tool(self.get_case, "Read the masked member message, topic and language."),
-            self._tool(
-                self.list_fee_day_transactions,
-                "Find the fee the member chose, or else the latest fee in the 30 days before "
-                "the message, and list that day's transactions in posting order.",
-            ),
-            self._tool(self.get_refund_history, "List the fee refunds of the last 12 months."),
-            self._tool(
-                self.get_member_standing, "Check unpaid debts and fraud flag of the member."
-            ),
-            self._tool(self.get_refund_rules, "Read the active refund rules and their version."),
-            self._tool(
-                self.create_refund_request,
-                "Save your refund or decline request for the team member. Use it once.",
-            ),
-            self._tool(
-                self.hand_off_to_person,
-                "Send the case to a team member without a request when you cannot decide.",
-            ),
+            self._tool(self.get_case, GetCaseToolPrompt()),
+            self._tool(self.list_fee_day_transactions, ListFeeDayTransactionsToolPrompt()),
+            self._tool(self.get_refund_history, GetRefundHistoryToolPrompt()),
+            self._tool(self.get_member_standing, GetMemberStandingToolPrompt()),
+            self._tool(self.get_refund_rules, GetRefundRulesToolPrompt()),
+            self._tool(self.create_refund_request, CreateRefundRequestToolPrompt()),
+            self._tool(self.hand_off_to_person, HandOffToPersonToolPrompt()),
         ]
 
     def policy_tools(self) -> list[BaseTool]:
-        return [
-            self._tool(self.search_policies, "Search the credit union policy documents for a rule.")
-        ]
+        return [self._tool(self.search_policies, SearchPoliciesToolPrompt())]
 
     @staticmethod
-    def _tool(function: Any, description: str) -> BaseTool:
+    def _tool(function: Any, description: PromptDataclassBase) -> BaseTool:
         return StructuredTool.from_function(
-            coroutine=function, name=function.__name__, description=description
+            coroutine=function, name=function.__name__, description=description.prompt_str
         )
 
     async def get_case(self, runtime: ToolRuntime) -> str:

@@ -1,10 +1,11 @@
 from uuid import UUID
 
-from blossom.clients.cases import CasesClient
-from blossom.clients.policies import PoliciesClient
-from blossom.clients.refund_rules import RefundRulesClient
-from blossom.contracts.cases import CLOSED_FOR_NEW_REQUESTS
-from blossom.contracts.refund_requests import (
+from blossom.core.db.engines import UnitOfWork
+from blossom.core.logging import get_logger
+from blossom.modules.cases.client import CasesClient
+from blossom.modules.cases.contract import CLOSED_FOR_NEW_REQUESTS
+from blossom.modules.policies.client import PoliciesClient
+from blossom.modules.refund_requests.contract import (
     CheckView,
     Citation,
     CitationView,
@@ -12,13 +13,12 @@ from blossom.contracts.refund_requests import (
     Recommendation,
     RefundProposal,
 )
-from blossom.contracts.refund_rules import RefundFacts, RuleEffect, RuleEvaluation
-from blossom.core.db.engines import UnitOfWork
-from blossom.core.logging import get_logger
 from blossom.modules.refund_requests.errors import ProposalRejected
 from blossom.modules.refund_requests.evidence_check import EvidenceChecker
 from blossom.modules.refund_requests.repository import RefundRequestsRepository
 from blossom.modules.refund_requests.views import RefundRequestViews
+from blossom.modules.refund_rules.client import RefundRulesClient
+from blossom.modules.refund_rules.contract import RefundFacts, RuleEffect, RuleEvaluation
 
 logger = get_logger(__name__)
 

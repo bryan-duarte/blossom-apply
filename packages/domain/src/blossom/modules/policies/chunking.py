@@ -1,6 +1,6 @@
 import re
 
-from blossom.contracts.policies import DocumentSection
+from blossom.modules.policies.contract import DocumentSection
 
 MAX_CHUNK_CHARS = 3200
 CHUNK_OVERLAP_CHARS = 400

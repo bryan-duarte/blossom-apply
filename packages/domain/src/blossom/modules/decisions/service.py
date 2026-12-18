@@ -2,30 +2,30 @@ from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from blossom.clients.audit import AuditClient
-from blossom.clients.cases import CasesClient
-from blossom.clients.idempotency import IdempotencyClient
-from blossom.clients.policies import PoliciesClient
-from blossom.clients.refund_requests import RefundRequestDecisions
-from blossom.clients.refunds import RefundOutboxClient
-from blossom.contracts.actor import Actor
-from blossom.contracts.audit import AuditEntry
-from blossom.contracts.decisions_api import (
+from blossom.core.actor import Actor
+from blossom.core.db.engines import UnitOfWork
+from blossom.core.errors import NotFound
+from blossom.core.messages import message_for
+from blossom.modules.audit.client import AuditClient
+from blossom.modules.audit.contract import AuditEntry
+from blossom.modules.cases.client import CasesClient
+from blossom.modules.decisions.contract import (
     DecisionAction,
     DecisionCommand,
     DecisionResult,
     DecisionStep,
     DecisionView,
 )
-from blossom.contracts.idempotency import StoredResponse
-from blossom.contracts.refund_requests import LockedRequest
-from blossom.contracts.refunds import RefundOrder, ReplyOrder
-from blossom.core.db.engines import UnitOfWork
-from blossom.core.errors import NotFound
-from blossom.core.messages import message_for
 from blossom.modules.decisions.errors import RequestChanged, RuleChangeNotAcknowledged
 from blossom.modules.decisions.policy import next_step
 from blossom.modules.decisions.repository import DecisionsRepository
+from blossom.modules.idempotency.client import IdempotencyClient
+from blossom.modules.idempotency.contract import StoredResponse
+from blossom.modules.policies.client import PoliciesClient
+from blossom.modules.refund_requests.client import RefundRequestDecisions
+from blossom.modules.refund_requests.contract import LockedRequest
+from blossom.modules.refunds.client import RefundOutboxClient
+from blossom.modules.refunds.contract import RefundOrder, ReplyOrder
 
 HTTP_OK = 200
 REJECTED_BY_STAFF = "rejected_by_staff"

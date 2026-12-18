@@ -1,7 +1,7 @@
 from uuid import UUID
 
-from blossom.contracts.policies import RuleSet
-from blossom.contracts.refund_rules import RefundFacts, RuleEvaluation
+from blossom.modules.policies.contract import RuleSet
+from blossom.modules.refund_rules.contract import RefundFacts, RuleEvaluation
 from blossom.modules.refund_rules.engine import evaluate
 from blossom.modules.refund_rules.facts import RefundFactsBuilder
 

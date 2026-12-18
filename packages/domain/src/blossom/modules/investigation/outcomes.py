@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from blossom.contracts.runs import RunOutcome
+from blossom.modules.investigation.contract import RunOutcome
 
 
 class RunOutcomes:

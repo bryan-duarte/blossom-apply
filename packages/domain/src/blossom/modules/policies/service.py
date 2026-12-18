@@ -2,10 +2,13 @@ from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from blossom.clients.audit import AuditClient
-from blossom.contracts.actor import Actor
-from blossom.contracts.audit import AuditEntry
-from blossom.contracts.policies import (
+from blossom.core.actor import Actor
+from blossom.core.db.engines import UnitOfWork
+from blossom.core.logging import get_logger
+from blossom.modules.audit.client import AuditClient
+from blossom.modules.audit.contract import AuditEntry
+from blossom.modules.policies.chunking import split_into_sections
+from blossom.modules.policies.contract import (
     DocumentType,
     EmbeddedSection,
     PolicyChunkView,
@@ -15,9 +18,6 @@ from blossom.contracts.policies import (
     RuleSetsView,
     SaveRuleSet,
 )
-from blossom.core.db.engines import UnitOfWork
-from blossom.core.logging import get_logger
-from blossom.modules.policies.chunking import split_into_sections
 from blossom.modules.policies.documents import DocumentsRepository
 from blossom.modules.policies.embeddings import EmbeddingsService
 from blossom.modules.policies.errors import DocumentUnreadable, EmbeddingsUnavailable

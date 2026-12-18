@@ -33,7 +33,7 @@ repos:
         name: api-client is up to date
         entry: make check-api-client
         language: system
-        files: ^(apps/api/src|packages/domain/src/blossom/contracts|packages/api-client)/
+        files: ^(apps/api/src/|packages/api-client/|packages/domain/src/blossom/modules/[^/]+/contract\.py|packages/domain/src/blossom/modules/cases/detail\.py|packages/domain/src/blossom/core/actor\.py)
         pass_filenames: false
       - id: eslint
         name: eslint

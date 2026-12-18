@@ -1,19 +1,25 @@
 from uuid import UUID
 
-from blossom.clients.ai_usage import AiUsageClient
-from blossom.clients.cases import CasesClient
-from blossom.clients.conversations import ConversationsClient
-from blossom.clients.guardrails import GuardrailsClient
-from blossom.clients.investigation import InvestigationClient
-from blossom.clients.screening import ScreeningClient
-from blossom.contracts.ai_usage import AiStep
-from blossom.contracts.cases import CaseStatus, NewCase
-from blossom.contracts.conversations import OpenConversation
-from blossom.contracts.guardrails import GuardrailVerdict
-from blossom.contracts.screening import RISK_ORDER, RiskLevel, RiskReason, ScreeningResult, Topic
 from blossom.core.errors import Conflict
 from blossom.core.logging import get_logger
 from blossom.core.usage_rows import guardrail_usage, jev_usage
+from blossom.modules.ai_usage.client import AiUsageClient
+from blossom.modules.ai_usage.contract import AiStep
+from blossom.modules.cases.client import CasesClient
+from blossom.modules.cases.contract import CaseStatus, NewCase
+from blossom.modules.conversations.client import ConversationsClient
+from blossom.modules.conversations.contract import OpenConversation
+from blossom.modules.guardrails.client import GuardrailsClient
+from blossom.modules.guardrails.contract import GuardrailVerdict
+from blossom.modules.investigation.client import InvestigationClient
+from blossom.modules.screening.client import ScreeningClient
+from blossom.modules.screening.contract import (
+    RISK_ORDER,
+    RiskLevel,
+    RiskReason,
+    ScreeningResult,
+    Topic,
+)
 
 AUTO_RUN_MIN_TOPIC_PROBABILITY = 0.7
 SYSTEM_ACTOR_ID = "system"

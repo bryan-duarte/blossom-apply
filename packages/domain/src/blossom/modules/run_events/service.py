@@ -3,7 +3,7 @@ import contextlib
 from collections.abc import AsyncIterator
 from uuid import UUID
 
-from blossom.contracts.runs import NewRunEvent, RunEvent, RunEventType
+from blossom.modules.run_events.contract import NewRunEvent, RunEvent, RunEventType
 from blossom.modules.run_events.listener import RunEventsListener
 from blossom.modules.run_events.store import RunEventsStore
 

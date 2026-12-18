@@ -1,8 +1,8 @@
-from blossom.clients.audit import AuditClient
-from blossom.contracts.actor import Actor
-from blossom.contracts.audit import AuditEntry
-from blossom.contracts.staff import StaffMember, StaffRole
+from blossom.core.actor import Actor
 from blossom.core.db.engines import UnitOfWork
+from blossom.modules.audit.client import AuditClient
+from blossom.modules.audit.contract import AuditEntry
+from blossom.modules.staff.contract import StaffMember, StaffRole
 from blossom.modules.staff.errors import OwnRoleLocked, StaffNotFound
 from blossom.modules.staff.repository import StaffRepository
 

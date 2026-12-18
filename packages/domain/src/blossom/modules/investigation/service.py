@@ -1,40 +1,50 @@
 import asyncio
+from datetime import date, datetime
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
-from blossom.clients.ai_usage import AiUsageClient
-from blossom.clients.cases import CasesClient
-from blossom.clients.guardrails import GuardrailsClient
-from blossom.clients.run_events import RunEventsClient
-from blossom.contracts.ai_usage import AiStep
-from blossom.contracts.cases import FOLLOW_UP_STATUSES, CaseStatus
-from blossom.contracts.runs import (
-    AgentExchange,
-    NewRunEvent,
-    RunAccepted,
-    RunEventType,
-    RunKind,
-    RunRecord,
-    RunStatus,
-)
 from blossom.core.db.engines import UnitOfWork
 from blossom.core.errors import Conflict
 from blossom.core.logging import get_logger
 from blossom.core.messages import message_for
 from blossom.core.redaction import redact
 from blossom.core.usage_rows import guardrail_usage
+from blossom.modules.ai_usage.client import AiUsageClient
+from blossom.modules.ai_usage.contract import AiStep
+from blossom.modules.cases.client import CasesClient
+from blossom.modules.cases.contract import FOLLOW_UP_STATUSES, CaseStatus
+from blossom.modules.guardrails.client import GuardrailsClient
+from blossom.modules.investigation.contract import (
+    AgentExchange,
+    RunAccepted,
+    RunKind,
+    RunRecord,
+    RunStatus,
+)
 from blossom.modules.investigation.errors import (
     CaseCannotRun,
     QuestionBlocked,
     RunAlreadyActive,
 )
-from blossom.modules.investigation.prompts import FOLLOW_UP_PREFIX, INVESTIGATION_REQUEST
 from blossom.modules.investigation.runner import AgentRunner
 from blossom.modules.investigation.runs import RunsRepository
+from blossom.modules.run_events.client import RunEventsClient
+from blossom.modules.run_events.contract import NewRunEvent, RunEventType
+from blossom.prompts.investigation.follow_up_question_prompt import FollowUpQuestionPrompt
+from blossom.prompts.investigation.investigation_request_prompt import (
+    InvestigationRequestPrompt,
+)
 
 RUN_INTERRUPTED = "run_interrupted"
 INTERRUPTED_TITLE = "The assistant stopped before it finished"
+# "Today" for the agent is the date at the credit union, not the date of the server.
+CREDIT_UNION_TIME_ZONE = ZoneInfo("America/New_York")
 
 logger = get_logger(__name__)
+
+
+def _credit_union_today() -> date:
+    return datetime.now(CREDIT_UNION_TIME_ZONE).date()
 
 
 class InvestigationService:
@@ -59,13 +69,14 @@ class InvestigationService:
 
     async def start_run(self, case_id: UUID, actor_id: str) -> RunAccepted:
         run = await self._open_run(case_id, RunKind.INVESTIGATION, actor_id, question=None)
-        self._launch(run, INVESTIGATION_REQUEST)
+        self._launch(run, InvestigationRequestPrompt(today=_credit_union_today()).prompt_str)
         return RunAccepted(run_id=run.id, status=run.status)
 
     async def send_message(self, case_id: UUID, question: str, actor_id: str) -> RunAccepted:
         safe_question = await self._masked_question(case_id, question)
         run = await self._open_run(case_id, RunKind.FOLLOW_UP, actor_id, question=safe_question)
-        self._launch(run, f"{FOLLOW_UP_PREFIX}{safe_question}")
+        prompt = FollowUpQuestionPrompt(today=_credit_union_today(), question=safe_question)
+        self._launch(run, prompt.prompt_str)
         return RunAccepted(run_id=run.id, status=run.status)
 
     async def _masked_question(self, case_id: UUID, question: str) -> str:

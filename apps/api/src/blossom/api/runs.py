@@ -9,7 +9,7 @@ from blossom.api.actor import StaffActor, require_staff_stream
 from blossom.api.deps import container_of
 from blossom.api.rate_limit import SENSITIVE_RATE, limiter
 from blossom.container import Container
-from blossom.contracts.runs import AgentExchange, AgentQuestion, RunAccepted
+from blossom.modules.investigation.contract import AgentExchange, AgentQuestion, RunAccepted
 
 router = APIRouter(tags=["runs"])
 

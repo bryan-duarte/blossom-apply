@@ -5,7 +5,8 @@ from uuid import UUID, uuid4
 from sqlalchemy import func, insert, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from blossom.contracts.refund_requests import (
+from blossom.core.messages import message_for
+from blossom.modules.refund_requests.contract import (
     OPEN_STATUSES,
     CheckView,
     CitationView,
@@ -16,18 +17,17 @@ from blossom.contracts.refund_requests import (
     RequestStatus,
     StandingView,
 )
-from blossom.contracts.refund_rules import (
-    RefundFacts,
-    RuleEffect,
-    RuleEvaluation,
-    TransactionView,
-)
-from blossom.core.messages import message_for
 from blossom.modules.refund_requests.models import (
     RefundRequest,
     RefundRequestCheck,
     RefundRequestCitation,
     RefundRequestEvidence,
+)
+from blossom.modules.refund_rules.contract import (
+    RefundFacts,
+    RuleEffect,
+    RuleEvaluation,
+    TransactionView,
 )
 
 AGENT_WRITER_ROLE = "agent_writer"

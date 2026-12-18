@@ -1,4 +1,4 @@
-from typing import Any
+from typing import Any, Final
 
 from deepagents import create_deep_agent
 from deepagents.profiles import (
@@ -13,13 +13,15 @@ from langchain.agents.middleware import (
     ToolCallLimitMiddleware,
 )
 from langchain_anthropic import ChatAnthropic
+from langchain_anthropic.middleware import AnthropicPromptCachingMiddleware
 from langgraph.checkpoint.base import BaseCheckpointSaver
 
 from blossom.core.settings import AgentSettings
-from blossom.modules.investigation.prompts import MAIN_PROMPT, POLICY_RESEARCHER_PROMPT
 from blossom.modules.investigation.resilience import model_layers, tool_layers
 from blossom.modules.investigation.timing import CallTimingMiddleware
 from blossom.modules.investigation.tools import InvestigationTools
+from blossom.prompts.investigation.policy_researcher_prompt import PolicyResearcherPrompt
+from blossom.prompts.investigation.refund_investigator_prompt import RefundInvestigatorPrompt
 
 FILESYSTEM_TOOLS = frozenset(
     {"ls", "read_file", "write_file", "edit_file", "delete", "glob", "grep", "execute"}
@@ -27,6 +29,9 @@ FILESYSTEM_TOOLS = frozenset(
 TOOL_CALLS_PER_RUN = 25
 MODEL_CALLS_PER_RUN = 15
 POLICY_RESEARCHER = "policy-researcher"
+# The system prompt and the tools are the same on every call of a run, so the API reads
+# them from its cache after the first call.
+PROMPT_CACHE_TTL: Final = "5m"
 
 
 def build_agent(
@@ -43,18 +48,19 @@ def build_agent(
     ]
     return create_deep_agent(
         model=model,
-        system_prompt=MAIN_PROMPT,
+        system_prompt=RefundInvestigatorPrompt().prompt_str,
         tools=tools.main_tools(),
         subagents=[
             {
                 "name": POLICY_RESEARCHER,
-                "description": "Finds the credit union rule that applies and returns exact quotes.",
-                "system_prompt": POLICY_RESEARCHER_PROMPT,
+                "description": PolicyResearcherPrompt.task_description,
+                "system_prompt": PolicyResearcherPrompt().prompt_str,
                 "tools": tools.policy_tools(),
                 "middleware": [
                     *model_layers(settings, fallback),
                     *tool_layers(),
                     CallTimingMiddleware(),
+                    AnthropicPromptCachingMiddleware(ttl=PROMPT_CACHE_TTL),
                 ],
             }
         ],
@@ -62,6 +68,7 @@ def build_agent(
             *model_layers(settings, fallback),
             *tool_layers(),
             CallTimingMiddleware(),
+            AnthropicPromptCachingMiddleware(ttl=PROMPT_CACHE_TTL),
             *limits,
         ],
         checkpointer=checkpointer,

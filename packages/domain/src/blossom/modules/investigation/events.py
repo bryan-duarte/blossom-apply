@@ -3,13 +3,13 @@ from typing import Any
 from langchain_core.messages import AIMessage, ToolMessage
 from langchain_core.messages.ai import UsageMetadata
 
-from blossom.contracts.ai_usage import AiStep
-from blossom.contracts.runs import NewRunEvent, RunEventType
 from blossom.core.ai_catalog import model_info
 from blossom.core.costs import TokenCounts, price_call
 from blossom.core.redaction import redact
+from blossom.modules.ai_usage.contract import AiStep
 from blossom.modules.investigation.schemas import ModelCallPayload, ToolCallPayload
 from blossom.modules.investigation.timing import LATENCY_KEY
+from blossom.modules.run_events.contract import NewRunEvent, RunEventType
 
 TOOL_TITLES: dict[str, tuple[str, str]] = {
     "get_case": ("Reading the member's message", "Read the member's message"),

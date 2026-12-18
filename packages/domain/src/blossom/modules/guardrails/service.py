@@ -4,12 +4,12 @@ from typing import Any
 
 from botocore.exceptions import BotoCoreError, ClientError
 
-from blossom.contracts.guardrails import GuardrailVerdict, PiiFinding
 from blossom.core.ai_catalog import GUARDRAIL_MODEL
 from blossom.core.costs import price_units
 from blossom.core.logging import get_logger
 from blossom.core.observability import elapsed_ms
 from blossom.core.timeouts import with_timeout
+from blossom.modules.guardrails.contract import GuardrailVerdict, PiiFinding
 from blossom.modules.guardrails.errors import GuardrailUnavailable
 
 MAX_GUARDRAIL_CHARS = 20_000

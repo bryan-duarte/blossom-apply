@@ -3,8 +3,8 @@ from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from blossom.clients.policies import PoliciesClient
-from blossom.contracts.refund_requests import LockedRequest, RefundRequestView, RequestStatus
+from blossom.modules.policies.client import PoliciesClient
+from blossom.modules.refund_requests.contract import LockedRequest, RefundRequestView, RequestStatus
 from blossom.modules.refund_requests.repository import RefundRequestsRepository
 
 

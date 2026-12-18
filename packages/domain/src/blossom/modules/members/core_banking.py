@@ -3,7 +3,7 @@ from uuid import UUID
 import httpx
 from pydantic import BaseModel, ValidationError
 
-from blossom.contracts.members import MemberProfile, RefundCommand, RefundReceipt
+from blossom.modules.members.contract import MemberProfile, RefundCommand, RefundReceipt
 from blossom.modules.members.errors import CoreBankingUnavailable, MemberNotFound
 
 HTTP_NOT_FOUND = 404
