@@ -1,0 +1,12 @@
+# Every image builds from the repository root, so this file applies to all of them.
+.git
+.env
+docs
+**/node_modules
+**/dist
+**/.venv
+**/__pycache__
+**/.mypy_cache
+**/.ruff_cache
+**/.import_linter_cache
+.turbo

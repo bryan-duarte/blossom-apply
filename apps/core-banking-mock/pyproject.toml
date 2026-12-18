@@ -1,0 +1,14 @@
+[project]
+name = "core-banking-mock"
+version = "0.1.0"
+description = "Simulated core banking system: member profile and refunds"
+requires-python = ">=3.12"
+dependencies = [
+    "asyncpg>=0.32.0",
+    "fastapi[standard]>=0.168.3",
+    "pydantic-settings>=2.16.4",
+    "sqlalchemy[asyncio]>=2.1.10",
+]
+
+[tool.uv]
+package = false

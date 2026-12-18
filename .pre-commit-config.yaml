@@ -3,41 +3,47 @@ repos:
     hooks:
       - id: ruff-check
         name: ruff check
-        entry: uv run --project backend ruff check --fix
+        entry: uv run ruff check --fix
         language: system
         types: [python]
       - id: ruff-format
         name: ruff format
-        entry: uv run --project backend ruff format
+        entry: uv run ruff format
         language: system
         types: [python]
-      - id: mypy-backend
-        name: mypy (backend)
-        entry: bash -c 'cd backend && uv run mypy src'
+      - id: mypy-blossom
+        name: mypy (domain, api, worker)
+        entry: uv run mypy packages/domain/src apps/api/src apps/worker/src
         language: system
-        files: ^backend/
+        files: ^(packages/domain|apps/api|apps/worker)/
         pass_filenames: false
       - id: import-linter
-        name: import-linter (backend)
-        entry: bash -c 'cd backend && uv run lint-imports'
+        name: import-linter
+        entry: uv run lint-imports
         language: system
-        files: ^backend/src/
+        files: ^(packages/domain|apps/api|apps/worker)/src/
         pass_filenames: false
       - id: mypy-core-banking-mock
         name: mypy (core-banking-mock)
-        entry: bash -c 'cd core-banking-mock && uv run mypy core_banking_mock'
+        entry: uv run mypy apps/core-banking-mock/core_banking_mock
         language: system
-        files: ^core-banking-mock/
+        files: ^apps/core-banking-mock/
+        pass_filenames: false
+      - id: api-client
+        name: api-client is up to date
+        entry: make check-api-client
+        language: system
+        files: ^(apps/api/src|packages/domain/src/blossom/contracts|packages/api-client)/
         pass_filenames: false
       - id: eslint
         name: eslint
-        entry: bash -c 'cd frontend && pnpm lint'
+        entry: pnpm --filter @blossom/web lint
         language: system
-        files: ^frontend/
+        files: ^apps/web/
         pass_filenames: false
       - id: prettier
         name: prettier
-        entry: bash -c 'cd frontend && pnpm format:check'
+        entry: pnpm --filter @blossom/web format:check
         language: system
-        files: ^frontend/
+        files: ^apps/web/
         pass_filenames: false

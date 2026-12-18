@@ -1,0 +1,16 @@
+# Migrations, seed data and setup scripts. Not a library: the migrate job runs it.
+[project]
+name = "blossom-db"
+version = "0.1.0"
+description = "Blossom refund review: Alembic migrations, seed data and setup scripts"
+requires-python = ">=3.12"
+dependencies = [
+    "alembic>=1.20.1",
+    "blossom-domain",
+]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+blossom-domain = { workspace = true }
