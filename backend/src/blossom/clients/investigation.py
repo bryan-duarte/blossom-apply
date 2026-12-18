@@ -1,11 +1,12 @@
 from typing import Protocol
 from uuid import UUID
 
+from blossom.contracts.runs import RunAccepted, RunSummary
+
 
 class InvestigationClient(Protocol):
-    async def start_run(self, case_id: UUID, actor_id: str) -> object: ...
+    async def start_run(self, case_id: UUID, actor_id: str) -> RunAccepted: ...
 
 
-class InvestigationNotReady:
-    async def start_run(self, case_id: UUID, actor_id: str) -> None:
-        return None
+class RunSummaries(Protocol):
+    async def latest_for_case(self, case_id: UUID) -> RunSummary | None: ...

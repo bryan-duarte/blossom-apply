@@ -12,6 +12,7 @@ class DomainError(Exception):
     def __init__(self, code: str) -> None:
         super().__init__(code)
         self.code = code
+        self.details: dict[str, str] = {}
 
 
 class Unauthorized(DomainError):

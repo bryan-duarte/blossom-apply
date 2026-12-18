@@ -4,7 +4,6 @@ import httpx
 from pydantic import PostgresDsn
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from blossom.clients.investigation import InvestigationNotReady
 from blossom.core.aws import AiRuntime
 from blossom.core.db.engines import Engines, UnitOfWork, session_factory
 from blossom.core.settings import Settings
@@ -17,6 +16,8 @@ from blossom.modules.conversations.service import ConversationsService
 from blossom.modules.guardrails.service import GuardrailsService
 from blossom.modules.idempotency.service import IdempotencyService
 from blossom.modules.intake.service import IntakeService
+from blossom.modules.investigation.runs import RunsRepository
+from blossom.modules.investigation.service import InvestigationService
 from blossom.modules.members.core_banking import CoreBankingClient
 from blossom.modules.policies.documents import DocumentsRepository
 from blossom.modules.policies.embeddings import EmbeddingsService
@@ -49,6 +50,7 @@ class Container:
     conversations: ConversationsService
     cases: CasesService
     intake: IntakeService
+    investigation: InvestigationService
     policies: PoliciesService
     core_banking_http: httpx.AsyncClient
     members: CoreBankingClient
@@ -84,8 +86,10 @@ async def build_container(settings: Settings) -> Container:
     )
     screening = ScreeningService(typed_decisions)
     conversations = ConversationsService(ConversationsRepository(session_factory(engines.core_app)))
-    cases = CasesService(CasesRepository(ops_sessions))
+    runs = RunsRepository(ops_sessions)
+    cases = CasesService(CasesRepository(ops_sessions), runs)
     ops_unit_of_work = UnitOfWork(ops_sessions)
+    investigation = InvestigationService(ops_unit_of_work, runs, cases)
     audit = AuditService()
     policies = PoliciesService(
         ops_unit_of_work,
@@ -118,7 +122,8 @@ async def build_container(settings: Settings) -> Container:
         screening=screening,
         conversations=conversations,
         cases=cases,
-        intake=IntakeService(conversations, guardrails, screening, cases, InvestigationNotReady()),
+        intake=IntakeService(conversations, guardrails, screening, cases, investigation),
+        investigation=investigation,
         policies=policies,
         core_banking_http=core_banking_http,
         members=members,

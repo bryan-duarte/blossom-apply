@@ -10,20 +10,32 @@ from slowapi.middleware import SlowAPIMiddleware
 from blossom.api import cases, health, member, policies, runs
 from blossom.api.errors import install_error_handlers
 from blossom.api.rate_limit import limiter, too_many_requests
-from blossom.container import build_container
+from blossom.container import Container, build_container
 from blossom.core.logging import configure_logging
 from blossom.core.settings import get_settings
+
+REAPER_INTERVAL_S = 30
+
+
+async def reap_stale_runs_forever(container: Container) -> None:
+    while True:
+        await container.investigation.reap_stale_runs()
+        await asyncio.sleep(REAPER_INTERVAL_S)
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     container = await build_container(get_settings())
     app.state.container = container
-    waiting_intake = asyncio.create_task(container.intake.process_waiting())
+    background_tasks = [
+        asyncio.create_task(container.intake.process_waiting()),
+        asyncio.create_task(reap_stale_runs_forever(container)),
+    ]
     try:
         yield
     finally:
-        waiting_intake.cancel()
+        for task in background_tasks:
+            task.cancel()
         await container.close()
 
 

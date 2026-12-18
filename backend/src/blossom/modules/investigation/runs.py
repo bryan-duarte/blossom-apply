@@ -1,0 +1,135 @@
+import asyncio
+from datetime import timedelta
+from uuid import UUID
+
+from sqlalchemy import func, select, update
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from blossom.contracts.runs import (
+    ACTIVE_RUN_STATUSES,
+    RunKind,
+    RunRecord,
+    RunStatus,
+    RunSummary,
+)
+from blossom.core.messages import message_for
+from blossom.modules.investigation.models import AgentRun
+
+LEASE = timedelta(seconds=60)
+HEARTBEAT_S = 15
+ACTIVE_STATUS_VALUES = [status.value for status in ACTIVE_RUN_STATUSES]
+
+
+def _record(row: AgentRun) -> RunRecord:
+    return RunRecord.model_validate(row, from_attributes=True)
+
+
+def summary_of(run: RunRecord) -> RunSummary:
+    return RunSummary(
+        id=run.id,
+        kind=run.kind,
+        status=run.status,
+        is_active=run.status in ACTIVE_RUN_STATUSES,
+        question=run.question,
+        outcome_reason=message_for(run.outcome_reason_code) if run.outcome_reason_code else None,
+        started_at=run.created_at,
+        finished_at=run.finished_at,
+    )
+
+
+class RunsRepository:
+    def __init__(self, sessions: async_sessionmaker[AsyncSession]) -> None:
+        self._sessions = sessions
+
+    async def create(
+        self,
+        session: AsyncSession,
+        case_id: UUID,
+        kind: RunKind,
+        actor_id: str,
+        question: str | None,
+    ) -> RunRecord | None:
+        row = await session.scalar(
+            insert(AgentRun)
+            .values(
+                case_id=case_id,
+                kind=kind,
+                status=RunStatus.QUEUED,
+                actor_id=actor_id,
+                question=question,
+                lease_expires_at=func.now() + LEASE,
+            )
+            .on_conflict_do_nothing(
+                index_elements=["case_id"],
+                index_where=AgentRun.status.in_(ACTIVE_STATUS_VALUES),
+            )
+            .returning(AgentRun)
+        )
+        return _record(row) if row else None
+
+    async def active_run_id(self, case_id: UUID) -> UUID | None:
+        async with self._sessions() as session:
+            return await session.scalar(
+                select(AgentRun.id).where(
+                    AgentRun.case_id == case_id, AgentRun.status.in_(ACTIVE_STATUS_VALUES)
+                )
+            )
+
+    async def mark_running(self, run_id: UUID) -> None:
+        await self._update(run_id, status=RunStatus.RUNNING, lease_expires_at=func.now() + LEASE)
+
+    async def keep_alive(self, run_id: UUID) -> None:
+        while True:
+            await asyncio.sleep(HEARTBEAT_S)
+            await self._update(run_id, lease_expires_at=func.now() + LEASE)
+
+    async def finish(self, run_id: UUID, status: RunStatus, reason_code: str | None) -> bool:
+        async with self._sessions.begin() as session:
+            finished = await session.scalar(
+                update(AgentRun)
+                .where(AgentRun.id == run_id, AgentRun.status.in_(ACTIVE_STATUS_VALUES))
+                .values(status=status, outcome_reason_code=reason_code, finished_at=func.now())
+                .returning(AgentRun.id)
+            )
+            return finished is not None
+
+    async def fail_expired(self, reason_code: str) -> list[RunRecord]:
+        async with self._sessions.begin() as session:
+            rows = await session.scalars(
+                update(AgentRun)
+                .where(
+                    AgentRun.status.in_(ACTIVE_STATUS_VALUES),
+                    AgentRun.lease_expires_at < func.now(),
+                )
+                .values(
+                    status=RunStatus.FAILED,
+                    outcome_reason_code=reason_code,
+                    finished_at=func.now(),
+                )
+                .returning(AgentRun)
+            )
+            return [_record(row) for row in rows]
+
+    async def find(self, run_id: UUID) -> RunRecord | None:
+        async with self._sessions() as session:
+            row = await session.get(AgentRun, run_id)
+            return _record(row) if row else None
+
+    async def latest_for_case(self, case_id: UUID) -> RunSummary | None:
+        async with self._sessions() as session:
+            row = await session.scalar(
+                select(AgentRun)
+                .where(AgentRun.case_id == case_id)
+                .order_by(AgentRun.created_at.desc())
+                .limit(1)
+            )
+        return summary_of(_record(row)) if row else None
+
+    async def _update(self, run_id: UUID, **values: object) -> None:
+        async with self._sessions.begin() as session:
+            await session.execute(
+                update(AgentRun)
+                .where(AgentRun.id == run_id, AgentRun.status.in_(ACTIVE_STATUS_VALUES))
+                .values(**values)
+            )

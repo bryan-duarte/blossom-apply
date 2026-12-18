@@ -1,3 +1,5 @@
+from uuid import UUID
+
 from blossom.clients.cases import CasesClient
 from blossom.clients.conversations import ConversationsClient
 from blossom.clients.guardrails import GuardrailsClient
@@ -7,6 +9,7 @@ from blossom.contracts.cases import CaseStatus, NewCase
 from blossom.contracts.conversations import OpenConversation
 from blossom.contracts.guardrails import GuardrailVerdict
 from blossom.contracts.screening import RISK_ORDER, RiskLevel, RiskReason, ScreeningResult, Topic
+from blossom.core.errors import Conflict
 from blossom.core.logging import get_logger
 
 AUTO_RUN_MIN_TOPIC_PROBABILITY = 0.7
@@ -74,7 +77,7 @@ class IntakeService:
         if case.status is not CaseStatus.OUT_OF_SCOPE:
             await self._conversations.mark_in_review(conversation_id)
         if case.status is CaseStatus.READY:
-            await self._investigation.start_run(case.id, actor_id=SYSTEM_ACTOR_ID)
+            await self._start_investigation(case.id)
 
     async def process_waiting(self) -> None:
         waiting_ids = await self._conversations.ids_waiting_for_bank()
@@ -84,6 +87,14 @@ class IntakeService:
                 await self.process(conversation_id)
             except Exception:
                 logger.exception("intake_failed", extra={"conversation_id": conversation_id})
+
+    async def _start_investigation(self, case_id: UUID) -> None:
+        try:
+            await self._investigation.start_run(case_id, actor_id=SYSTEM_ACTOR_ID)
+        except Conflict as exc:
+            logger.warning(
+                "auto_run_not_started", extra={"case_id": str(case_id), "code": exc.code}
+            )
 
     async def _new_case(self, conversation: OpenConversation, verdict: GuardrailVerdict) -> NewCase:
         base = {

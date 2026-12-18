@@ -74,3 +74,7 @@ class CasesRepository:
         async with self._sessions() as session:
             row = await session.scalar(select(Case).where(Case.id == case_id, is_in_review_scope))
             return _record(row) if row else None
+
+    async def lock(self, session: AsyncSession, case_id: UUID) -> CaseRecord | None:
+        row = await session.scalar(select(Case).where(Case.id == case_id).with_for_update())
+        return _record(row) if row else None

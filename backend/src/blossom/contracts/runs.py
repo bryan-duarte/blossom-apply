@@ -28,3 +28,53 @@ class RunEvent(NewRunEvent):
     id: int
     run_id: UUID
     created_at: datetime
+
+
+class RunStatus(StrEnum):
+    QUEUED = "queued"
+    RUNNING = "running"
+    SUCCEEDED = "succeeded"
+    HANDED_OFF = "handed_off"
+    FAILED = "failed"
+
+
+ACTIVE_RUN_STATUSES = frozenset({RunStatus.QUEUED, RunStatus.RUNNING})
+
+
+class RunKind(StrEnum):
+    INVESTIGATION = "investigation"
+    FOLLOW_UP = "follow_up"
+
+
+class RunRecord(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    id: UUID
+    case_id: UUID
+    kind: RunKind
+    status: RunStatus
+    actor_id: str
+    question: str | None
+    outcome_reason_code: str | None
+    created_at: datetime
+    finished_at: datetime | None
+
+
+class RunSummary(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    id: UUID
+    kind: RunKind
+    status: RunStatus
+    is_active: bool
+    question: str | None
+    outcome_reason: str | None
+    started_at: datetime
+    finished_at: datetime | None
+
+
+class RunAccepted(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    run_id: UUID
+    status: RunStatus

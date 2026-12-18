@@ -14,7 +14,10 @@ logger = get_logger(__name__)
 
 async def domain_error(_: Request, exc: Exception) -> JSONResponse:
     assert isinstance(exc, DomainError)
-    return JSONResponse({"code": exc.code, "message": message_for(exc.code)}, exc.status)
+    body: dict[str, object] = {"code": exc.code, "message": message_for(exc.code)}
+    if exc.details:
+        body["details"] = exc.details
+    return JSONResponse(body, exc.status)
 
 
 async def invalid_input(_: Request, exc: Exception) -> JSONResponse:

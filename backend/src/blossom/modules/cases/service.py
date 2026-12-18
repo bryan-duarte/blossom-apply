@@ -1,8 +1,12 @@
 from uuid import UUID
 
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from blossom.clients.investigation import RunSummaries
 from blossom.contracts.cases import (
     CaseDetail,
     CaseRecord,
+    CaseStatus,
     CaseSummary,
     NewCase,
     ReasonView,
@@ -11,6 +15,7 @@ from blossom.contracts.cases import (
 from blossom.core.messages import message_for
 from blossom.modules.cases.errors import CaseNotFound
 from blossom.modules.cases.repository import CasesRepository
+from blossom.modules.cases.state import transition
 
 
 def member_label(case: CaseRecord) -> str:
@@ -45,8 +50,9 @@ def screening_of(case: CaseRecord) -> ScreeningView:
 
 
 class CasesService:
-    def __init__(self, repository: CasesRepository) -> None:
+    def __init__(self, repository: CasesRepository, runs: RunSummaries) -> None:
         self._repository = repository
+        self._runs = runs
 
     async def open(self, new_case: NewCase) -> tuple[CaseRecord, bool]:
         return await self._repository.insert_once(new_case)
@@ -73,4 +79,20 @@ class CasesService:
             language=case.language,
             screening=screening_of(case),
             attention_reason=message_for(attention_code) if attention_code else None,
+            latest_run=await self._runs.latest_for_case(case_id),
         )
+
+    async def move(
+        self,
+        session: AsyncSession,
+        case_id: UUID,
+        target: CaseStatus,
+        attention_reason_code: str | None = None,
+    ) -> CaseRecord:
+        case = await self._repository.lock(session, case_id)
+        if case is None:
+            raise CaseNotFound()
+        if case.status is target:
+            return case
+        await transition(session, case_id, case.status, target, case.version, attention_reason_code)
+        return case

@@ -6,6 +6,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict
 
 from blossom.contracts.guardrails import PiiFinding
+from blossom.contracts.runs import RunSummary
 from blossom.contracts.screening import RiskLevel, RiskReason, Topic
 
 
@@ -84,3 +85,4 @@ class CaseDetail(CaseSummary):
     language: str | None
     screening: ScreeningView
     attention_reason: str | None
+    latest_run: RunSummary | None

@@ -1,7 +1,9 @@
 from typing import Protocol
 from uuid import UUID
 
-from blossom.contracts.cases import CaseRecord, NewCase
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from blossom.contracts.cases import CaseRecord, CaseStatus, NewCase
 
 
 class CasesClient(Protocol):
@@ -10,3 +12,11 @@ class CasesClient(Protocol):
     async def conversations_with_case(self, conversation_ids: list[int]) -> set[int]: ...
 
     async def find(self, case_id: UUID) -> CaseRecord | None: ...
+
+    async def move(
+        self,
+        session: AsyncSession,
+        case_id: UUID,
+        target: CaseStatus,
+        attention_reason_code: str | None = None,
+    ) -> CaseRecord: ...
