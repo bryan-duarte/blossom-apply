@@ -52,12 +52,28 @@ class CasesRepository:
             assert row is not None
             return _record(row), created_id is not None
 
-    async def conversation_ids(self, conversation_ids: list[int]) -> set[int]:
+    async def conversation_ids_with_finished_intake(self, conversation_ids: list[int]) -> set[int]:
         async with self._sessions() as session:
             rows = await session.scalars(
-                select(Case.conversation_id).where(Case.conversation_id.in_(conversation_ids))
+                select(Case.conversation_id).where(
+                    Case.conversation_id.in_(conversation_ids),
+                    Case.intake_completed_at.is_not(None),
+                )
             )
             return set(rows)
+
+    async def find_by_conversation(self, conversation_id: int) -> CaseRecord | None:
+        async with self._sessions() as session:
+            row = await session.scalar(select(Case).where(Case.conversation_id == conversation_id))
+            return _record(row) if row else None
+
+    async def mark_intake_completed(self, case_id: UUID) -> None:
+        async with self._sessions.begin() as session:
+            await session.execute(
+                update(Case)
+                .where(Case.id == case_id, Case.intake_completed_at.is_(None))
+                .values(intake_completed_at=func.now())
+            )
 
     async def find(self, case_id: UUID) -> CaseRecord | None:
         async with self._sessions() as session:

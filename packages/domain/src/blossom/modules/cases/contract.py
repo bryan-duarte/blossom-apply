@@ -58,6 +58,7 @@ class NewCase(BaseModel):
 
 class CaseRecord(NewCase):
     id: UUID
+    intake_completed_at: datetime | None = None
     version: int
     created_at: datetime
     updated_at: datetime

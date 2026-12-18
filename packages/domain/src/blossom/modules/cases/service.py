@@ -70,10 +70,16 @@ class CasesService:
     async def open(self, new_case: NewCase) -> tuple[CaseRecord, bool]:
         return await self._repository.insert_once(new_case)
 
-    async def conversations_with_case(self, conversation_ids: list[int]) -> set[int]:
+    async def conversations_with_finished_intake(self, conversation_ids: list[int]) -> set[int]:
         if not conversation_ids:
             return set()
-        return await self._repository.conversation_ids(conversation_ids)
+        return await self._repository.conversation_ids_with_finished_intake(conversation_ids)
+
+    async def find_by_conversation(self, conversation_id: int) -> CaseRecord | None:
+        return await self._repository.find_by_conversation(conversation_id)
+
+    async def mark_intake_completed(self, case_id: UUID) -> None:
+        await self._repository.mark_intake_completed(case_id)
 
     async def find(self, case_id: UUID) -> CaseRecord | None:
         return await self._repository.find(case_id)
