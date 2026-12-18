@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import type { RejectReason } from '../shared/api/types'
 import { t } from '../shared/i18n/t'
 import { Button } from '../shared/ui/Button'
+import { Icon } from '../shared/ui/Icon'
 
 const REASONS: { value: RejectReason; label: string }[] = [
   { value: 'wrong_fee_identified', label: t('reject.wrongFee') },
@@ -41,26 +42,45 @@ export function RejectDialog({ pending, onReject, onClose }: Props) {
       onClose={onClose}
       className="fade-in m-auto w-full max-w-md rounded-3xl p-0 text-navy shadow-md backdrop:bg-navy/35"
     >
-      <form onSubmit={submit} className="space-y-4 p-6 sm:p-7">
-        <h2 className="text-2xl font-semibold tracking-[-0.03em]">{t('reject.title')}</h2>
-        <fieldset className="space-y-2">
-          <legend className="mb-2 text-sm font-medium">{t('reject.reasonLabel')}</legend>
+      <form onSubmit={submit} className="grid gap-5 p-6 sm:p-7">
+        <div className="flex items-start gap-3">
+          <span className="grid size-10 flex-none place-items-center rounded-2xl bg-error/10 text-error">
+            <Icon name="x" size={19} />
+          </span>
+          <div className="grid gap-0.5">
+            <h2 className="text-[22px] leading-tight font-semibold tracking-[-0.03em]">
+              {t('reject.title')}
+            </h2>
+            <p className="text-sm text-steel">{t('reject.lead')}</p>
+          </div>
+        </div>
+        <fieldset className="grid gap-1.5">
+          <legend className="mb-2 text-sm font-semibold">{t('reject.reasonLabel')}</legend>
           {REASONS.map((option) => (
-            <label key={option.value} className="flex min-h-9 items-center gap-2.5 text-[15px]">
+            <label
+              key={option.value}
+              className={`press flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border px-3.5 text-[15px] ${
+                reason === option.value
+                  ? 'border-navy bg-navy/[0.03] font-medium'
+                  : 'border-sand hover:border-fog'
+              }`}
+            >
               <input
                 type="radio"
                 name="reason"
                 value={option.value}
                 checked={reason === option.value}
                 onChange={() => setReason(option.value)}
-                className="accent-navy"
+                className="size-4 accent-navy"
               />
               {option.label}
             </label>
           ))}
         </fieldset>
-        <label className="block space-y-1 text-sm">
-          <span>{needsNote ? t('reject.noteRequired') : t('reject.noteOptional')}</span>
+        <label className="grid gap-1.5 text-sm">
+          <span className="font-semibold">
+            {needsNote ? t('reject.noteRequired') : t('reject.noteOptional')}
+          </span>
           <textarea
             value={note}
             maxLength={NOTE_MAX}
@@ -69,7 +89,7 @@ export function RejectDialog({ pending, onReject, onClose }: Props) {
             className="w-full rounded-xl border border-fog px-4 py-3 text-base focus:border-navy focus:outline-none focus-visible:ring-1 focus-visible:ring-navy"
           />
         </label>
-        <div className="flex justify-end gap-2">
+        <div className="flex justify-end gap-2 border-t border-sand pt-4">
           <Button variant="quiet" onClick={() => dialog.current?.close()}>
             {t('common.cancel')}
           </Button>

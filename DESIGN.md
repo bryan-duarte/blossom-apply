@@ -24,6 +24,7 @@ These rules come from the Blossom technical brief and take priority over anythin
 |------|-------|-------|------|
 | Navy | `#001d3d` | `--color-navy` | Blossom brand color. Primary text, headings, filled primary buttons, dark surfaces, focus rings, icon accents. Carries most of the brand recognition |
 | Terracotta | `#dc634b` | `--color-terracotta` | Blossom accent. Small labels and section numbers, the single highest-stakes action on a page, selected states. Use sparingly |
+| Terracotta Deep | `#a8432f` | `--color-terracotta-deep` | Terracotta for small text on a 10% Terracotta tint, such as the Fee label. The base shade is too light to read at 13px |
 | Clay | `#efeeed` | `--color-clay` | Blossom canvas. Page background and soft surface for panels that need warmth |
 | White | `#ffffff` | `--color-white` | Card surfaces, input fills, text on Navy and Terracotta |
 | Sand | `#e1dfd8` | `--color-sand` | Neutral grey. Warm hairline borders, dividers between table rows and card sections |

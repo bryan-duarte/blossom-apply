@@ -7,6 +7,7 @@ import { t } from '../shared/i18n/t'
 import { meQuery } from '../shared/staff/api'
 import { Button } from '../shared/ui/Button'
 import { ErrorNotice } from '../shared/ui/ErrorNotice'
+import { Icon, type IconName } from '../shared/ui/Icon'
 import { useDecision } from './api'
 import { money } from './labels'
 import { RejectDialog } from './RejectDialog'
@@ -20,16 +21,30 @@ function mayHaveBeenSaved(error: Error): boolean {
 
 type Props = { caseId: string; request: RefundRequestView; reply: string }
 
-function primaryLabel(request: RefundRequestView, role: string): string {
-  if (request.recommendation === 'decline') return t('decision.sendDecline')
+type PrimaryAction = 'decline' | 'escalate' | 'approve'
+
+function primaryAction(request: RefundRequestView, role: string): PrimaryAction {
+  if (request.recommendation === 'decline') return 'decline'
   const sendsToSupervisor =
     request.requires_supervisor && request.status === 'pending_review' && role !== 'supervisor'
-  if (sendsToSupervisor) return t('decision.toSupervisor')
-  return t('decision.approveAmount').replace('{amount}', money(request.amount))
+  return sendsToSupervisor ? 'escalate' : 'approve'
+}
+
+const PRIMARY_ICONS: Record<PrimaryAction, IconName> = {
+  decline: 'send',
+  escalate: 'up',
+  approve: 'check',
+}
+
+function primaryLabel(action: PrimaryAction, amount: string): string {
+  if (action === 'decline') return t('decision.sendDecline')
+  if (action === 'escalate') return t('decision.toSupervisor')
+  return t('decision.approveAmount').replace('{amount}', money(amount))
 }
 
 export function DecisionBar({ caseId, request, reply }: Props) {
   const actor = useQuery(meQuery).data?.role ?? 'luis'
+  const action = primaryAction(request, actor)
   const decision = useDecision(caseId)
   const pendingKey = useRef<string | null>(null)
   const [rejecting, setRejecting] = useState(false)
@@ -64,9 +79,9 @@ export function DecisionBar({ caseId, request, reply }: Props) {
   const isConflict = decision.error instanceof ApiError && decision.error.status === HTTP_CONFLICT
 
   return (
-    <div className="grid gap-3 border-t border-white/15 pt-4">
+    <div className="grid gap-3 border-t border-white/15 pt-5">
       {request.rules_changed_since && (
-        <label className="flex items-center gap-2 text-sm">
+        <label className="flex min-h-9 items-center gap-2.5 rounded-xl bg-white/[0.06] px-3 text-sm">
           <input
             type="checkbox"
             checked={acknowledged}
@@ -77,7 +92,8 @@ export function DecisionBar({ caseId, request, reply }: Props) {
         </label>
       )}
       {decision.data && (
-        <p role="status" className="text-sm font-semibold">
+        <p role="status" className="flex items-center gap-2 text-sm font-semibold">
+          <Icon name="check" size={16} strokeWidth={2.4} />
           {decision.data.message}
         </p>
       )}
@@ -99,15 +115,18 @@ export function DecisionBar({ caseId, request, reply }: Props) {
           disabled={needsAcknowledgement || !hasReply}
           onClick={approve}
         >
-          {primaryLabel(request, actor)}
+          <Icon name={PRIMARY_ICONS[action]} size={17} strokeWidth={2.2} />
+          {primaryLabel(action, request.amount)}
         </Button>
         <Button
           variant="outlineInverse"
           disabled={decision.isPending || !hasReply}
           onClick={() => setRejecting(true)}
         >
+          <Icon name="x" size={17} />
           {t('decision.reject')}
         </Button>
+        {!hasReply && <span className="text-sm text-white/75">{t('decision.needsReply')}</span>}
       </div>
       {rejecting && (
         <RejectDialog

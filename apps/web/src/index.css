@@ -5,6 +5,8 @@
   --color-navy: #001d3d;
   --color-clay: #efeeed;
   --color-terracotta: #dc634b;
+  /* Terracotta for small text on a light tint: the base shade is too light to read at 13px. */
+  --color-terracotta-deep: #a8432f;
   --color-white: #ffffff;
 
   /* Neutral greys */
@@ -34,6 +36,22 @@
 
 body {
   @apply bg-clay font-sans text-navy antialiased;
+  caret-color: var(--color-navy);
+}
+
+@layer base {
+  :focus-visible {
+    outline-color: var(--color-navy);
+  }
+}
+
+::selection {
+  background: color-mix(in srgb, var(--color-navy) 16%, transparent);
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--color-navy) 22%, transparent) transparent;
 }
 
 /* Stripes tell the tester that this bar is a test tool, not the product. */

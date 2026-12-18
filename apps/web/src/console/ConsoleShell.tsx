@@ -7,6 +7,7 @@ import { ApiError } from '../shared/api/http'
 import type { StaffMember } from '../shared/api/types'
 import { t } from '../shared/i18n/t'
 import { isAdmin, meQuery } from '../shared/staff/api'
+import { Avatar } from '../shared/ui/Avatar'
 import { ErrorNotice } from '../shared/ui/ErrorNotice'
 import { Icon, type IconName } from '../shared/ui/Icon'
 import { Logo } from '../shared/ui/Logo'
@@ -21,8 +22,8 @@ const VIEW_ICONS: Record<QueueView, IconName> = {
 }
 
 const navItem =
-  'press flex min-h-10 items-center gap-3 rounded-xl px-3 text-[15px] hover:bg-navy/5 focus-visible:outline-2 focus-visible:outline-navy'
-const navActive = 'bg-clay font-semibold hover:bg-clay'
+  'press flex min-h-10 flex-none items-center gap-3 rounded-xl px-3 text-[15px] text-navy/80 hover:bg-navy/5 hover:text-navy focus-visible:outline-2 focus-visible:outline-navy'
+const navActive = 'bg-clay font-semibold text-navy hover:bg-clay'
 
 export function ConsoleShell() {
   const me = useQuery(meQuery)
@@ -40,7 +41,7 @@ export function ConsoleShell() {
     )
   }
   return (
-    <div className="h-full lg:grid lg:grid-cols-[256px_minmax(0,1fr)]">
+    <div className="h-full lg:grid lg:grid-cols-[272px_minmax(0,1fr)]">
       <Sidebar me={me.data} />
       <main className="min-h-0 lg:h-full lg:overflow-auto">
         <Outlet />
@@ -58,8 +59,11 @@ function Sidebar({ me }: { me: StaffMember }) {
       aria-label="Console"
       className="flex gap-1 overflow-x-auto border-b border-sand bg-white p-3 lg:m-3 lg:flex-col lg:overflow-y-auto lg:rounded-3xl lg:border"
     >
-      <div className="flex-none px-2 py-1 lg:pb-4">
+      <div className="flex flex-none flex-col justify-center px-2 py-1 lg:pb-5">
         <Logo />
+        <span className="hidden pl-9 text-xs font-medium text-steel lg:block">
+          {t('console.product')}
+        </span>
       </div>
       <Group label={t('console.cases')}>
         {VIEWS.map(({ view, label }) => {
@@ -75,7 +79,7 @@ function Sidebar({ me }: { me: StaffMember }) {
             >
               <Icon name={VIEW_ICONS[view]} />
               <span className="truncate">{label}</span>
-              {count > 0 && <span className="ml-auto text-[13px] text-steel">{count}</span>}
+              {count > 0 && <Count value={count} strong={view === 'decide'} />}
             </Link>
           )
         })}
@@ -92,13 +96,14 @@ function Sidebar({ me }: { me: StaffMember }) {
           </Link>
         </Group>
       )}
-      <div className="mt-auto hidden items-center gap-3 border-t border-sand px-2 pt-4 lg:flex">
-        <span className="grid size-9 flex-none place-items-center rounded-full bg-navy text-[13px] font-semibold text-white">
-          {initials(me.name)}
-        </span>
+      <div className="mt-auto hidden items-center gap-3 rounded-2xl bg-clay/60 p-3 lg:flex">
+        <Avatar name={me.name} />
         <span className="min-w-0">
           <span className="block truncate text-sm font-semibold">{me.name}</span>
-          <span className="block text-[13px] text-steel">{t(`role.${me.role}`)}</span>
+          <span className="flex items-center gap-1 text-[13px] text-steel">
+            <Icon name={isAdmin(me) ? 'shieldCheck' : 'userCheck'} size={13} />
+            {t(`role.${me.role}`)}
+          </span>
         </span>
       </div>
     </nav>
@@ -108,17 +113,31 @@ function Sidebar({ me }: { me: StaffMember }) {
 function Group({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex flex-none gap-1 lg:flex-col">
-      <p className="hidden px-3 pt-3 pb-1 text-[13px] font-medium text-steel lg:block">{label}</p>
+      <p className="hidden px-3 pt-4 pb-1.5 text-xs font-semibold text-steel lg:block">{label}</p>
       {children}
     </div>
+  )
+}
+
+function Count({ value, strong }: { value: number; strong: boolean }) {
+  return (
+    <span
+      className={`ml-auto min-w-6 rounded-full px-1.5 text-center text-xs leading-5 font-semibold tabular-nums ${
+        strong ? 'bg-navy text-white' : 'bg-clay text-steel'
+      }`}
+    >
+      {value}
+    </span>
   )
 }
 
 function NoAccess() {
   return (
     <div className="grid h-full place-items-center p-8 text-center">
-      <div className="max-w-md space-y-3">
-        <Logo />
+      <div className="grid max-w-md justify-items-center gap-3">
+        <span className="grid size-14 place-items-center rounded-2xl bg-white text-navy">
+          <Icon name="lock" size={24} />
+        </span>
         <h1 className="text-[32px] leading-tight font-semibold tracking-[-0.03em]">
           {t('console.noAccessTitle')}
         </h1>
@@ -126,12 +145,4 @@ function NoAccess() {
       </div>
     </div>
   )
-}
-
-function initials(name: string): string {
-  return name
-    .split(' ')
-    .map((part) => part[0])
-    .join('')
-    .slice(0, 2)
 }

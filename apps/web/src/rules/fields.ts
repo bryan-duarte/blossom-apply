@@ -7,6 +7,8 @@ export type EditableRule =
 export type RuleField = {
   key: EditableRule
   label: string
+  hint: string
+  prefix?: string
   min: number
   max: number
   step: number
@@ -19,6 +21,7 @@ export const RULE_FIELDS: RuleField[] = [
   {
     key: 'max_refunds_per_12_months',
     label: t('rules.maxRefunds'),
+    hint: t('rules.maxRefundsHint'),
     min: 0,
     max: 12,
     step: 1,
@@ -27,6 +30,8 @@ export const RULE_FIELDS: RuleField[] = [
   {
     key: 'luis_approval_limit',
     label: t('rules.approvalLimit'),
+    hint: t('rules.approvalLimitHint'),
+    prefix: '$',
     min: 0,
     max: 1000,
     step: 0.01,
@@ -35,6 +40,7 @@ export const RULE_FIELDS: RuleField[] = [
   {
     key: 'min_agent_confidence',
     label: t('rules.minConfidence'),
+    hint: t('rules.minConfidenceHint'),
     min: 0.5,
     max: 1,
     step: 0.05,

@@ -8,6 +8,7 @@ import { money, shortDay } from '../shared/format'
 import { t } from '../shared/i18n/t'
 import { Badge } from '../shared/ui/Badge'
 import { Button } from '../shared/ui/Button'
+import { Icon, type IconName } from '../shared/ui/Icon'
 import { conversationsQuery } from './api'
 
 const STEP_LABELS: Record<MemberStatusStep, string> = {
@@ -29,6 +30,11 @@ function byDay(transactions: AccountTransaction[]): [string, AccountTransaction[
   return [...days.entries()]
 }
 
+function iconFor(entry: AccountTransaction): IconName {
+  if (Number(entry.amount) > 0) return 'arrowIn'
+  return entry.refundable_fee ? 'receipt' : 'arrowOut'
+}
+
 export function Activity({ transactions, onAskRefund }: Props) {
   const conversations = useQuery(conversationsQuery)
   const requestFor = new Map<number, MemberConversationSummary>()
@@ -40,7 +46,7 @@ export function Activity({ transactions, onAskRefund }: Props) {
     <div>
       {byDay(transactions).map(([day, entries]) => (
         <div key={day}>
-          <h3 className="pt-5 pb-1 text-sm font-medium text-steel">{shortDay(day)}</h3>
+          <h3 className="pt-5 pb-1.5 text-[13px] font-semibold text-steel">{shortDay(day)}</h3>
           <ul>
             {entries.map((entry) => {
               const request = requestFor.get(entry.id)
@@ -48,15 +54,38 @@ export function Activity({ transactions, onAskRefund }: Props) {
               return (
                 <li
                   key={entry.id}
-                  className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 border-t border-sand py-3.5"
+                  className="grid grid-cols-[36px_minmax(0,1fr)_auto] items-start gap-x-3.5 border-t border-sand py-3.5"
                 >
-                  <span className="min-w-0">
-                    <span className="block font-medium break-words">{entry.description}</span>
+                  <span
+                    aria-hidden
+                    className={`grid size-9 place-items-center rounded-full ${
+                      entry.refundable_fee ? 'bg-terracotta/10 text-terracotta-deep' : 'bg-clay'
+                    }`}
+                  >
+                    <Icon name={iconFor(entry)} size={17} />
+                  </span>
+                  <span className="grid min-w-0 gap-1.5 pt-0.5">
+                    <span className="font-medium break-words">{entry.description}</span>
                     {entry.refundable_fee && (
-                      <span className="text-sm text-steel">{t('member.fee')}</span>
+                      <span className="flex flex-wrap items-center gap-2">
+                        <Badge tone="accent">{t('member.fee')}</Badge>
+                        {request ? (
+                          <Badge
+                            tone={request.step === 'answered' ? 'success' : 'neutral'}
+                            icon={request.step === 'answered' ? 'check' : 'clock'}
+                          >
+                            {STEP_LABELS[request.step]}
+                          </Badge>
+                        ) : (
+                          <Button size="sm" onClick={() => onAskRefund(entry)}>
+                            <Icon name="undo" size={15} />
+                            {t('member.askRefund')}
+                          </Button>
+                        )}
+                      </span>
                     )}
                   </span>
-                  <span className="text-right">
+                  <span className="pt-0.5 text-right">
                     <span
                       className={`block font-semibold tabular-nums ${isCredit ? 'text-success' : ''}`}
                     >
@@ -67,19 +96,6 @@ export function Activity({ transactions, onAskRefund }: Props) {
                       {money(entry.balance_after)}
                     </span>
                   </span>
-                  {entry.refundable_fee && (
-                    <span className="col-span-2">
-                      {request ? (
-                        <Badge tone={request.step === 'answered' ? 'success' : 'neutral'}>
-                          {STEP_LABELS[request.step]}
-                        </Badge>
-                      ) : (
-                        <Button size="sm" onClick={() => onAskRefund(entry)}>
-                          {t('member.askRefund')}
-                        </Button>
-                      )}
-                    </span>
-                  )}
                 </li>
               )
             })}

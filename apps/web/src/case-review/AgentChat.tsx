@@ -4,6 +4,7 @@ import type { CaseDetail } from '../shared/api/types'
 import { t } from '../shared/i18n/t'
 import { Button } from '../shared/ui/Button'
 import { ErrorNotice } from '../shared/ui/ErrorNotice'
+import { Icon } from '../shared/ui/Icon'
 import { agentMessagesQuery, useAskAgent } from './api'
 import { canAskAgent } from './labels'
 
@@ -24,20 +25,34 @@ export function AgentChat({ detail }: { detail: CaseDetail }) {
   }
 
   return (
-    <div className="space-y-3">
+    <div className="grid gap-4">
       {exchanges.isError && <ErrorNotice error={exchanges.error} />}
-      <ul className="space-y-3" aria-live="polite">
-        {exchanges.data?.map((exchange) => (
-          <li key={exchange.run_id} className="slide-up space-y-1 text-sm">
-            <p className="font-medium">{exchange.question}</p>
-            <p className="text-steel">
-              {exchange.answer ??
-                (exchange.status === 'failed' ? t('chat.failed') : t('chat.answering'))}
-            </p>
-          </li>
-        ))}
-      </ul>
-      <form onSubmit={submit} className="flex gap-2">
+      {exchanges.data?.length === 0 && <p className="text-sm text-steel">{t('chat.empty')}</p>}
+      {exchanges.data && exchanges.data.length > 0 && (
+        <ul className="grid gap-4" aria-live="polite">
+          {exchanges.data.map((exchange) => (
+            <li key={exchange.run_id} className="slide-up grid gap-2 text-sm">
+              <p className="max-w-[85%] justify-self-end rounded-2xl rounded-br-md bg-navy px-3.5 py-2.5 text-white">
+                {exchange.question}
+              </p>
+              <div className="flex max-w-[92%] items-start gap-2">
+                <span className="mt-1 grid size-6 flex-none place-items-center rounded-full bg-clay text-navy">
+                  <Icon name="sparkles" size={13} />
+                </span>
+                <p
+                  className={`rounded-2xl rounded-tl-md bg-clay px-3.5 py-2.5 leading-relaxed ${
+                    exchange.answer ? '' : 'text-steel'
+                  }`}
+                >
+                  {exchange.answer ??
+                    (exchange.status === 'failed' ? t('chat.failed') : t('chat.answering'))}
+                </p>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      <form onSubmit={submit} className="relative">
         <label htmlFor="agent-question" className="sr-only">
           {t('chat.label')}
         </label>
@@ -48,10 +63,18 @@ export function AgentChat({ detail }: { detail: CaseDetail }) {
           disabled={!enabled}
           onChange={(event) => setQuestion(event.target.value)}
           placeholder={enabled ? t('chat.placeholder') : t('chat.disabled')}
-          className="min-h-11 flex-1 rounded-xl border border-fog bg-white px-4 text-base focus:border-navy focus:outline-none focus-visible:ring-1 focus-visible:ring-navy disabled:border-sand disabled:bg-clay/50"
+          className="min-h-12 w-full rounded-full border border-fog bg-white pr-14 pl-5 text-[15px] placeholder:text-ash hover:border-steel focus:border-navy focus:outline-none focus-visible:ring-1 focus-visible:ring-navy disabled:border-sand disabled:bg-clay/50"
         />
-        <Button type="submit" pending={ask.isPending} disabled={!enabled || !question.trim()}>
-          {t('chat.send')}
+        <Button
+          type="submit"
+          variant="primary"
+          size="sm"
+          aria-label={t('chat.send')}
+          pending={ask.isPending}
+          disabled={!enabled || !question.trim()}
+          className="absolute top-1.5 right-1.5 w-9 px-0!"
+        >
+          <Icon name="send" size={16} />
         </Button>
       </form>
       {ask.error && <ErrorNotice error={ask.error} />}
