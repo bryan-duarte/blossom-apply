@@ -27,7 +27,7 @@ from blossom.modules.idempotency.client import IdempotencyClient
 from blossom.modules.idempotency.contract import StoredResponse
 from blossom.modules.policies.client import PoliciesClient
 from blossom.modules.refund_requests.client import RefundRequestDecisions
-from blossom.modules.refund_requests.contract import LockedRequest
+from blossom.modules.refund_requests.contract import LockedRequest, Recommendation
 from blossom.modules.refunds.client import RefundOutboxClient
 from blossom.modules.refunds.contract import RefundOrder, ReplyOrder
 
@@ -70,7 +70,7 @@ class DecisionsService:
         self, actor: Actor, case_id: UUID, key: str, command: DecisionCommand
     ) -> DecisionResult:
         body_hash = self._idempotency.hash_body(command.fingerprint(case_id))
-        active_rules_version = (await self._policies.active_rule_set()).version
+        active_rules = await self._policies.active_rule_set()
         async with self._unit_of_work.transaction() as session:
             claim = await self._idempotency.claim(session, actor.principal, key, body_hash)
             if claim.stored is not None:
@@ -79,8 +79,18 @@ class DecisionsService:
             if request is None:
                 raise NotFound("refund_request_not_found")
             prior_approvers = await self._repository.approvers(session, request.id)
-            step = next_step(request, actor, command, prior_approvers)
-            _check_view_is_current(request, command, active_rules_version)
+            over_limit = (
+                request.recommendation is Recommendation.REFUND
+                and request.amount > active_rules.values.luis_approval_limit
+            )
+            step = next_step(
+                request,
+                actor,
+                command,
+                prior_approvers,
+                needs_supervisor=request.requires_supervisor or over_limit,
+            )
+            _check_view_is_current(request, command, active_rules.version)
             changed = await self._requests.set_status(
                 session,
                 request.id,
