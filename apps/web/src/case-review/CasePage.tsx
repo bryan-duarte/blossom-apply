@@ -46,7 +46,7 @@ export function CasePage({ caseId }: { caseId: string }) {
 }
 
 function CaseView({ detail }: { detail: CaseDetail }) {
-  const request = detail.refund_request
+  const request = isClosed(detail.refund_request) ? null : detail.refund_request
   const run = detail.latest_run
   return (
     <article className="fade-in grid gap-4 p-4 sm:p-6">
@@ -82,6 +82,11 @@ function CaseView({ detail }: { detail: CaseDetail }) {
       {detail.decisions.length > 0 && <History decisions={detail.decisions} />}
     </article>
   )
+}
+
+// A rejected or replaced request is history: the case needs a new decision path.
+function isClosed(request: RefundRequestView | null): boolean {
+  return request?.status === 'rejected' || request?.status === 'superseded'
 }
 
 function StatusPanel({ detail }: { detail: CaseDetail }) {
@@ -123,7 +128,10 @@ function RequestView({ detail, request }: { detail: CaseDetail; request: RefundR
   const isDone = DECIDED.includes(detail.status)
   return (
     <>
-      <Recommendation detail={detail} request={request} mayDecide={mayDecide} isDone={isDone}>
+      <Recommendation
+        request={request}
+        note={isDone ? decidedNote(detail.decisions) : decisionNote(request, mayDecide)}
+      >
         {mayDecide && <DecisionBar caseId={detail.id} request={request} reply={reply} />}
       </Recommendation>
       <MessageCard detail={detail} />
@@ -170,14 +178,12 @@ function RequestView({ detail, request }: { detail: CaseDetail; request: RefundR
 }
 
 type RecommendationProps = {
-  detail: CaseDetail
   request: RefundRequestView
-  mayDecide: boolean
-  isDone: boolean
+  note: string
   children: ReactNode
 }
 
-function Recommendation({ request, mayDecide, isDone, children }: RecommendationProps) {
+function Recommendation({ request, note, children }: RecommendationProps) {
   const isRefund = request.recommendation === 'refund'
   const percent = Math.round(request.agent_confidence * PERCENT)
   return (
@@ -195,7 +201,7 @@ function Recommendation({ request, mayDecide, isDone, children }: Recommendation
         </span>
         <span>{t('case.sure').replace('{percent}', String(percent))}</span>
       </div>
-      {!isDone && <p className="text-sm text-white/80">{decisionNote(request, mayDecide)}</p>}
+      <p className="text-sm text-white/80">{note}</p>
       {children}
     </section>
   )
@@ -208,6 +214,14 @@ function decisionNote(request: RefundRequestView, mayDecide: boolean): string {
     return t('case.adminNote')
   }
   return t('case.approveNote').replace('{amount}', money(request.amount))
+}
+
+function decidedNote(decisions: DecisionView[]): string {
+  const last = decisions.at(-1)
+  if (!last) return t('case.done')
+  return t('case.decided')
+    .replace('{action}', ACTION_LABELS[last.action])
+    .replace('{role}', ROLE_LABELS[last.actor_role])
 }
 
 const ACTION_LABELS: Record<DecisionView['action'], string> = {

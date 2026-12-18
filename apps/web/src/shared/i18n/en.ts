@@ -86,6 +86,7 @@ export const en = {
   'case.needsPerson': 'This case needs a person.',
   'case.runAgain': 'Run the assistant again',
   'case.done': 'Done',
+  'case.decided': 'Decision: {action} ({role}). The member gets the reply.',
   'case.asked': 'The member wrote',
   'case.checksNote':
     'Three checks read the message before you: a safety filter, a topic sorter and the risk rules.',
@@ -152,7 +153,7 @@ export const en = {
   'chat.failed': 'The assistant could not answer. Please try again.',
   'run.usage': '{calls} model calls · {input} tokens in · {output} tokens out · {seconds} s',
   'run.readOnly': 'The assistant can read data but cannot move money.',
-  'rule.R01': 'The fee is the only Courtesy Pay fee in the last 30 days',
+  'rule.R01': 'The fee was found, and there is only one fee day to check',
   'rule.R02': 'A deposit arrived the same day and covered the payments',
   'rule.R03': '{count} refunds in the last 12 months, within the limit',
   'rule.R04': 'No unpaid debts',
