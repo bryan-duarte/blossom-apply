@@ -78,8 +78,8 @@ export function RunDetails({ usage }: { usage: AiUsageSummary }) {
       </div>
       {isOpen && (
         <ul id="run-details" className="slide-up mt-3 min-w-0 divide-y divide-sand">
-          {usage.lines.map((line) => (
-            <UsageRow key={`${line.step}-${line.model_label}`} line={line} />
+          {usage.lines.map((line, position) => (
+            <UsageRow key={`${line.step}-${line.model_label}-${position}`} line={line} />
           ))}
         </ul>
       )}

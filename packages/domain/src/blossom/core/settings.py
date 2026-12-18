@@ -54,7 +54,7 @@ class AgentSettings(BaseSettings):
     fallback_model: OptionalText = Field("claude-sonnet-5-5", alias="AGENT_FALLBACK_MODEL")
     call_timeout_s: float = Field(30.0, alias="AGENT_CALL_TIMEOUT_S", gt=0)
     run_timeout_s: float = Field(240.0, alias="AGENT_RUN_TIMEOUT_S", gt=0)
-    max_retries: int = Field(1, alias="AGENT_MAX_RETRIES", ge=0)
+    max_retries: int = Field(0, alias="AGENT_MAX_RETRIES", ge=0)
     retry_attempts: int = Field(2, alias="AGENT_RETRY_ATTEMPTS", ge=0, le=5)
 
 

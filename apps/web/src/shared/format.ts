@@ -18,7 +18,6 @@ const SECONDS_WITH_ONE_DECIMAL = 10
 const SMALL_DOLLARS = new Intl.NumberFormat('en-US', {
   style: 'currency',
   currency: 'USD',
-  minimumFractionDigits: 2,
   maximumSignificantDigits: 2,
 })
 
@@ -26,7 +25,8 @@ const SMALL_DOLLARS = new Intl.NumberFormat('en-US', {
 export function aiCost(amount: string | null): string {
   if (amount === null) return t('ai.costUnknown')
   const dollars = Number(amount)
-  return dollars < ONE_CENT ? SMALL_DOLLARS.format(dollars) : DOLLARS.format(dollars)
+  const isUnderOneCent = dollars > 0 && dollars < ONE_CENT
+  return isUnderOneCent ? SMALL_DOLLARS.format(dollars) : DOLLARS.format(dollars)
 }
 
 export function duration(milliseconds: number): string {

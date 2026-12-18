@@ -41,7 +41,11 @@ class AiUsageService:
             )
 
     async def summary_for_case(self, case_id: UUID) -> AiUsageSummary:
-        groups = await self._repository.groups_for_case(case_id)
+        try:
+            groups = await self._repository.groups_for_case(case_id)
+        except Exception:
+            logger.warning("ai_usage_summary_unavailable", extra={"case_id": str(case_id)})
+            return AiUsageSummary.empty()
         known_costs = [group.cost_usd for group in groups if group.cost_usd is not None]
         return AiUsageSummary(
             total_cost_usd=sum(known_costs, Decimal(0)) if known_costs else None,
