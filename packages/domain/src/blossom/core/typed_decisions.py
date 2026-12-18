@@ -65,7 +65,8 @@ class TypedDecisionsClient:
         try:
             async with asyncio.timeout(self._timeout_s):
                 payload = await self._post_with_retries(body)
-        except (httpx.HTTPError, TimeoutError) as exc:
+        # ValueError: a body that is not JSON. The caller treats it as an outage, not a crash.
+        except (httpx.HTTPError, TimeoutError, ValueError) as exc:
             raise TypedDecisionsUnavailable(type(exc).__name__) from exc
         answers = _answers_from_wire(payload, elapsed_ms(started_at))
         logger.info(

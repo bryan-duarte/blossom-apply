@@ -1,9 +1,10 @@
 # Common tasks. Run `make help` to list them.
-PY_TYPED := packages/domain/src apps/api/src apps/worker/src evals/src apps/mcp/src
+PY_TYPED := packages/domain/src apps/api/src apps/worker/src evals/src apps/mcp/src packages/testkit/src
 # Python tasks that read the main databases from your machine: the compose host becomes localhost.
 HOST_DB_ENV = $(shell sed -n 's/@postgres:5432/@localhost:5432/p' .env 2>/dev/null)
 
 .PHONY: mcp-tests help install up down lint typecheck format-check build api-client check-api-client check \
+	test test-integration \
 	eval-db evals evals-validate candidates compare-models mcp e2e e2e-report
 
 help: ## List the tasks
@@ -44,6 +45,13 @@ check-api-client: api-client ## Fail if the generated API client is out of date
 	git diff --exit-code -- packages/api-client
 
 check: lint typecheck format-check build check-api-client ## Every quality gate
+
+test: ## Unit tests: the refund rules and the decision policy (no container)
+	uv run pytest -m "not integration"
+
+test-integration: ## Integration and API tests on Postgres and WireMock (TESTS.md); it starts both
+	docker compose --profile test up -d --wait postgres wiremock
+	uv run pytest -m integration
 
 eval-db: ## Create, migrate and seed the eval databases (needs the stack up)
 	uv run python packages/db/scripts/prepare_eval_db.py
