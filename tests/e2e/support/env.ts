@@ -10,7 +10,7 @@ export const API_URL = process.env.E2E_API_URL ?? 'http://localhost:8000'
 export const E2E_HAPPY = 'e2e00000-0000-4000-8000-000000000001'
 export const E2E_STALE = 'e2e00000-0000-4000-8000-000000000002'
 
-function dotenvValue(name: string): string | undefined {
+export function dotenvValue(name: string): string | undefined {
   const dotenv = resolve(REPOSITORY_ROOT, '.env')
   if (!existsSync(dotenv)) return undefined
   const line = readFileSync(dotenv, 'utf8')

@@ -5,9 +5,11 @@
   "scripts": {
     "test": "playwright test",
     "report": "playwright show-report report",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test:mcp": "playwright test specs/mcp-protocol.spec.ts"
   },
   "devDependencies": {
+    "@modelcontextprotocol/inspector": "2.20.0",
     "@playwright/test": "^1.66.1",
     "@types/node": "^26.6.12",
     "typescript": "~6.0.3"

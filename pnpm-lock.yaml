@@ -99,6 +99,9 @@ importers:
 
   tests/e2e:
     devDependencies:
+      '@modelcontextprotocol/inspector':
+        specifier: 2.20.0
+        version: 2.20.0(@types/node@26.6.12)(@types/react@19.3.4)(jiti@2.7.0)(react-dom@19.3.1(react@19.3.1))
       '@playwright/test':
         specifier: ^1.66.1
         version: 1.66.1
@@ -108,12 +111,6 @@ importers:
       typescript:
         specifier: ~6.0.3
         version: 6.0.3
-
-  tests/mcp:
-    devDependencies:
-      '@modelcontextprotocol/inspector':
-        specifier: 2.20.0
-        version: 2.20.0(@types/node@26.6.12)(@types/react@19.3.4)(jiti@2.7.0)(react-dom@19.3.1(react@19.3.1))
 
 packages:
 

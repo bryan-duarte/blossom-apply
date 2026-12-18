@@ -33,8 +33,7 @@ packages/
   api-client/          TypeScript types generated from the API's OpenAPI schema
 evals/                 Golden dataset, Jev-judged evals and the model comparison
 tests/
-  e2e/                 Playwright end-to-end tests with an HTML evidence report
-  mcp/                 MCP Inspector protocol checks of the MCP server, with an HTML report
+  e2e/                 Playwright UI tests and MCP Inspector checks, one HTML report with screenshots
 infra/postgres/        Database init scripts (the app databases and the eval databases)
 ```
 
@@ -55,7 +54,7 @@ Where to find the parts the brief names:
 | `frontend` | `apps/web/` |
 | `backend` | `apps/api/`, `apps/worker/`, `apps/mcp/` and `packages/domain/` |
 | `evals` | `evals/` (`make evals`, `make compare-models`) |
-| `tests` | `tests/e2e/` (`make e2e`) and `tests/mcp/` (`make mcp-tests`) |
+| `tests` | `tests/e2e/` (`make e2e`, `make mcp-tests`) |
 | `api` | `apps/api/src/blossom/api/` |
 | `agents`, `tools` | `packages/domain/src/blossom/modules/investigation/` (`agent.py`, `tools.py`) |
 | `prompts` | `packages/domain/src/blossom/prompts/`, one prompt class per file, grouped by feature |
@@ -85,8 +84,8 @@ make install   # uv sync + pnpm install
 make check     # every quality gate
 make evals     # paid: golden dataset through the full pipeline, prints the pass rate
 make compare-models  # paid: model mix against Sonnet 5.5 only, shown on /advanced
-make e2e       # Playwright against the compose stack, report in tests/e2e/report
-make mcp-tests # MCP Inspector checks of the MCP server, report in tests/mcp/report
+make e2e       # UI and MCP checks against the compose stack, report in tests/e2e/report
+make mcp-tests # only the MCP Inspector checks, same report
 make mcp       # the analyst MCP server on your machine
 make help      # all tasks
 ```

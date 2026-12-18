@@ -63,14 +63,13 @@ compare-models: eval-db ## Paid: model mix against Sonnet 5.5 only; the result s
 mcp: ## Run the analyst MCP server on your machine (http://localhost:8200/mcp)
 	env $(HOST_DB_ENV) CORE_BANKING_URL=http://localhost:8100 uv run python -m blossom.mcp
 
-e2e: ## Playwright against the compose stack; it starts the stack and seeds two cases
+e2e: ## Playwright UI and MCP Inspector checks against the compose stack; it starts the stack and seeds two cases
 	pnpm --filter @blossom/e2e exec playwright install chromium
 	pnpm --filter @blossom/e2e test
 
 e2e-report: ## Open the HTML report of the last e2e run, with a screenshot per step
 	pnpm --filter @blossom/e2e report
 
-mcp-tests: ## MCP Inspector protocol checks against the compose stack; writes tests/mcp/report
-	docker compose up -d --wait
-	docker compose run --rm --no-deps migrate python scripts/seed_e2e.py
-	pnpm --filter @blossom/mcp-tests test
+mcp-tests: ## Only the MCP Inspector checks of the e2e suite (one screenshot per step in the report)
+	pnpm --filter @blossom/e2e exec playwright install chromium
+	pnpm --filter @blossom/e2e test:mcp
