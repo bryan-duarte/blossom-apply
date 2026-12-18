@@ -8,6 +8,7 @@ from blossom.core.logging import configure_logging
 from blossom.core.messages import message_for
 from blossom.core.settings import EvalSettings, eval_settings, get_settings
 from blossom.evals import candidates as candidate_review
+from blossom.evals.compare import compare
 from blossom.evals.dataset import (
     FEEDBACK_FILE,
     balance_problems,
@@ -67,6 +68,18 @@ def run(arguments: argparse.Namespace) -> int:
     return 0 if report.pass_rate >= threshold else EXIT_FAILED
 
 
+def compare_models(arguments: argparse.Namespace) -> int:
+    configure_logging(RUN_LOG_LEVEL)
+    comparison = asyncio.run(compare(selected_cases(arguments), arguments.concurrency))
+    print(f"stored comparison {comparison.id} of {comparison.case_count} cases")
+    for variant in comparison.variants:
+        print(
+            f"{variant.variant:<12} pass {variant.pass_rate:>4.0%}   "
+            f"cost ${variant.total_cost_usd:.2f}   p50 {variant.latency_ms_p50 / 1000:.0f}s"
+        )
+    return 0
+
+
 async def review_candidates(arguments: argparse.Namespace) -> list[str]:
     container = await build_container(get_settings())
     try:
@@ -116,6 +129,11 @@ def build_parser() -> argparse.ArgumentParser:
     add_selection_arguments(run_parser)
     run_parser.add_argument("--threshold", type=float, help="pass rate to reach, 0 to 1")
     run_parser.set_defaults(handler=run)
+    compare_parser = commands.add_parser(
+        "compare", help="paid: run the cases with the model mix and Sonnet only; store the result"
+    )
+    add_selection_arguments(compare_parser)
+    compare_parser.set_defaults(handler=compare_models)
     candidate_review.add_candidate_commands(commands)
     commands.choices["candidates"].set_defaults(handler=candidates)
     return parser

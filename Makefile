@@ -4,7 +4,7 @@ PY_TYPED := packages/domain/src apps/api/src apps/worker/src evals/src
 HOST_DB_ENV = $(shell sed -n 's/@postgres:5432/@localhost:5432/p' .env 2>/dev/null)
 
 .PHONY: help install up down lint typecheck format-check build api-client check-api-client check \
-	eval-db evals evals-validate candidates
+	eval-db evals evals-validate candidates compare-models
 
 help: ## List the tasks
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-18s %s\n", $$1, $$2}'
@@ -56,3 +56,6 @@ evals-validate: ## Check the golden dataset files (no paid call)
 
 candidates: ## Review eval candidates: ARGS="list", "accept <id> --as S02", "discard ...", "export"
 	env $(HOST_DB_ENV) uv run blossom-evals candidates $(ARGS)
+
+compare-models: eval-db ## Paid: model mix against Sonnet 5.5 only; the result shows on /advanced
+	env $(HOST_DB_ENV) uv run blossom-evals compare $(ARGS)
