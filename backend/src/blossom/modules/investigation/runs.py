@@ -84,15 +84,16 @@ class RunsRepository:
             await asyncio.sleep(HEARTBEAT_S)
             await self._update(run_id, lease_expires_at=func.now() + LEASE)
 
-    async def finish(self, run_id: UUID, status: RunStatus, reason_code: str | None) -> bool:
-        async with self._sessions.begin() as session:
-            finished = await session.scalar(
-                update(AgentRun)
-                .where(AgentRun.id == run_id, AgentRun.status.in_(ACTIVE_STATUS_VALUES))
-                .values(status=status, outcome_reason_code=reason_code, finished_at=func.now())
-                .returning(AgentRun.id)
-            )
-            return finished is not None
+    async def finish(
+        self, session: AsyncSession, run_id: UUID, status: RunStatus, reason_code: str | None
+    ) -> bool:
+        finished = await session.scalar(
+            update(AgentRun)
+            .where(AgentRun.id == run_id, AgentRun.status.in_(ACTIVE_STATUS_VALUES))
+            .values(status=status, outcome_reason_code=reason_code, finished_at=func.now())
+            .returning(AgentRun.id)
+        )
+        return finished is not None
 
     async def fail_expired(self, reason_code: str) -> list[RunRecord]:
         async with self._sessions.begin() as session:

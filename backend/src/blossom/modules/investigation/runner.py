@@ -78,10 +78,9 @@ class AgentRunner:
         finally:
             heartbeat.cancel()
             self._outcomes.take(run.id)
-        if not await self._runs.finish(run.id, outcome.status, outcome.reason_code):
+        if not await self._finish(run, outcome):
             return
         await self._events.append(run.id, self._finished_event(run, outcome))
-        await self._apply_to_case(run, outcome)
 
     async def _outcome_of_agent(self, run: RunRecord, prompt: str) -> RunOutcome:
         if self._agent is None:
@@ -139,16 +138,25 @@ class AgentRunner:
             },
         )
 
-    async def _apply_to_case(self, run: RunRecord, outcome: RunOutcome) -> None:
-        if run.kind is RunKind.FOLLOW_UP and outcome.refund_request_id is None:
-            return
-        target = (
-            CaseStatus.AWAITING_DECISION
-            if outcome.refund_request_id is not None
-            else CaseStatus.MANUAL_REVIEW
-        )
+    async def _finish(self, run: RunRecord, outcome: RunOutcome) -> bool:
+        target = _case_target(run, outcome)
         try:
             async with self._unit_of_work.transaction() as session:
-                await self._cases.move(session, run.case_id, target, outcome.reason_code)
+                finished = await self._runs.finish(
+                    session, run.id, outcome.status, outcome.reason_code
+                )
+                if finished and target is not None:
+                    await self._cases.move(session, run.case_id, target, outcome.reason_code)
         except Conflict:
             logger.warning("case_not_moved_after_run", extra={"run_id": str(run.id)})
+            async with self._unit_of_work.transaction() as session:
+                return await self._runs.finish(session, run.id, outcome.status, outcome.reason_code)
+        return finished
+
+
+def _case_target(run: RunRecord, outcome: RunOutcome) -> CaseStatus | None:
+    if outcome.refund_request_id is not None:
+        return CaseStatus.AWAITING_DECISION
+    if run.kind is RunKind.FOLLOW_UP:
+        return None
+    return CaseStatus.MANUAL_REVIEW
