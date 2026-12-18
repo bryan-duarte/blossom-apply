@@ -11,7 +11,6 @@ from blossom.contracts.cases import CaseStatus
 from blossom.contracts.members import RefundCommand, RefundReceipt
 from blossom.contracts.refunds import OutboxStatus, RefundJob, ReplyJob, ReplyOrder
 from blossom.core.db.engines import UnitOfWork
-from blossom.core.errors import Conflict
 from blossom.core.logging import get_logger
 from blossom.modules.refunds.repository import RefundsRepository
 
@@ -78,6 +77,8 @@ class RefundDispatcher:
         if attempts < MAX_ATTEMPTS:
             await self._repository.schedule_retry(job.id, attempts, backoff(attempts), error_code)
             return
+        if await self._refund_already_posted(job):
+            return
         async with self._unit_of_work.transaction() as session:
             if not await self._repository.mark_refund_failed(session, job.id, attempts, error_code):
                 return
@@ -92,6 +93,20 @@ class RefundDispatcher:
                     reason_code=REFUND_FAILED,
                 ),
             )
+
+    async def _refund_already_posted(self, job: RefundJob) -> bool:
+        try:
+            receipt = await self._members.find_refund(job.idem_key)
+        except Exception:
+            logger.exception("refund_lookup_failed", extra={"refund_id": str(job.id)})
+            await self._repository.schedule_retry(
+                job.id, job.attempts, backoff(MAX_ATTEMPTS), "refund_lookup_failed"
+            )
+            return True
+        if receipt is None:
+            return False
+        await self._record_success(job, receipt)
+        return True
 
     async def _record_success(self, job: RefundJob, receipt: RefundReceipt) -> None:
         async with self._unit_of_work.transaction() as session:
@@ -126,7 +141,10 @@ class RefundDispatcher:
             await self._conversations.reply(job.conversation_id, job.author_id, job.body)
         except Exception:
             logger.exception("reply_failed", extra={"reply_id": str(job.id)})
-            await self._repository.finish_reply(job.id, OutboxStatus.PENDING)
+            gives_up = job.attempts >= MAX_ATTEMPTS
+            await self._repository.finish_reply(
+                job.id, OutboxStatus.FAILED if gives_up else OutboxStatus.PENDING
+            )
             return
         await self._repository.finish_reply(job.id, OutboxStatus.SUCCEEDED)
 
@@ -142,6 +160,6 @@ class RefundDispatcher:
                 continue
             try:
                 await self._record_success(job, receipt)
-            except Conflict:
-                logger.warning("reconcile_case_not_moved", extra={"refund_id": str(job.id)})
+            except Exception:
+                logger.exception("reconcile_record_failed", extra={"refund_id": str(job.id)})
         logger.info("refunds_reconciled")
