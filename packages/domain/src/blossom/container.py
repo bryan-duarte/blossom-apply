@@ -1,30 +1,35 @@
 from dataclasses import dataclass
-from typing import Any
 
 import httpx
 from pydantic import PostgresDsn
-from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
+from sqlalchemy.ext.asyncio import AsyncEngine
 
 from blossom.core.aws import AiRuntime
 from blossom.core.db.checkpointer import Checkpoints
 from blossom.core.db.engines import Engines, UnitOfWork, make_engine, session_factory
 from blossom.core.settings import Settings, WorkerSettings
 from blossom.core.typed_decisions import TypedDecisionsClient
+from blossom.modules.accounts.client import AccountQueries
 from blossom.modules.accounts.repository import AccountsRepository
 from blossom.modules.accounts.service import AccountsService
 from blossom.modules.ai_usage.repository import AiUsageRepository
 from blossom.modules.ai_usage.service import AiUsageService
 from blossom.modules.audit.service import AuditService
+from blossom.modules.cases.client import CaseQueries
 from blossom.modules.cases.repository import CasesRepository
 from blossom.modules.cases.service import CasesService
+from blossom.modules.conversations.client import ConversationCommands
 from blossom.modules.conversations.repository import ConversationsRepository
 from blossom.modules.conversations.service import ConversationsService
+from blossom.modules.decisions.client import DecisionCommands
 from blossom.modules.decisions.repository import DecisionsRepository
 from blossom.modules.decisions.service import DecisionsService
 from blossom.modules.guardrails.service import GuardrailsService
 from blossom.modules.idempotency.service import IdempotencyService
+from blossom.modules.intake.client import IntakeCommands
 from blossom.modules.intake.service import IntakeService
 from blossom.modules.investigation.agent import build_agent
+from blossom.modules.investigation.client import InvestigationCommands
 from blossom.modules.investigation.facts_cache import RunFactsCache
 from blossom.modules.investigation.outcomes import RunOutcomes
 from blossom.modules.investigation.runner import AgentRunner
@@ -32,6 +37,7 @@ from blossom.modules.investigation.runs import RunsRepository
 from blossom.modules.investigation.service import InvestigationService
 from blossom.modules.investigation.tools import InvestigationTools
 from blossom.modules.members.core_banking import CoreBankingClient
+from blossom.modules.policies.client import PolicyAdmin
 from blossom.modules.policies.documents import DocumentsRepository
 from blossom.modules.policies.embeddings import EmbeddingsService
 from blossom.modules.policies.rule_sets import RuleSetsRepository
@@ -44,45 +50,26 @@ from blossom.modules.refund_rules.facts import RefundFactsBuilder
 from blossom.modules.refund_rules.service import RefundRulesService
 from blossom.modules.refunds.dispatcher import RefundDispatcher
 from blossom.modules.refunds.repository import RefundsRepository
+from blossom.modules.run_events.client import RunEventsFeed
 from blossom.modules.run_events.listener import RunEventsListener
 from blossom.modules.run_events.service import RunEventsService
 from blossom.modules.run_events.store import RunEventsStore
 from blossom.modules.screening.service import ScreeningService
+from blossom.modules.staff.client import StaffAdmin
 from blossom.modules.staff.repository import StaffRepository
 from blossom.modules.staff.service import StaffService
 
 
 @dataclass
-class Container:
-    settings: Settings
+class Resources:
+    """The connections and clients the API process opens, closed in reverse order."""
+
     engines: Engines
-    core_sessions: async_sessionmaker[AsyncSession]
-    ops_sessions: async_sessionmaker[AsyncSession]
-    ops_unit_of_work: UnitOfWork
-    idempotency: IdempotencyService
-    audit: AuditService
-    ai_usage: AiUsageService
-    ai_runtime: AiRuntime
-    guardrails: GuardrailsService
-    jev_http: httpx.AsyncClient
-    screening: ScreeningService
-    conversations: ConversationsService
-    cases: CasesService
-    intake: IntakeService
-    investigation: InvestigationService
-    policies: PoliciesService
-    core_banking_http: httpx.AsyncClient
-    members: CoreBankingClient
-    refund_rules: RefundRulesService
-    refund_requests: RefundRequestsService
-    run_events_listener: RunEventsListener
-    run_events: RunEventsService
     checkpoints: Checkpoints
-    run_outcomes: RunOutcomes
-    agent: Any
-    decisions: DecisionsService
-    accounts: AccountsService
-    staff: StaffService
+    run_events_listener: RunEventsListener
+    core_banking_http: httpx.AsyncClient
+    jev_http: httpx.AsyncClient
+    ai_runtime: AiRuntime
 
     async def close(self) -> None:
         await self.checkpoints.close()
@@ -91,6 +78,26 @@ class Container:
         await self.jev_http.aclose()
         await self.ai_runtime.close()
         await self.engines.dispose()
+
+
+@dataclass
+class Container:
+    """What the API may call. Each field is the inbound Protocol of one module (its client.py),
+    so a router can call only the use cases that Protocol declares, never a service method."""
+
+    conversations: ConversationCommands
+    cases: CaseQueries
+    intake: IntakeCommands
+    investigation: InvestigationCommands
+    policies: PolicyAdmin
+    run_events: RunEventsFeed
+    decisions: DecisionCommands
+    accounts: AccountQueries
+    staff: StaffAdmin
+    resources: Resources
+
+    async def close(self) -> None:
+        await self.resources.close()
 
 
 def _plain_dsn(url: PostgresDsn) -> str:
@@ -192,35 +199,23 @@ async def build_container(settings: Settings) -> Container:
         refunds_repository,
     )
     return Container(
-        settings=settings,
-        engines=engines,
-        core_sessions=core_sessions,
-        ops_sessions=ops_sessions,
-        ops_unit_of_work=ops_unit_of_work,
-        idempotency=idempotency,
-        audit=audit,
-        ai_usage=ai_usage,
-        ai_runtime=ai_runtime,
-        guardrails=guardrails,
-        jev_http=jev_http,
-        screening=screening,
         conversations=conversations,
         cases=cases,
         intake=IntakeService(conversations, guardrails, screening, cases, investigation, ai_usage),
         investigation=investigation,
         policies=policies,
-        core_banking_http=core_banking_http,
-        members=members,
-        refund_rules=refund_rules,
-        refund_requests=refund_requests,
-        run_events_listener=run_events_listener,
         run_events=run_events,
-        checkpoints=checkpoints,
-        run_outcomes=run_outcomes,
-        agent=agent,
         decisions=decisions,
         accounts=AccountsService(AccountsRepository(core_sessions), policies),
         staff=StaffService(ops_unit_of_work, StaffRepository(ops_sessions), audit),
+        resources=Resources(
+            engines=engines,
+            checkpoints=checkpoints,
+            run_events_listener=run_events_listener,
+            core_banking_http=core_banking_http,
+            jev_http=jev_http,
+            ai_runtime=ai_runtime,
+        ),
     )
 
 

@@ -3,7 +3,8 @@ from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from blossom.modules.cases.contract import CaseRecord, CaseStatus, NewCase
+from blossom.modules.cases.contract import CasePage, CaseRecord, CaseStatus, NewCase
+from blossom.modules.cases.detail import CaseDetail
 
 
 class CasesClient(Protocol):
@@ -28,3 +29,10 @@ class CasesClient(Protocol):
         target: CaseStatus,
         attention_reason_code: str | None = None,
     ) -> CaseRecord: ...
+
+
+# Inbound: the use cases the API may call. The container exposes the module as this type.
+class CaseQueries(Protocol):
+    async def queue(self, include_resolved: bool, cursor: str | None, limit: int) -> CasePage: ...
+
+    async def detail(self, case_id: UUID) -> CaseDetail: ...

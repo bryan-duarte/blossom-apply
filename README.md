@@ -51,8 +51,8 @@ Where to find the parts the brief names:
 - Each feature module owns a public `contract.py` (leaf DTOs) and `client.py` (the Protocol other modules call). Everything else in a module is private.
 - Feature modules are independent. They import only the `contract.py` and `client.py` of another module.
 - `blossom.core` is shared infrastructure. It imports no feature module, not even a contract.
-- `blossom.prompts` holds every prompt. It imports only module contracts and core, never module internals.
-- The API imports only module contracts (and `modules/cases/detail.py`), never module internals.
+- `blossom.prompts` holds every prompt. It imports only module contracts and core, also through other imports.
+- The API imports only module contracts (and `modules/cases/detail.py`) and the container, also through other imports. Each container field is the inbound Protocol of a module's `client.py`, so a router can call only the use cases it declares (mypy checks it).
 - Shared packages never import the apps.
 
 ## Prompts
