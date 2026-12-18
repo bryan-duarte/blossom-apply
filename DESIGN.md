@@ -156,9 +156,9 @@ White fill, 24px border-radius, 24px padding, optional Sand (#e1dfd8) 1px border
 Large stat number in Inter 700 at 48-64px, Navy, with tight -0.06em tracking. Caption below in Inter 400 at 14px, Steel. Arranged in a row, separated by thin Sand vertical dividers.
 
 ### Section Label
-**Role:** Small labels above titles and in table keys
+**Role:** Small labels inside content: row keys, the "Fee" mark on a transaction
 
-Terracotta (#dc634b) text, monospace or Inter 600 at 14px, no fill. The Blossom brief uses this pattern for section numbers ('01', '02') and row keys. Pairs with a Navy title.
+Inter 600 at 13-14px. On a 10% Terracotta tint use Terracotta Deep (`--color-terracotta-deep`) for the text; plain Terracotta is too light at this size. Never put a label above a page or card heading (an "eyebrow"): the heading carries its own weight, and context goes in an icon tile or a one-line description under the heading. No section numbers ('01', '02') unless the order itself is information.
 
 ### Status Badge
 **Role:** Case and step state
@@ -173,7 +173,10 @@ Navy (#001d3d) background, White text, 24px inner radius on contained content bl
 ### Feature Icon Tile
 **Role:** Icon-first markers in cards
 
-Rounded square (12-16px radius), Navy fill at low opacity or a Navy stroked icon on White. Small (40-48px), sits above card title.
+Rounded square, Navy stroked icon. Code: `IconTile` in `shared/ui/Card.tsx`.
+- `sm` (32px, 12.8px radius, Clay fill): left of every card title, set by `Card`'s `icon` prop.
+- `lg` with `tone="navy"` (44px, 16px radius, Navy fill, White icon): left of the page title in `PageHeader`.
+- A tile on an error or status card uses the status color at 10% with the status color icon (for example the "Why a person must look" panel).
 
 ### Navigation Header
 **Role:** Top navigation
@@ -183,7 +186,7 @@ White or Clay background, Navy wordmark 'Blossom' at 500 weight 20px, horizontal
 ### Tagline Badge
 **Role:** Pre-headline context pill
 
-Navy (#001d3d) fill, White text, 12.8px border-radius, 8px 12px padding, Inter 500 at 14px. Optional small icon before the text. Used above headlines to set context.
+Navy (#001d3d) fill, White text, 12.8px border-radius, 8px 12px padding, Inter 500 at 14px. Optional small icon before the text. Use it next to or under a heading, never as an eyebrow above it.
 
 ## Do's and Don'ts
 
@@ -230,6 +233,144 @@ No photography, no lifestyle imagery, no human faces. Icon style is simple strok
 ## Layout
 
 Layout is max-width 1200px centered with generous outer padding. The reviewer screen is one page: the case queue, the case with its evidence, and the decision. Cards are always 24px radius, buttons always pill-shaped. The grid is 12-column with 24px gutters. Navigation is minimal top-bar only — no mega-menu. Density is comfortable: 24px card padding, 8-16px element gaps.
+
+## UI Rules (from the polish pass, December 2026)
+
+These rules come from a full visual review of the three views: Member (Ana), Review console (Luis, Marta) and Admin (Marta). Follow them for every new screen. When you break one, write the reason in the pull request.
+
+### 1. Shared building blocks
+
+Use the shared parts before you write new markup. If a part is missing, add it to `apps/web/src/shared/ui/`, not to a feature folder.
+
+| Part | File | Use it for |
+|------|------|------------|
+| `Icon` | `shared/ui/Icon.tsx` | Every icon. One stroked family on a 24px grid, stroke 1.8 (2.2-3 inside small filled circles). |
+| `IconTile` | `shared/ui/Card.tsx` | Icon markers in card and page headers. |
+| `Card` | `shared/ui/Card.tsx` | Every content section: `title`, optional `icon`, `description` (one line on what the section shows) and `aside` (a badge or one action, always on the right). |
+| `PageHeader` | `shared/ui/PageHeader.tsx` | The top of every console page: Navy icon tile, title, lead. |
+| `Badge` | `shared/ui/Badge.tsx` | Every status. Tones: neutral, success, error, working, outline, accent. Add `icon` when the state has a natural mark (check, clock, alert). |
+| `Avatar` | `shared/ui/Avatar.tsx` | Every person: initials on Navy. |
+| `Button` | `shared/ui/Button.tsx` | Every action. |
+
+### 2. Icons
+
+- **One family only.** Draw a new icon as a path in `Icon.tsx` before you use it. No emoji, no Unicode marks, no icon library mixed in.
+- **Remove icons that no screen uses.** The icon list is a vocabulary, not a store.
+- **Sizes:** 13-14px in badges and meta lines, 15-17px in buttons and rows, 18px in navigation, 21-24px in empty states and large tiles.
+- **One meaning per icon:**
+
+| Icon | Meaning |
+|------|---------|
+| `sparkles` | The assistant: its recommendation, its steps, its draft |
+| `message` | A conversation with the member, or the chat with the assistant |
+| `card` | A member account (`Account ••4360`) |
+| `clock` | Waiting time, or "In review" |
+| `receipt` | A fee |
+| `arrowIn` / `arrowOut` | Money in / money out |
+| `undo` | A refund, or "go back to the draft" |
+| `ledger` | A list of transactions |
+| `book` / `file` | Policy documents |
+| `list` | Rules |
+| `shieldCheck` / `userCheck` / `lock` | Admin / Reviewer / No access |
+| `alert` | High risk, a failure, a reason a person must look |
+| `info` | A neutral note that explains a consequence |
+
+- Put an icon on every primary and secondary action that changes state: `check` for approve, `x` for reject, `up` for send to an admin, `send` for send a reply, `refresh` for run the assistant again, `upload` for add a document.
+
+### 3. Hierarchy of a decision screen
+
+- **Decision first.** The recommendation and its actions are the first thing after the case header.
+- **Facts before prose.** Show the short facts (rules passed, past refunds, who approves) in a row before a long summary. A reader must get the answer from the facts row alone.
+- **The consequence is next to the action.** One `info` line above the buttons says what happens on approve. The text must match what the backend does: check the service code before you write a sentence that says what a decision does.
+- **One filled action per area.** Terracotta for the one high-stakes action, a ghost button with `x` for reject. Do not add a third button to the decision area.
+- **A disabled action says why.** When a button is off, show a short line next to it ("Write a reply to the member first.").
+
+### 4. Lists, numbers and dates
+
+- **Numbers** use `tabular-nums` everywhere: amounts, balances, counts, times.
+- **Amounts:** hide an amount of zero in a list row: it is noise, not data. Money in is Success with a `+`; money out is Navy. A negative balance is Error.
+- **Dates:** format with `Intl.DateTimeFormat` (`Dec 18`, `Dec 18, 2:41 PM`). Never show a raw ISO date or an internal reference. Show the posting order as a small number (1, 2, 3), not as the last digits of a posting reference.
+- **Counts** are pills. Neutral counts are Steel on Clay. The one count that asks for action ("Ready for you") is White on Navy.
+- **Repeats collapse.** Show the same step one time with a count ("Searched the policy documents · 4 times").
+- **Long lists show the first items.** Show the first four request cards and a "Show all {count}" control.
+- **Repeated status in a filtered view is noise.** When every row in a view has the same status, the status badge adds nothing (see the backlog).
+
+### 5. Sections and surfaces
+
+- **No bar down one side of a rounded box.** For a quote or a highlighted row use a full border, a tint (`bg-clay/70`, `bg-terracotta/[0.06]`) or a label.
+- **No nested cards.** Inside a card use tints, dividers (`divide-sand`) and rounded inner blocks, not a second bordered card.
+- **One Navy panel per page:** the recommendation in the console, the account panel for the member. Chat bubbles from the user may also use Navy, because they are small.
+- **Card headers** keep the `aside` on the right at every width. Do not let an action wrap under the title.
+
+### 6. Conversations
+
+- The current user's messages are on the right in Navy with a sharp top-right corner. The other side is on the left in Clay, with an icon (`bank` for the credit union, `sparkles` for the assistant).
+- Every message shows its author and time.
+- The chat input is a pill with a round send button inside it on the right.
+
+### 7. Forms and dialogs
+
+- **Every field has a label and a one-line hint** under the label that says what the value controls.
+- **Units are visible:** a `$` prefix inside money fields.
+- **A save button explains its effect** in a short line next to it ("Saving makes version 2. ...").
+- **Success messages** are a Success tint with a `check` icon. They say what changed.
+- **Choice lists in dialogs** are full-width selectable rows (44px high, Sand border, Navy border when selected), not bare radio buttons.
+- **Dialog header:** an icon tile in the action's color, a title, and one line on the consequence. The footer has a Sand divider and the actions on the right.
+- **A form that the user cannot change** shows why, with a `lock` icon.
+
+### 8. Empty, loading and error states
+
+- **Empty:** an icon (21-24px, Steel) and one sentence that teaches the next step. Use a dashed Fog border on Clay.
+- **Loading:** skeleton blocks in the shape of the real content (`animate-pulse`, Clay on White, White/70 on Clay). No spinners in content.
+- **Errors:** `ErrorNotice`. Plain words, never a code.
+
+### 9. Layout and responsive
+
+- **Grid items must be able to shrink.** Put `min-w-0` on grid and flex children that hold tables or long text (`*:min-w-0` on the grid). Without it, one wide table makes the whole page wider than a phone.
+- **Rows of facts stack on mobile:** label left and value right in one line under 640px, columns from 640px up.
+- **The console sidebar is 272px.** The active item is bold, so measure the longest label in bold.
+- **Very wide screens (1760px and up)** put the support panels of a case (assistant steps, chat, history) in a second column. Below that, one column.
+- **Check every change at 375px, 1440px and 1920px.** Look for horizontal scroll with `scrollWidth > clientWidth`.
+
+### 10. Browser surfaces
+
+- Focus rings, text selection and scrollbars use the Navy palette (see `index.css`).
+- Global element rules go in `@layer base`. Unlayered CSS beats every Tailwind utility, so an unlayered `:focus-visible` rule breaks `focus-visible:outline-white` on the test ribbon.
+- Placeholders use Ash. Inputs get a Steel border on hover and a Navy border on focus.
+
+### 11. Copy
+
+- Every sentence that states a consequence ("No money moves", "The member gets the reply") must be true in the backend. Read the service before you write it.
+- Write each label and hint in `shared/i18n/en.ts`. Do not put words in components.
+- Use the product's names for roles: Reviewer, Admin, Assistant, Member. Never `luis`, `supervisor` or a staff ID on screen.
+
+### 12. How to verify a UI change
+
+1. Run the app with real seed data, not an empty database: the agent must have produced at least one recommendation.
+2. Look at each changed screen at 375px, 1440px and 1920px.
+3. Before a screenshot, finish the entry animations (`document.getAnimations().forEach(a => a.finish())`). A mid-fade capture looks like a defect.
+4. Open every dialog and disclosure you touched. Do not submit decisions on data that is not yours.
+5. Run `tsc -b`, ESLint, Prettier and `vite build`.
+
+## UI Polish Backlog
+
+Findings from the December 2026 review that are not done yet. Remove an item when it ships.
+
+| Area | Finding | Suggested fix |
+|------|---------|---------------|
+| Case page | The assistant summary shows raw values: `2026-10-22`, `35.00`, `-75.00`. | Ask the agent prompt for formatted dates and money (`Oct 22`, `$35.00`), or format the facts in the API. |
+| Case page | The summary is one long paragraph of 80-100 words. | Ask the agent for three short bullet facts plus one sentence, and show the long text behind "Read the full summary". |
+| Case page | On a long case the decision buttons scroll out of view while the reviewer reads the evidence and edits the reply. | A sticky decision bar at the bottom of the case pane, shown when the recommendation panel is out of view. |
+| Case page | A case with a high-risk or blocked status repeats the same reason in the status panel and in the checks list. | Show the reason one time, in the status panel. |
+| Queue | In the "Ready for you" view every row shows the same "Ready for your decision" badge. | Hide the status badge when the view already filters by that status; show risk only. |
+| Queue | Subjects such as "Member message" or test titles ("Spanish", "Prompt injection") are not real subjects. | Let the intake step write a short subject from the message topic. |
+| Queue | `amount_in_question` comes back as `0.00` when the amount is not known. | Return `null` from the API for an unknown amount. |
+| Member | Bank descriptions are raw core text ("Fee Withdrawal ; Courtesy Pay fee"). | Map them to clean merchant names and categories in the member account API. |
+| Member | There is no way to see older activity or one transaction in detail. | A transaction detail drawer and paging, when the product needs them. |
+| Admin | The role selector is a native `<select>`. It works, but it does not match the pill and input style. | A styled select with a chevron icon, with the same keyboard behavior. |
+| Admin | Number fields use the browser locale (`50,00` in Spanish). | Format and parse with one fixed product locale. |
+| Admin | Version history shows a role ("Admin", "Reviewer") for two known IDs and a raw staff ID for anyone else. | Show the staff member's name from the staff table. |
+| All | No dark theme. | Decide from where staff use the console. Add it only if they work in low light, for example on night shifts. |
 
 ## Agent Prompt Guide
 
