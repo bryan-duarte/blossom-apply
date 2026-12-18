@@ -1,6 +1,9 @@
+from blossom.core.errors import TransientDependencyError
+
+
 class MemberNotFound(Exception):
     pass
 
 
-class CoreBankingUnavailable(Exception):
+class CoreBankingUnavailable(TransientDependencyError):
     pass

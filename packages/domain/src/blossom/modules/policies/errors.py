@@ -1,4 +1,4 @@
-from blossom.core.errors import Conflict, InvalidInput, Unavailable
+from blossom.core.errors import Conflict, InvalidInput, TransientDependencyError, Unavailable
 
 
 class RulesChanged(Conflict):
@@ -19,5 +19,5 @@ class DocumentUnreadable(Exception):
     pass
 
 
-class EmbeddingsUnavailable(Exception):
+class EmbeddingsUnavailable(TransientDependencyError):
     pass

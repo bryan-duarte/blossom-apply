@@ -45,3 +45,7 @@ class Unavailable(DomainError):
 
 class TypedDecisionsUnavailable(Exception):
     pass
+
+
+class TransientDependencyError(Exception):
+    """An outside service failed in a way that a retry can fix (outage, timeout, 5xx)."""
