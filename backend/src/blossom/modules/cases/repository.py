@@ -1,11 +1,32 @@
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import case, or_, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from blossom.contracts.cases import CaseRecord, NewCase
+from blossom.contracts.cases import CaseRecord, CaseStatus, NewCase
+from blossom.contracts.screening import Topic
 from blossom.modules.cases.models import Case
+
+QUEUE_PRIORITY = (
+    CaseStatus.AWAITING_DECISION,
+    CaseStatus.AWAITING_SUPERVISOR,
+    CaseStatus.MANUAL_REVIEW,
+    CaseStatus.BLOCKED,
+    CaseStatus.NEEDS_TRIAGE,
+    CaseStatus.INVESTIGATING,
+    CaseStatus.READY,
+    CaseStatus.SCREENING,
+    CaseStatus.RESOLVED,
+)
+is_in_review_scope = or_(Case.topic == Topic.FEE_REFUND, Case.topic.is_(None)) & (
+    Case.status != CaseStatus.OUT_OF_SCOPE
+)
+queue_rank = case(
+    {status.value: rank for rank, status in enumerate(QUEUE_PRIORITY)},
+    value=Case.status,
+    else_=len(QUEUE_PRIORITY),
+)
 
 
 def _record(row: Case) -> CaseRecord:
@@ -40,4 +61,16 @@ class CasesRepository:
     async def find(self, case_id: UUID) -> CaseRecord | None:
         async with self._sessions() as session:
             row = await session.get(Case, case_id)
+            return _record(row) if row else None
+
+    async def queue(self) -> list[CaseRecord]:
+        async with self._sessions() as session:
+            rows = await session.scalars(
+                select(Case).where(is_in_review_scope).order_by(queue_rank, Case.created_at)
+            )
+            return [_record(row) for row in rows]
+
+    async def find_in_scope(self, case_id: UUID) -> CaseRecord | None:
+        async with self._sessions() as session:
+            row = await session.scalar(select(Case).where(Case.id == case_id, is_in_review_scope))
             return _record(row) if row else None

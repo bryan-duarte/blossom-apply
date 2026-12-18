@@ -1,4 +1,5 @@
 from datetime import datetime
+from decimal import Decimal
 from enum import StrEnum
 from uuid import UUID
 
@@ -46,3 +47,40 @@ class CaseRecord(NewCase):
     version: int
     created_at: datetime
     updated_at: datetime
+
+
+class ReasonView(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    code: str
+    message: str
+
+
+class ScreeningView(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    topic: Topic | None
+    topic_probability: float
+    risk_level: RiskLevel
+    injection_detected: bool
+    reasons: list[ReasonView]
+    personal_data_masked: list[str]
+
+
+class CaseSummary(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    id: UUID
+    member_label: str
+    subject: str
+    status: CaseStatus
+    risk_level: RiskLevel
+    amount_in_question: Decimal | None = None
+    waiting_since: datetime
+
+
+class CaseDetail(CaseSummary):
+    masked_message: str | None
+    language: str | None
+    screening: ScreeningView
+    attention_reason: str | None

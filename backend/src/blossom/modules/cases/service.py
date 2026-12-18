@@ -1,7 +1,47 @@
 from uuid import UUID
 
-from blossom.contracts.cases import CaseRecord, NewCase
+from blossom.contracts.cases import (
+    CaseDetail,
+    CaseRecord,
+    CaseSummary,
+    NewCase,
+    ReasonView,
+    ScreeningView,
+)
+from blossom.core.messages import message_for
+from blossom.modules.cases.errors import CaseNotFound
 from blossom.modules.cases.repository import CasesRepository
+
+
+def member_label(case: CaseRecord) -> str:
+    if case.account_last4 is None:
+        return "Member account"
+    return f"Account ••{case.account_last4}"
+
+
+def summary_of(case: CaseRecord) -> CaseSummary:
+    return CaseSummary(
+        id=case.id,
+        member_label=member_label(case),
+        subject=case.subject,
+        status=case.status,
+        risk_level=case.risk_level,
+        waiting_since=case.created_at,
+    )
+
+
+def screening_of(case: CaseRecord) -> ScreeningView:
+    return ScreeningView(
+        topic=case.topic,
+        topic_probability=case.topic_probability,
+        risk_level=case.risk_level,
+        injection_detected=case.injection_detected,
+        reasons=[
+            ReasonView(code=reason.reason_code, message=message_for(reason.reason_code))
+            for reason in case.risk_reasons
+        ],
+        personal_data_masked=sorted({finding.entity_type for finding in case.pii_findings}),
+    )
 
 
 class CasesService:
@@ -18,3 +58,19 @@ class CasesService:
 
     async def find(self, case_id: UUID) -> CaseRecord | None:
         return await self._repository.find(case_id)
+
+    async def queue(self) -> list[CaseSummary]:
+        return [summary_of(case) for case in await self._repository.queue()]
+
+    async def detail(self, case_id: UUID) -> CaseDetail:
+        case = await self._repository.find_in_scope(case_id)
+        if case is None:
+            raise CaseNotFound()
+        attention_code = case.attention_reason_code
+        return CaseDetail(
+            **summary_of(case).model_dump(),
+            masked_message=case.masked_body,
+            language=case.language,
+            screening=screening_of(case),
+            attention_reason=message_for(attention_code) if attention_code else None,
+        )
