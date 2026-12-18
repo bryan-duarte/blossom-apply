@@ -20,6 +20,7 @@ from blossom.modules.idempotency.service import IdempotencyService
 from blossom.modules.intake.service import IntakeService
 from blossom.modules.investigation.agent import build_agent
 from blossom.modules.investigation.outcomes import RunOutcomes
+from blossom.modules.investigation.runner import AgentRunner
 from blossom.modules.investigation.runs import RunsRepository
 from blossom.modules.investigation.service import InvestigationService
 from blossom.modules.investigation.tools import InvestigationTools
@@ -130,7 +131,18 @@ async def build_container(settings: Settings) -> Container:
     tools = InvestigationTools(
         cases, refund_rules, policies, members, refund_requests, run_outcomes
     )
-    investigation = InvestigationService(ops_unit_of_work, runs, cases)
+    run_events = RunEventsService(RunEventsStore(ops_sessions), run_events_listener)
+    agent = build_agent(settings.agent, tools, checkpoints.saver)
+    runner = AgentRunner(
+        agent,
+        runs,
+        run_events,
+        cases,
+        ops_unit_of_work,
+        run_outcomes,
+        settings.agent.run_timeout_s,
+    )
+    investigation = InvestigationService(ops_unit_of_work, runs, cases, runner)
     return Container(
         settings=settings,
         engines=engines,
@@ -153,8 +165,8 @@ async def build_container(settings: Settings) -> Container:
         refund_rules=refund_rules,
         refund_requests=refund_requests,
         run_events_listener=run_events_listener,
-        run_events=RunEventsService(RunEventsStore(ops_sessions), run_events_listener),
+        run_events=run_events,
         checkpoints=checkpoints,
         run_outcomes=run_outcomes,
-        agent=build_agent(settings.agent, tools, checkpoints.saver),
+        agent=agent,
     )
