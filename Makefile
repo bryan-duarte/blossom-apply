@@ -1,0 +1,43 @@
+# Common tasks. Run `make help` to list them.
+PY_TYPED := packages/domain/src apps/api/src apps/worker/src
+
+.PHONY: help install up down lint typecheck format-check build api-client check-api-client check
+
+help: ## List the tasks
+	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-18s %s\n", $$1, $$2}'
+
+install: ## Install Python and JavaScript dependencies
+	uv sync
+	pnpm install
+
+up: ## Start the whole stack with Docker
+	docker compose up --build
+
+down: ## Stop the stack
+	docker compose down
+
+lint: ## Ruff, import-linter, ESLint
+	uv run ruff check .
+	uv run ruff format --check .
+	uv run lint-imports
+	pnpm lint
+
+typecheck: ## mypy and tsc
+	uv run mypy $(PY_TYPED)
+	uv run mypy apps/core-banking-mock/core_banking_mock
+	pnpm typecheck
+
+format-check: ## Prettier
+	pnpm format:check
+
+build: ## Build the web app
+	pnpm build
+
+api-client: ## Generate packages/api-client from the API's OpenAPI schema
+	uv run python apps/api/scripts/export_openapi.py > packages/api-client/openapi.json
+	pnpm --filter @blossom/api-client generate
+
+check-api-client: api-client ## Fail if the generated API client is out of date
+	git diff --exit-code -- packages/api-client
+
+check: lint typecheck format-check build check-api-client ## Every quality gate (CI runs this)

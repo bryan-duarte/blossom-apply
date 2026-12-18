@@ -1,0 +1,17 @@
+{
+  "name": "@blossom/api-client",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "TypeScript types generated from the Blossom API's OpenAPI schema",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "generate": "openapi-typescript openapi.json -o src/schema.d.ts"
+  },
+  "devDependencies": {
+    "openapi-typescript": "^7.13.0"
+  }
+}

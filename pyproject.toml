@@ -1,0 +1,98 @@
+# Workspace root: one lockfile and one lint/type config for every Python package.
+[project]
+name = "blossom-workspace"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+    "blossom-api",
+    "blossom-worker",
+    "blossom-db",
+    "core-banking-mock",
+]
+
+[dependency-groups]
+dev = [
+    "boto3>=1.43.117",
+    "import-linter>=2.18",
+    "mypy>=2.5.0",
+    "pre-commit>=4.7.0",
+    "ruff>=0.17.8",
+]
+
+[tool.uv]
+package = false
+
+[tool.uv.workspace]
+members = ["apps/api", "apps/worker", "apps/core-banking-mock", "packages/domain", "packages/db"]
+
+[tool.uv.sources]
+blossom-domain = { workspace = true }
+blossom-api = { workspace = true }
+blossom-worker = { workspace = true }
+blossom-db = { workspace = true }
+core-banking-mock = { workspace = true }
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["packages/db/migrations"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "ASYNC", "SIM", "RUF"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["blossom", "core_banking_mock"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+plugins = ["pydantic.mypy"]
+explicit_package_bases = true
+mypy_path = ["packages/domain/src", "apps/api/src", "apps/worker/src", "apps/core-banking-mock"]
+
+[[tool.mypy.overrides]]
+module = ["asyncpg", "asyncpg.*", "aiobotocore.*", "botocore.*", "boto3", "boto3.*", "pypdf.*"]
+ignore_missing_imports = true
+
+# `blossom` is one namespace package split across packages/domain, apps/api and apps/worker.
+# These contracts check the whole namespace, so they run from the workspace root.
+[tool.importlinter]
+root_packages = ["blossom"]
+include_external_packages = true
+exclude_type_checking_imports = true
+
+[[tool.importlinter.contracts]]
+name = "No FastAPI below the API layer"
+type = "forbidden"
+source_modules = ["blossom.modules", "blossom.clients", "blossom.contracts", "blossom.core", "blossom.workers"]
+forbidden_modules = ["fastapi", "starlette"]
+
+[[tool.importlinter.contracts]]
+name = "Contracts are leaf DTOs"
+type = "forbidden"
+source_modules = ["blossom.contracts"]
+forbidden_modules = ["blossom.api", "blossom.clients", "blossom.core", "blossom.modules", "blossom.workers"]
+
+[[tool.importlinter.contracts]]
+name = "Core is shared infrastructure"
+type = "forbidden"
+source_modules = ["blossom.core"]
+forbidden_modules = ["blossom.api", "blossom.clients", "blossom.modules", "blossom.workers"]
+
+[[tool.importlinter.contracts]]
+name = "Modules talk only through clients"
+type = "independence"
+modules = ["blossom.modules.*"]
+
+[[tool.importlinter.contracts]]
+name = "API never touches module internals"
+type = "forbidden"
+source_modules = ["blossom.api"]
+forbidden_modules = ["blossom.modules"]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "Shared packages never import the apps"
+type = "forbidden"
+source_modules = ["blossom.core", "blossom.contracts", "blossom.clients", "blossom.modules", "blossom.container"]
+forbidden_modules = ["blossom.api", "blossom.main", "blossom.workers"]

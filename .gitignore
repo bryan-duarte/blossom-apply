@@ -6,5 +6,10 @@ __pycache__/
 .mypy_cache/
 .ruff_cache/
 .pytest_cache/
+.import_linter_cache/
 node_modules/
 dist/
+.turbo/
+
+# Internal notes and plans stay on your machine, never in the repository.
+docs/
