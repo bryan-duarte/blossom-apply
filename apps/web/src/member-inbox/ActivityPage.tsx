@@ -13,6 +13,7 @@ import { Button } from '../shared/ui/Button'
 import { ErrorNotice } from '../shared/ui/ErrorNotice'
 import { Icon, type IconName } from '../shared/ui/Icon'
 import { accountQuery, conversationsQuery } from './api'
+import { LiveStatus } from './LiveStatus'
 import { useAsk } from './ask'
 
 type Filter = 'all' | 'fees' | 'in' | 'out'
@@ -298,6 +299,7 @@ function TransactionDetail({ entry, day, request, onAsk }: DetailProps) {
           </Badge>
         </span>
       )}
+      {request && request.step !== 'answered' && <LiveStatus conversationId={request.id} />}
 
       <dl className="flex flex-wrap gap-x-10 gap-y-3 text-sm">
         <div className="grid gap-0.5">

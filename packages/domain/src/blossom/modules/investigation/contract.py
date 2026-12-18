@@ -86,3 +86,24 @@ class AgentExchange(BaseModel):
     answer: str | None
     status: RunStatus
     asked_at: datetime
+
+
+class PipelineStage(StrEnum):
+    SCREENING = "screening"
+    INVESTIGATING = "investigating"
+    WITH_TEAM = "with_team"
+    CLOSED = "closed"
+
+
+class PipelineProgress(BaseModel):
+    """Where a member's request is in the pipeline, for the member's own live status."""
+
+    model_config = ConfigDict(frozen=True)
+
+    stage: PipelineStage
+    current_tool: str | None = Field(
+        default=None, description="The assistant tool that runs now, when one runs."
+    )
+    finished_tools: list[str] = Field(
+        default=[], description="The assistant tools that finished, in order, each once."
+    )

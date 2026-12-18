@@ -90,6 +90,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/member/conversations/{conversation_id}/progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Progress */
+        get: operations["get_progress_member_conversations__conversation_id__progress_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/member/account": {
         parameters: {
             query?: never;
@@ -751,6 +768,29 @@ export interface components {
             /** Transaction Id */
             transaction_id?: number | null;
         };
+        /**
+         * PipelineProgress
+         * @description Where a member's request is in the pipeline, for the member's own live status.
+         */
+        PipelineProgress: {
+            stage: components["schemas"]["PipelineStage"];
+            /**
+             * Current Tool
+             * @description The assistant tool that runs now, when one runs.
+             */
+            current_tool?: string | null;
+            /**
+             * Finished Tools
+             * @description The assistant tools that finished, in order, each once.
+             * @default []
+             */
+            finished_tools: string[];
+        };
+        /**
+         * PipelineStage
+         * @enum {string}
+         */
+        PipelineStage: "screening" | "investigating" | "with_team" | "closed";
         /** PolicyDocumentView */
         PolicyDocumentView: {
             /**
@@ -1317,6 +1357,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MemberConversation"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_progress_member_conversations__conversation_id__progress_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-actor-role"?: string | null;
+                "x-actor-id"?: string | null;
+            };
+            path: {
+                conversation_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PipelineProgress"];
                 };
             };
             /** @description Validation Error */

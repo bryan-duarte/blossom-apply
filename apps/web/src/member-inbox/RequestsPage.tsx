@@ -13,6 +13,7 @@ import { Icon, type IconName } from '../shared/ui/Icon'
 import { Illustration } from '../shared/ui/Illustration'
 import { accountQuery, conversationsQuery } from './api'
 import { useAsk } from './ask'
+import { LiveStatus } from './LiveStatus'
 import { Thread } from './Thread'
 
 const STEPS: MemberStatusStep[] = ['received', 'in_review', 'answered']
@@ -199,10 +200,14 @@ function RequestItem({ conversation, fee, isOpen, onSelect }: ItemProps) {
               </li>
             ))}
           </ol>
-          <p className="flex items-start gap-2.5 text-sm">
-            <Icon name={step.icon} size={16} className="mt-0.5 flex-none" />
-            {step.long}
-          </p>
+          {isAnswered ? (
+            <p className="flex items-start gap-2.5 text-sm">
+              <Icon name={step.icon} size={16} className="mt-0.5 flex-none" />
+              {step.long}
+            </p>
+          ) : (
+            <LiveStatus conversationId={conversation.id} variant="steps" />
+          )}
           <Thread conversationId={conversation.id} />
         </div>
       )}

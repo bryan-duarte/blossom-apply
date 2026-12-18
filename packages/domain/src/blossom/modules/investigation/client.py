@@ -1,7 +1,12 @@
 from typing import Protocol
 from uuid import UUID
 
-from blossom.modules.investigation.contract import AgentExchange, RunAccepted, RunSummary
+from blossom.modules.investigation.contract import (
+    AgentExchange,
+    PipelineProgress,
+    RunAccepted,
+    RunSummary,
+)
 
 
 class InvestigationClient(Protocol):
@@ -19,5 +24,7 @@ class InvestigationCommands(Protocol):
     async def send_message(self, case_id: UUID, question: str, actor_id: str) -> RunAccepted: ...
 
     async def exchanges(self, case_id: UUID) -> list[AgentExchange]: ...
+
+    async def pipeline_progress(self, conversation_id: int) -> PipelineProgress: ...
 
     async def reap_stale_runs(self) -> None: ...

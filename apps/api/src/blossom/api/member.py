@@ -12,6 +12,7 @@ from blossom.modules.conversations.contract import (
     MemberConversationSummary,
     NewMessage,
 )
+from blossom.modules.investigation.contract import PipelineProgress
 
 router = APIRouter(prefix="/member", tags=["member"])
 
@@ -44,6 +45,15 @@ async def get_conversation(
     conversation_id: int, actor: MemberActor, container: AppContainer
 ) -> MemberConversation:
     return await container.conversations.thread(int(actor.id), conversation_id)
+
+
+@router.get("/conversations/{conversation_id}/progress")
+async def get_progress(
+    conversation_id: int, actor: MemberActor, container: AppContainer
+) -> PipelineProgress:
+    # The thread lookup answers 404 when the conversation is not this member's.
+    await container.conversations.thread(int(actor.id), conversation_id)
+    return await container.investigation.pipeline_progress(conversation_id)
 
 
 @router.get("/account")
