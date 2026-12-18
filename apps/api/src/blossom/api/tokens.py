@@ -17,7 +17,6 @@ BEARER_PREFIX = "Bearer "
 SECONDS_PER_HOUR = 3600
 EVENTS_TICKET_SECONDS = 60
 TICKET_PARTS = 4
-SUBJECT_CHARS = 32
 
 
 class DemoSession(BaseModel):
@@ -101,10 +100,3 @@ def bearer_token(authorization: str | None) -> str | None:
     if authorization is None or not authorization.startswith(BEARER_PREFIX):
         return None
     return authorization.removeprefix(BEARER_PREFIX)
-
-
-def session_subject(token: str | None, settings: DemoSettings, now: float) -> str | None:
-    """A stable id of a valid session, for rate limits. None when the token is not valid."""
-    if token is None or not session_is_valid(token, settings, now):
-        return None
-    return hashlib.sha256(token.encode()).hexdigest()[:SUBJECT_CHARS]
