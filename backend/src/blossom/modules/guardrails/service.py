@@ -8,7 +8,7 @@ from blossom.core.logging import get_logger
 from blossom.core.timeouts import with_timeout
 from blossom.modules.guardrails.errors import GuardrailUnavailable
 
-MAX_CHUNK_CHARS = 20_000
+MAX_GUARDRAIL_CHARS = 20_000
 CALL_TIMEOUT_S = 12
 PROMPT_ATTACK = "PROMPT_ATTACK"
 
@@ -24,25 +24,22 @@ class GuardrailsService:
         self._version = version
 
     async def check_input(self, text: str) -> GuardrailVerdict:
-        chunks = [
-            text[start : start + MAX_CHUNK_CHARS] for start in range(0, len(text), MAX_CHUNK_CHARS)
-        ]
+        if len(text) > MAX_GUARDRAIL_CHARS:
+            logger.warning("guardrail_input_too_long", extra={"length": len(text)})
+            return GuardrailVerdict.unavailable()
         try:
-            responses = [await self._apply(chunk) for chunk in chunks]
+            response = await self._apply(text)
         except GuardrailUnavailable as exc:
             logger.warning("guardrail_unavailable", extra={"cause": str(exc)})
             return GuardrailVerdict.unavailable()
-        masked_chunks = [
-            _masked_text(response, chunk) for response, chunk in zip(responses, chunks, strict=True)
-        ]
         return GuardrailVerdict(
             status="checked",
-            injection_detected=any(_attack_detected(response) for response in responses),
-            masked_text="".join(masked_chunks),
-            pii=_pii_findings(responses),
+            injection_detected=_attack_detected(response),
+            masked_text=_masked_text(response, text),
+            pii=_pii_findings(response),
         )
 
-    async def _apply(self, chunk: str) -> GuardrailResponse:
+    async def _apply(self, text: str) -> GuardrailResponse:
         if self._guardrail_id is None or self._version is None or self._runtime is None:
             raise GuardrailUnavailable("guardrail_not_configured")
         try:
@@ -51,7 +48,7 @@ class GuardrailsService:
                     guardrailIdentifier=self._guardrail_id,
                     guardrailVersion=self._version,
                     source="INPUT",
-                    content=[{"text": {"text": chunk}}],
+                    content=[{"text": {"text": text}}],
                 ),
                 seconds=CALL_TIMEOUT_S,
             )
@@ -60,10 +57,10 @@ class GuardrailsService:
         return response
 
 
-def _masked_text(response: GuardrailResponse, original_chunk: str) -> str:
+def _masked_text(response: GuardrailResponse, original_text: str) -> str:
     outputs = response.get("outputs") or []
     if not outputs:
-        return original_chunk
+        return original_text
     masked: str = outputs[0]["text"]
     return masked
 
@@ -80,10 +77,9 @@ def _attack_detected(response: GuardrailResponse) -> bool:
     )
 
 
-def _pii_findings(responses: list[GuardrailResponse]) -> list[PiiFinding]:
+def _pii_findings(response: GuardrailResponse) -> list[PiiFinding]:
     entity_types = (
         entity["type"]
-        for response in responses
         for assessment in response.get("assessments", [])
         for entity in assessment.get("sensitiveInformationPolicy", {}).get("piiEntities", [])
     )
