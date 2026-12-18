@@ -50,7 +50,7 @@ Where to find the parts the brief names:
 - Only `blossom.api` imports FastAPI.
 - Each feature module owns a public `contract.py` (leaf DTOs) and `client.py` (the Protocol other modules call). Everything else in a module is private.
 - Feature modules are independent. They import only the `contract.py` and `client.py` of another module.
-- `blossom.core` is shared infrastructure. From feature code it imports only module contracts.
+- `blossom.core` is shared infrastructure. It imports no feature module, not even a contract.
 - `blossom.prompts` holds every prompt. It imports only module contracts and core, never module internals.
 - The API imports only module contracts (and `modules/cases/detail.py`), never module internals.
 - Shared packages never import the apps.

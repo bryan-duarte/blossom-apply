@@ -84,13 +84,19 @@ forbidden_modules = [
     "blossom.modules.*.models",
 ]
 
+# Core is shared infrastructure: it imports no feature module at all, not even a contract,
+# directly or through another import.
 [[tool.importlinter.contracts]]
 name = "Core is shared infrastructure"
 type = "forbidden"
 source_modules = ["blossom.core"]
-forbidden_modules = ["blossom.api", "blossom.modules", "blossom.prompts", "blossom.workers"]
-allow_indirect_imports = true
-ignored_imports = ["blossom.core.** -> blossom.modules.*.contract"]
+forbidden_modules = [
+    "blossom.api",
+    "blossom.container",
+    "blossom.modules",
+    "blossom.prompts",
+    "blossom.workers",
+]
 
 [[tool.importlinter.contracts]]
 name = "Prompts are leaf templates"
@@ -114,7 +120,6 @@ ignored_imports = [
     "blossom.modules.** -> blossom.modules.*.contract",
     "blossom.modules.** -> blossom.modules.*.client",
     "blossom.modules.** -> blossom.modules.cases.detail",
-    "blossom.core.** -> blossom.modules.*.contract",
     "blossom.prompts.** -> blossom.modules.*.contract",
 ]
 

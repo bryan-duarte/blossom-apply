@@ -2,8 +2,7 @@ from uuid import UUID
 
 from blossom.core.errors import Conflict
 from blossom.core.logging import get_logger
-from blossom.core.usage_rows import guardrail_usage, jev_usage
-from blossom.modules.ai_usage.client import AiUsageClient
+from blossom.modules.ai_usage.client import AiUsageClient, guardrail_usage, jev_usage
 from blossom.modules.ai_usage.contract import AiStep
 from blossom.modules.cases.client import CasesClient
 from blossom.modules.cases.contract import CaseRecord, CaseStatus, NewCase

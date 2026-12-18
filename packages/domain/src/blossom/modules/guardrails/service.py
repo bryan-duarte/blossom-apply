@@ -4,11 +4,10 @@ from typing import Any
 
 from botocore.exceptions import BotoCoreError, ClientError
 
-from blossom.core.ai_catalog import GUARDRAIL_MODEL
-from blossom.core.costs import price_units
 from blossom.core.logging import get_logger
 from blossom.core.observability import elapsed_ms
 from blossom.core.timeouts import with_timeout
+from blossom.modules.ai_usage.client import GUARDRAIL_MODEL, price_units
 from blossom.modules.guardrails.contract import GuardrailVerdict, PiiFinding
 from blossom.modules.guardrails.errors import GuardrailUnavailable
 

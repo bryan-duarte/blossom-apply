@@ -1,8 +1,7 @@
 from blossom.core.decision_questions import DecisionAnswers
 from blossom.core.errors import TypedDecisionsUnavailable
 from blossom.core.typed_decisions import TypedDecisionsClient
-from blossom.core.usage_rows import jev_usage
-from blossom.modules.ai_usage.client import AiUsageClient
+from blossom.modules.ai_usage.client import AiUsageClient, jev_usage
 from blossom.modules.ai_usage.contract import AiStep
 from blossom.modules.refund_requests.contract import CheckView, RefundProposal
 from blossom.modules.refund_rules.contract import RefundFacts

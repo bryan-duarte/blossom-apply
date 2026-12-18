@@ -1,7 +1,7 @@
 from decimal import Decimal
 from uuid import UUID
 
-from blossom.core.ai_catalog import GUARDRAIL_MODEL
+from blossom.modules.ai_usage.catalog import GUARDRAIL_MODEL
 from blossom.modules.ai_usage.contract import AiProvider, AiStep, CostSource, NewAiUsage
 from blossom.modules.guardrails.contract import GuardrailVerdict
 

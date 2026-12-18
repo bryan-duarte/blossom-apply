@@ -2,7 +2,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from decimal import Decimal
 
-from blossom.core.ai_catalog import model_info
+from blossom.modules.ai_usage.catalog import model_info
 
 TOKENS_PER_PRICE_UNIT = Decimal(1_000_000)
 UNITS_PER_PRICE_UNIT = Decimal(1_000)

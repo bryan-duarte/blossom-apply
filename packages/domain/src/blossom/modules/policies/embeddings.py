@@ -6,11 +6,9 @@ from uuid import UUID
 
 from botocore.exceptions import BotoCoreError, ClientError
 
-from blossom.core.costs import TokenCounts, price_call
 from blossom.core.observability import current_context, elapsed_ms
 from blossom.core.timeouts import with_timeout
-from blossom.core.usage_rows import embedding_usage
-from blossom.modules.ai_usage.client import AiUsageClient
+from blossom.modules.ai_usage.client import AiUsageClient, TokenCounts, embedding_usage, price_call
 from blossom.modules.policies.errors import EmbeddingsUnavailable
 from blossom.modules.policies.models import EMBEDDING_DIMENSIONS
 
