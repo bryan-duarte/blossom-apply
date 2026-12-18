@@ -17,9 +17,9 @@ async def active_rules(ctx: Context) -> str:
 
 
 async def policy_document(document_id: str, ctx: Context) -> str:
-    """One policy document as markdown, section by section."""
+    """One published policy document as markdown, section by section."""
     await staff_actor(ctx)
-    sections = await app_container(ctx).policies.document_sections(UUID(document_id))
+    sections = await app_container(ctx).policies.published_sections(UUID(document_id))
     if not sections:
         raise ResourceError("We could not find this document.")
     title = sections[0].document_title

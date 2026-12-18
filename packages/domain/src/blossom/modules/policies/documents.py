@@ -16,6 +16,9 @@ TS_CONFIG_BY_LANGUAGE = {"en": "english", "es": "spanish"}
 DEFAULT_LANGUAGE = "en"
 DOCUMENT_LIST_LIMIT = 100
 BACKFILL_BATCH = 50
+# The same gate as the agent search: a document waits for the second review before anyone
+# outside the admin pages reads it.
+PUBLISHED_STATUSES = (DocumentStatus.READY, DocumentStatus.READY_PARTIAL)
 
 
 class DocumentsRepository:
@@ -133,14 +136,17 @@ class DocumentsRepository:
             ).first()
         return _view(row[0], row[1]) if row else None
 
-    async def sections(self, document_id: UUID) -> list[PolicyChunkView]:
+    async def published_sections(self, document_id: UUID) -> list[PolicyChunkView]:
         async with self._sessions() as session:
             rows = await session.execute(
                 select(
                     PolicyChunk.id, PolicyDocument.title, PolicyChunk.heading, PolicyChunk.content
                 )
                 .join(PolicyDocument, PolicyDocument.id == PolicyChunk.document_id)
-                .where(PolicyChunk.document_id == document_id)
+                .where(
+                    PolicyChunk.document_id == document_id,
+                    PolicyDocument.status.in_(PUBLISHED_STATUSES),
+                )
                 .order_by(PolicyChunk.ordinal)
             )
             return [

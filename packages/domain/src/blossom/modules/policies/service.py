@@ -174,8 +174,8 @@ class PoliciesService:
     async def documents(self) -> list[PolicyDocumentView]:
         return await self._documents.list_documents()
 
-    async def document_sections(self, document_id: UUID) -> list[PolicyChunkView]:
-        return await self._documents.sections(document_id)
+    async def published_sections(self, document_id: UUID) -> list[PolicyChunkView]:
+        return await self._documents.published_sections(document_id)
 
     async def search(self, query: str, top: int = DEFAULT_SEARCH_RESULTS) -> list[PolicyHit]:
         try:
