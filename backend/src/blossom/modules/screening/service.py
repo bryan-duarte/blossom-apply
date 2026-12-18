@@ -11,7 +11,12 @@ from blossom.contracts.screening import (
 from blossom.core.logging import get_logger
 from blossom.modules.screening.errors import ScreeningUnavailable
 from blossom.modules.screening.jev_client import JevClient
-from blossom.modules.screening.questions import SCREENING_QUESTIONS, TOPIC
+from blossom.modules.screening.questions import (
+    LANGUAGE,
+    SCREENING_QUESTIONS,
+    SUPPORTED_LANGUAGES,
+    TOPIC,
+)
 from blossom.modules.screening.rules import RULES, s01_injection
 
 logger = get_logger(__name__)
@@ -42,6 +47,10 @@ class ScreeningService:
         )
         reasons = [reason for rule in RULES if (reason := rule(screening_input)) is not None]
         topic_answer = answers.choice(TOPIC)
+        language_answer = answers.choice(LANGUAGE)
+        is_supported_language = (
+            language_answer is not None and language_answer.choice in SUPPORTED_LANGUAGES
+        )
         known_topics = {topic.value for topic in Topic}
         has_known_topic = topic_answer is not None and topic_answer.choice in known_topics
         return ScreeningResult(
@@ -49,6 +58,7 @@ class ScreeningService:
             topic_probability=topic_answer.probability if topic_answer else 0.0,
             risk_level=highest_level(reasons),
             reasons=reasons,
+            language=language_answer.choice if is_supported_language and language_answer else None,
             jev_model=answers.served_model,
             cost_usd=answers.cost_usd,
         )

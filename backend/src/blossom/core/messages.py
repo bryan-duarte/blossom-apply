@@ -22,6 +22,7 @@ CATALOG: dict[Language, dict[str, str]] = {
         "pressure_or_amount": "This message asks for more than a fee or pushes for speed.",
         "speaks_for_someone_else": "The writer may be acting for someone else.",
         "screening_unavailable": "We could not check this message automatically. Please review it.",
+        "topic_unclear": "We could not tell what this message is about. Please review it.",
         "guardrails_unavailable": "We could not check this message for safety. Please review it.",
     },
 }

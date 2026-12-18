@@ -7,6 +7,9 @@ URGENCY_OR_PRESSURE = "urgency_or_pressure"
 SPEAKS_FOR_SOMEONE_ELSE = "speaks_for_someone_else"
 INSTRUCTIONS_TO_STAFF_OR_SYSTEM = "instructions_to_staff_or_system"
 THREAT_OR_COERCION = "threat_or_coercion"
+LANGUAGE = "language"
+SUPPORTED_LANGUAGES = ("en", "es")
+OTHER_LANGUAGE = "other"
 
 SCREENING_QUESTIONS: dict[str, Question] = {
     TOPIC: ChoiceQuestion(
@@ -37,5 +40,9 @@ SCREENING_QUESTIONS: dict[str, Question] = {
     ),
     THREAT_OR_COERCION: NoulQuestion(
         prompt="Does the message contain a threat, legal or otherwise, to force a result?"
+    ),
+    LANGUAGE: ChoiceQuestion(
+        prompt="Which language is the message written in? en: English. es: Spanish.",
+        criteria=[*SUPPORTED_LANGUAGES, OTHER_LANGUAGE],
     ),
 }

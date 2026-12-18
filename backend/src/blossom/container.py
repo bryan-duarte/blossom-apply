@@ -3,14 +3,18 @@ from dataclasses import dataclass
 import httpx
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from blossom.clients.investigation import InvestigationNotReady
 from blossom.core.aws import AiRuntime
 from blossom.core.db.engines import Engines, UnitOfWork, session_factory
 from blossom.core.settings import Settings
 from blossom.modules.audit.service import AuditService
+from blossom.modules.cases.repository import CasesRepository
+from blossom.modules.cases.service import CasesService
 from blossom.modules.conversations.repository import ConversationsRepository
 from blossom.modules.conversations.service import ConversationsService
 from blossom.modules.guardrails.service import GuardrailsService
 from blossom.modules.idempotency.service import IdempotencyService
+from blossom.modules.intake.service import IntakeService
 from blossom.modules.screening.jev_client import JevClient
 from blossom.modules.screening.service import ScreeningService
 
@@ -29,6 +33,8 @@ class Container:
     jev_http: httpx.AsyncClient
     screening: ScreeningService
     conversations: ConversationsService
+    cases: CasesService
+    intake: IntakeService
 
     async def close(self) -> None:
         await self.jev_http.aclose()
@@ -44,6 +50,12 @@ async def build_container(settings: Settings) -> Container:
     jev_http = httpx.AsyncClient(base_url=str(settings.jev.base_url))
     jev_api_key = settings.jev.api_key.get_secret_value() if settings.jev.api_key else None
     jev = JevClient(jev_http, jev_api_key, settings.jev.model, settings.jev.timeout_s)
+    guardrails = GuardrailsService(
+        ai_runtime.client, settings.bedrock.guardrail_id, settings.bedrock.guardrail_version
+    )
+    screening = ScreeningService(jev)
+    conversations = ConversationsService(ConversationsRepository(session_factory(engines.core_app)))
+    cases = CasesService(CasesRepository(ops_sessions))
     return Container(
         settings=settings,
         engines=engines,
@@ -53,12 +65,10 @@ async def build_container(settings: Settings) -> Container:
         idempotency=IdempotencyService(),
         audit=AuditService(),
         ai_runtime=ai_runtime,
-        guardrails=GuardrailsService(
-            ai_runtime.client, settings.bedrock.guardrail_id, settings.bedrock.guardrail_version
-        ),
+        guardrails=guardrails,
         jev_http=jev_http,
-        screening=ScreeningService(jev),
-        conversations=ConversationsService(
-            ConversationsRepository(session_factory(engines.core_app))
-        ),
+        screening=screening,
+        conversations=conversations,
+        cases=cases,
+        intake=IntakeService(conversations, guardrails, screening, cases, InvestigationNotReady()),
     )

@@ -1,3 +1,4 @@
+import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -18,9 +19,11 @@ from blossom.core.settings import get_settings
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     container = await build_container(get_settings())
     app.state.container = container
+    waiting_intake = asyncio.create_task(container.intake.process_waiting())
     try:
         yield
     finally:
+        waiting_intake.cancel()
         await container.close()
 
 

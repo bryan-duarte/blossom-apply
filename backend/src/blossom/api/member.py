@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, Request
 
 from blossom.api.actor import MemberActor
 from blossom.api.deps import container_of
@@ -20,9 +20,15 @@ AppContainer = Annotated[Container, Depends(container_of)]
 @router.post("/conversations", status_code=201)
 @limiter.limit(SENSITIVE_RATE)
 async def send_message(
-    request: Request, message: NewMessage, actor: MemberActor, container: AppContainer
+    request: Request,
+    message: NewMessage,
+    actor: MemberActor,
+    container: AppContainer,
+    background_tasks: BackgroundTasks,
 ) -> MemberConversation:
-    return await container.conversations.send(int(actor.id), message)
+    conversation = await container.conversations.send(int(actor.id), message)
+    background_tasks.add_task(container.intake.process, conversation.id)
+    return conversation
 
 
 @router.get("/conversations")

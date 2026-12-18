@@ -1,0 +1,116 @@
+from blossom.clients.cases import CasesClient
+from blossom.clients.conversations import ConversationsClient
+from blossom.clients.guardrails import GuardrailsClient
+from blossom.clients.investigation import InvestigationClient
+from blossom.clients.screening import ScreeningClient
+from blossom.contracts.cases import CaseStatus, NewCase
+from blossom.contracts.conversations import OpenConversation
+from blossom.contracts.guardrails import GuardrailVerdict
+from blossom.contracts.screening import RISK_ORDER, RiskLevel, RiskReason, ScreeningResult, Topic
+from blossom.core.logging import get_logger
+
+AUTO_RUN_MIN_TOPIC_PROBABILITY = 0.7
+SYSTEM_ACTOR_ID = "system"
+
+logger = get_logger(__name__)
+
+
+def status_for(injection_detected: bool, screening: ScreeningResult) -> CaseStatus:
+    is_other_topic = screening.topic is not None and screening.topic is not Topic.FEE_REFUND
+    is_dangerous = injection_detected or screening.risk_level is RiskLevel.HIGH
+    if is_other_topic:
+        return CaseStatus.OUT_OF_SCOPE
+    if is_dangerous:
+        return CaseStatus.BLOCKED
+    is_clear_fee_refund = (
+        screening.topic is Topic.FEE_REFUND
+        and screening.topic_probability >= AUTO_RUN_MIN_TOPIC_PROBABILITY
+        and screening.risk_level is RiskLevel.LOW
+    )
+    return CaseStatus.READY if is_clear_fee_refund else CaseStatus.NEEDS_TRIAGE
+
+
+def attention_reason(status: CaseStatus, screening: ScreeningResult) -> str | None:
+    if status in (CaseStatus.READY, CaseStatus.OUT_OF_SCOPE):
+        return None
+    strongest = max(screening.reasons, key=_severity, default=None)
+    return strongest.reason_code if strongest else "topic_unclear"
+
+
+def _severity(reason: RiskReason) -> int:
+    return RISK_ORDER.index(reason.level)
+
+
+class IntakeService:
+    def __init__(
+        self,
+        conversations: ConversationsClient,
+        guardrails: GuardrailsClient,
+        screening: ScreeningClient,
+        cases: CasesClient,
+        investigation: InvestigationClient,
+    ) -> None:
+        self._conversations = conversations
+        self._guardrails = guardrails
+        self._screening = screening
+        self._cases = cases
+        self._investigation = investigation
+
+    async def process(self, conversation_id: int) -> None:
+        already_open = await self._cases.conversations_with_case([conversation_id])
+        if already_open:
+            return
+        conversation = await self._conversations.open_conversation(conversation_id)
+        if conversation is None:
+            return
+        verdict = await self._guardrails.check_input(conversation.member_text)
+        new_case = await self._new_case(conversation, verdict)
+        case, created = await self._cases.open(new_case)
+        if not created:
+            return
+        logger.info("case_opened", extra={"case_id": str(case.id), "status": case.status})
+        if case.language:
+            await self._conversations.set_language(conversation.first_message_id, case.language)
+        if case.status is not CaseStatus.OUT_OF_SCOPE:
+            await self._conversations.mark_in_review(conversation_id)
+        if case.status is CaseStatus.READY:
+            await self._investigation.start_run(case.id, actor_id=SYSTEM_ACTOR_ID)
+
+    async def process_waiting(self) -> None:
+        waiting_ids = await self._conversations.ids_waiting_for_bank()
+        with_case = await self._cases.conversations_with_case(waiting_ids)
+        for conversation_id in sorted(set(waiting_ids) - with_case):
+            try:
+                await self.process(conversation_id)
+            except Exception:
+                logger.exception("intake_failed", extra={"conversation_id": conversation_id})
+
+    async def _new_case(self, conversation: OpenConversation, verdict: GuardrailVerdict) -> NewCase:
+        base = {
+            "conversation_id": conversation.conversation_id,
+            "member_id": conversation.member_id,
+            "subject": conversation.subject,
+            "account_last4": conversation.account_last4,
+        }
+        if verdict.status == "unavailable":
+            return NewCase(
+                **base,
+                status=CaseStatus.NEEDS_TRIAGE,
+                attention_reason_code="guardrails_unavailable",
+            )
+        screening = await self._screening.screen(verdict)
+        status = status_for(verdict.injection_detected, screening)
+        return NewCase(
+            **base,
+            status=status,
+            topic=screening.topic,
+            topic_probability=screening.topic_probability,
+            injection_detected=verdict.injection_detected,
+            risk_level=screening.risk_level,
+            risk_reasons=screening.reasons,
+            masked_body=verdict.masked_text,
+            language=screening.language,
+            pii_findings=verdict.pii,
+            attention_reason_code=attention_reason(status, screening),
+            jev_model=screening.jev_model,
+        )

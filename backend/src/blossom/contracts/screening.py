@@ -45,5 +45,6 @@ class ScreeningResult(BaseModel):
     topic_probability: float
     risk_level: RiskLevel
     reasons: list[RiskReason]
+    language: str | None = None
     jev_model: str | None = None
     cost_usd: Decimal | None = None
