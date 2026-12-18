@@ -14,6 +14,7 @@ from blossom.core.logging import get_logger
 
 AUTO_RUN_MIN_TOPIC_PROBABILITY = 0.7
 SYSTEM_ACTOR_ID = "system"
+UNCHECKED_SUBJECT = "Member message"
 
 logger = get_logger(__name__)
 
@@ -67,7 +68,9 @@ class IntakeService:
         if conversation is None:
             return
         verdict = await self._guardrails.check_input(conversation.member_text)
-        new_case = await self._new_case(conversation, verdict)
+        subject_verdict = await self._guardrails.check_input(conversation.subject)
+        masked_subject = subject_verdict.masked_text or UNCHECKED_SUBJECT
+        new_case = await self._new_case(conversation, verdict, masked_subject)
         case, created = await self._cases.open(new_case)
         if not created:
             return
@@ -95,12 +98,16 @@ class IntakeService:
             logger.warning(
                 "auto_run_not_started", extra={"case_id": str(case_id), "code": exc.code}
             )
+        except Exception:
+            logger.exception("auto_run_failed", extra={"case_id": str(case_id)})
 
-    async def _new_case(self, conversation: OpenConversation, verdict: GuardrailVerdict) -> NewCase:
+    async def _new_case(
+        self, conversation: OpenConversation, verdict: GuardrailVerdict, masked_subject: str
+    ) -> NewCase:
         base = {
             "conversation_id": conversation.conversation_id,
             "member_id": conversation.member_id,
-            "subject": conversation.subject,
+            "subject": masked_subject,
             "account_last4": conversation.account_last4,
         }
         if verdict.status == "unavailable":
