@@ -2,6 +2,8 @@ import { useQuery } from '@tanstack/react-query'
 import { t } from '../shared/i18n/t'
 import { ErrorNotice } from '../shared/ui/ErrorNotice'
 import { rulesQuery, useSaveRules } from './api'
+import { DocumentList } from './DocumentList'
+import { DocumentUpload } from './DocumentUpload'
 import { RuleHistory } from './RuleHistory'
 import { RuleSetForm } from './RuleSetForm'
 
@@ -40,6 +42,15 @@ export function RulesPage() {
               </details>
             </>
           )}
+        </div>
+        <div className="space-y-4 rounded-lg border border-navy/10 bg-white p-6">
+          <div className="flex items-start justify-between gap-3">
+            <h2 className="text-xs font-semibold tracking-wide text-navy/50 uppercase">
+              {t('documents.title')}
+            </h2>
+            <DocumentUpload />
+          </div>
+          <DocumentList />
         </div>
       </div>
     </section>

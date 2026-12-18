@@ -1,6 +1,6 @@
 import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query'
-import { api } from '../shared/api/http'
-import type { RuleSet, RuleSetsView, RuleValues } from '../shared/api/types'
+import { api, apiUpload } from '../shared/api/http'
+import type { PolicyDocumentView, RuleSet, RuleSetsView, RuleValues } from '../shared/api/types'
 
 export const rulesKeys = {
   rules: ['policies', 'rules'] as const,
@@ -23,5 +23,24 @@ export function useSaveRules() {
         body: { values, based_on_version: basedOnVersion },
       }),
     onSettled: () => queryClient.invalidateQueries({ queryKey: rulesKeys.rules }),
+  })
+}
+
+const PROCESSING_POLL_MS = 3000
+
+export const documentsQuery = queryOptions({
+  queryKey: rulesKeys.documents,
+  queryFn: () => api<PolicyDocumentView[]>('/policies/documents'),
+  refetchInterval: (query) =>
+    query.state.data?.some((document) => document.status === 'processing')
+      ? PROCESSING_POLL_MS
+      : false,
+})
+
+export function useUploadDocument() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (file: File) => apiUpload<PolicyDocumentView>('/policies/documents', file),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: rulesKeys.documents }),
   })
 }

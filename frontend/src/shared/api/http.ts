@@ -58,3 +58,10 @@ export const getJson = <T>(path: string) => api<T>(path)
 export function errorMessage(error: unknown): string {
   return error instanceof ApiError ? error.message : t('error.generic')
 }
+
+export async function apiUpload<T>(path: string, file: File): Promise<T> {
+  const form = new FormData()
+  form.append('file', file)
+  const response = await send(path, { method: 'POST', headers: actorHeaders(), body: form })
+  return parse<T>(response)
+}
