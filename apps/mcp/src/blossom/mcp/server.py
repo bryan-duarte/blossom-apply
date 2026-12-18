@@ -3,6 +3,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from fastmcp import FastMCP
+from fastmcp_tasks import TasksExtension
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 
@@ -14,6 +15,7 @@ from blossom.mcp.resources import register_resources
 from blossom.mcp.tools.cases import register_case_tools
 from blossom.mcp.tools.decisions import register_decision_tools
 from blossom.mcp.tools.policies import register_policy_tools
+from blossom.mcp.tools.runs import register_run_tools
 from mcp.server.request_state import RequestStateSecurity
 
 SERVER_NAME = "blossom-analyst"
@@ -53,8 +55,10 @@ def build_server(settings: McpSettings) -> FastMCP:
         ),
     )
     mcp.custom_route("/health", methods=["GET"])(health)
+    mcp.add_extension(TasksExtension())
     register_case_tools(mcp)
     register_decision_tools(mcp)
+    register_run_tools(mcp)
     register_policy_tools(mcp)
     register_resources(mcp)
     return mcp

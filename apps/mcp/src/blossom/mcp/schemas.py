@@ -102,3 +102,16 @@ class DecisionPreview(BaseModel):
 
 class ConfirmAnswer(BaseModel):
     confirm: bool = Field(description="True to do it now.")
+
+
+class AgentRunResult(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    run_id: UUID
+    finished: bool
+    case_status: CaseStatus | None = None
+    recommendation: Recommendation | None = None
+    summary: str | None = None
+    draft_reply: str | None = None
+    answer: str | None = None
+    message: str
