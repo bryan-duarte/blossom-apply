@@ -1,3 +1,5 @@
+from langsmith import traceable
+
 from blossom.core.decision_questions import DecisionAnswers
 from blossom.core.errors import TypedDecisionsUnavailable
 from blossom.core.typed_decisions import TypedDecisionsClient
@@ -16,6 +18,7 @@ class EvidenceChecker:
         self._typed_decisions = typed_decisions
         self._usage = usage
 
+    @traceable(name="evidence-check")
     async def check(self, facts: RefundFacts, proposal: RefundProposal) -> CheckView:
         try:
             prompt = EvidenceCheckPrompt(facts=facts, proposal=proposal)

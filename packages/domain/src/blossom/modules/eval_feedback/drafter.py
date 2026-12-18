@@ -3,6 +3,7 @@ from typing import Any
 
 from anthropic import APIError, AsyncAnthropic
 from anthropic.types import ToolParam
+from langsmith.wrappers import wrap_anthropic
 from pydantic import ValidationError
 
 from blossom.core.observability import elapsed_ms
@@ -31,7 +32,13 @@ class GoldenCaseDrafter:
     @classmethod
     def from_settings(cls, settings: AgentSettings) -> "GoldenCaseDrafter":
         api_key = settings.api_key.get_secret_value() if settings.api_key else None
-        client = AsyncAnthropic(api_key=api_key, max_retries=0) if api_key else None
+        client = (
+            wrap_anthropic(
+                AsyncAnthropic(api_key=api_key, max_retries=0), chat_name="golden-case-drafter"
+            )
+            if api_key
+            else None
+        )
         return cls(client, settings.feedback_model, settings.call_timeout_s)
 
     @property

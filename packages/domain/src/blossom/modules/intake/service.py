@@ -1,7 +1,11 @@
+from typing import Any
 from uuid import UUID
+
+from langsmith import traceable
 
 from blossom.core.errors import Conflict
 from blossom.core.logging import get_logger
+from blossom.core.tracing import annotate
 from blossom.modules.ai_usage.client import AiUsageClient, guardrail_usage, jev_usage
 from blossom.modules.ai_usage.contract import AiStep
 from blossom.modules.cases.client import CasesClient
@@ -61,6 +65,27 @@ def _severity(reason: RiskReason) -> int:
     return RISK_ORDER.index(reason.level)
 
 
+def _conversation_ids_only(inputs: dict[str, Any]) -> dict[str, Any]:
+    # The member text is not masked yet here, so the trace keeps only identifiers.
+    conversation: OpenConversation = inputs["conversation"]
+    return {
+        "conversation_id": conversation.conversation_id,
+        "asked_about_a_fee": conversation.transaction_id is not None,
+    }
+
+
+def _case_summary(case: CaseRecord | None) -> dict[str, Any]:
+    if case is None:
+        return {}
+    return {
+        "case_id": str(case.id),
+        "status": case.status,
+        "topic": case.topic,
+        "risk_level": case.risk_level,
+        "attention_reason_code": case.attention_reason_code,
+    }
+
+
 class IntakeService:
     def __init__(
         self,
@@ -90,6 +115,12 @@ class IntakeService:
             case = await self._open_case(conversation)
         await self._finish_intake(case, conversation)
 
+    @traceable(
+        name="member-intake",
+        tags=["intake"],
+        process_inputs=_conversation_ids_only,
+        process_outputs=_case_summary,
+    )
     async def _open_case(self, conversation: OpenConversation) -> CaseRecord:
         verdict = await self._guardrails.check_input(conversation.member_text)
         subject_verdict = await self._guardrails.check_input(conversation.subject)
@@ -97,6 +128,9 @@ class IntakeService:
         screening = await self._screen(conversation, verdict)
         new_case = _new_case(conversation, verdict, masked_subject, screening)
         case, created = await self._cases.open(new_case)
+        annotate(
+            metadata={"case_id": str(case.id), "conversation_id": conversation.conversation_id}
+        )
         if created:
             await self._record_usage(case.id, (verdict, subject_verdict), screening)
             logger.info("case_opened", extra={"case_id": str(case.id), "status": case.status})

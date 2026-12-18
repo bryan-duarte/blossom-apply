@@ -3,10 +3,12 @@ from collections import Counter
 from typing import Any
 
 from botocore.exceptions import BotoCoreError, ClientError
+from langsmith import traceable
 
 from blossom.core.logging import get_logger
 from blossom.core.observability import elapsed_ms
 from blossom.core.timeouts import with_timeout
+from blossom.core.tracing import annotate, usage_of
 from blossom.modules.ai_usage.client import GUARDRAIL_MODEL, price_units
 from blossom.modules.guardrails.contract import GuardrailVerdict, PiiFinding
 from blossom.modules.guardrails.errors import GuardrailUnavailable
@@ -21,12 +23,18 @@ logger = get_logger(__name__)
 GuardrailResponse = dict[str, Any]
 
 
+def _input_size_only(inputs: dict[str, Any]) -> dict[str, Any]:
+    # The guardrail is the step that masks personal data, so its raw input stays out of traces.
+    return {"chars": len(inputs.get("text") or "")}
+
+
 class GuardrailsService:
     def __init__(self, runtime: Any, guardrail_id: str | None, version: str | None) -> None:
         self._runtime = runtime
         self._guardrail_id = guardrail_id
         self._version = version
 
+    @traceable(name="input-guardrail", run_type="tool", process_inputs=_input_size_only)
     async def check_input(self, text: str) -> GuardrailVerdict:
         if len(text) > MAX_GUARDRAIL_CHARS:
             logger.warning("guardrail_input_too_long", extra={"length": len(text)})
@@ -38,7 +46,7 @@ class GuardrailsService:
             logger.warning("guardrail_unavailable", extra={"cause": str(exc)})
             return GuardrailVerdict.unavailable()
         billed_units = _billed_units(response)
-        return GuardrailVerdict(
+        verdict = GuardrailVerdict(
             status="checked",
             injection_detected=_attack_detected(response),
             masked_text=_masked_text(response, text),
@@ -47,6 +55,17 @@ class GuardrailsService:
             text_units=sum(billed_units.values()),
             cost_usd=price_units(GUARDRAIL_MODEL, billed_units),
         )
+        annotate(
+            metadata={
+                "ls_provider": "amazon_bedrock",
+                "ls_model_name": GUARDRAIL_MODEL,
+                "guardrail_version": self._version,
+                "text_units": verdict.text_units,
+                "latency_ms": verdict.latency_ms,
+            },
+            usage=usage_of(verdict.cost_usd),
+        )
+        return verdict
 
     async def _apply(self, text: str) -> GuardrailResponse:
         if self._guardrail_id is None or self._version is None or self._runtime is None:
