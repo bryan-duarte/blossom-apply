@@ -1,0 +1,12 @@
+# Only the sign-in page is public. Every other page needs a demo session.
+User-agent: *
+Allow: /$
+Allow: /sign-in
+Disallow: /ana
+Disallow: /luis
+Disallow: /rules
+Disallow: /documents
+Disallow: /roles
+Disallow: /advanced
+
+Sitemap: https://web-production-ffa7b5a9.up.railway.app/sitemap.xml

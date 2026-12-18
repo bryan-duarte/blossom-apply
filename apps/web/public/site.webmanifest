@@ -1,0 +1,20 @@
+{
+  "name": "Blossom refund review",
+  "short_name": "Blossom",
+  "description": "An AI assistant investigates fee refund requests for a credit union, and a staff member makes the final call.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#efeeed",
+  "theme_color": "#001d3d",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    {
+      "src": "/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

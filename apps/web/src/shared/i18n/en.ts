@@ -398,7 +398,7 @@ export const en = {
   'documents.wrongType': 'Please add a Markdown, text or PDF file.',
   'documents.tooLarge': 'This file is too large. Please add a file of 2 MB or less.',
 
-  'signIn.pageTitle': 'Sign in to the Blossom demo',
+  'signIn.pageTitle': 'Sign in · Blossom refund review demo',
   'signIn.demo': 'Demo',
   'signIn.titleStart': 'Sign in to',
   'signIn.titleWord': 'Blossom',
