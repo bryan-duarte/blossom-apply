@@ -59,3 +59,7 @@ Claude Desktop, in `claude_desktop_config.json`:
 Resources: `blossom://rules/active` and `blossom://policies/{document_id}` (published documents only). Prompt: `review_next_case`.
 
 A token of a team member lists 6 tools; a token of an admin lists 8.
+
+## Test it
+
+`make mcp-tests` runs 18 protocol checks through [MCP Inspector](https://modelcontextprotocol.io/docs/tools/inspector/cli), the official MCP test client, in its CLI mode. The checks cover tool discovery per role, the schema portability check of the Inspector, refused calls without a valid token, the supervisor-only tools, error messages, `decide_case` without a confirmation (nothing changes), the resources, the prompt and one paid `ask_agent` call (under $0.01). The report is in `tests/mcp/report/index.html`, with each Inspector call and its response; tokens show as `Bearer ***`.

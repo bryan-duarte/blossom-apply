@@ -2,3 +2,4 @@ packages:
   - apps/web
   - packages/api-client
   - tests/e2e
+  - tests/mcp

@@ -3,7 +3,7 @@ PY_TYPED := packages/domain/src apps/api/src apps/worker/src evals/src apps/mcp/
 # Python tasks that read the main databases from your machine: the compose host becomes localhost.
 HOST_DB_ENV = $(shell sed -n 's/@postgres:5432/@localhost:5432/p' .env 2>/dev/null)
 
-.PHONY: help install up down lint typecheck format-check build api-client check-api-client check \
+.PHONY: mcp-tests help install up down lint typecheck format-check build api-client check-api-client check \
 	eval-db evals evals-validate candidates compare-models mcp e2e e2e-report
 
 help: ## List the tasks
@@ -69,3 +69,8 @@ e2e: ## Playwright against the compose stack; it starts the stack and seeds two 
 
 e2e-report: ## Open the HTML report of the last e2e run, with a screenshot per step
 	pnpm --filter @blossom/e2e report
+
+mcp-tests: ## MCP Inspector protocol checks against the compose stack; writes tests/mcp/report
+	docker compose up -d --wait
+	docker compose run --rm --no-deps migrate python scripts/seed_e2e.py
+	pnpm --filter @blossom/mcp-tests test

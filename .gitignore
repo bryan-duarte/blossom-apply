@@ -20,3 +20,4 @@ docs/
 # Playwright evidence
 tests/e2e/report/
 tests/e2e/test-results/
+tests/mcp/report/
