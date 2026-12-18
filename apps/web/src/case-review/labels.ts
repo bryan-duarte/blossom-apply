@@ -81,3 +81,19 @@ const FOLLOW_UP_STATUSES: CaseStatus[] = [
 export function canAskAgent(status: CaseStatus, runIsActive: boolean): boolean {
   return !runIsActive && FOLLOW_UP_STATUSES.includes(status)
 }
+
+const PERSONAL_DATA_LABELS: Record<string, string> = {
+  CREDIT_DEBIT_CARD_NUMBER: 'card number',
+  CREDIT_DEBIT_CARD_CVV: 'card code',
+  US_SOCIAL_SECURITY_NUMBER: 'SSN',
+  US_BANK_ACCOUNT_NUMBER: 'account number',
+  EMAIL: 'email',
+  PHONE: 'phone number',
+  NAME: 'name',
+  ADDRESS: 'address',
+  PIN: 'PIN',
+  PASSWORD: 'password',
+}
+
+export const dataName = (type: string) =>
+  PERSONAL_DATA_LABELS[type] ?? type.toLowerCase().replaceAll('_', ' ')

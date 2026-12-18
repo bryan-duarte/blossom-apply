@@ -77,7 +77,8 @@ class InvestigationService:
 
     async def send_message(self, case_id: UUID, question: str, actor_id: str) -> RunAccepted:
         safe_question = await self._masked_question(case_id, question)
-        run = await self._open_run(case_id, RunKind.FOLLOW_UP, actor_id, question=safe_question)
+        # The team member sees the question as they wrote it; only the model gets the mask.
+        run = await self._open_run(case_id, RunKind.FOLLOW_UP, actor_id, question=question)
         prompt = FollowUpQuestionPrompt(today=_credit_union_today(), question=safe_question)
         self._launch(run, prompt.prompt_str)
         return RunAccepted(run_id=run.id, status=run.status)

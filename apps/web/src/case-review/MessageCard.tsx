@@ -2,7 +2,8 @@ import type { CaseDetail, ScreeningView } from '../shared/api/types'
 import { t } from '../shared/i18n/t'
 import { Icon } from '../shared/ui/Icon'
 import { Section } from '../shared/ui/Section'
-import { money } from './labels'
+import { dataName, money } from './labels'
+import { MaskedText } from './MaskedText'
 
 const PERCENT = 100
 
@@ -20,42 +21,11 @@ const RISK_LABELS: Record<ScreeningView['risk_level'], string> = {
   high: t('risk.high'),
 }
 
-const PERSONAL_DATA_LABELS: Record<string, string> = {
-  CREDIT_DEBIT_CARD_NUMBER: 'card number',
-  CREDIT_DEBIT_CARD_CVV: 'card code',
-  US_SOCIAL_SECURITY_NUMBER: 'SSN',
-  US_BANK_ACCOUNT_NUMBER: 'account number',
-  EMAIL: 'email',
-  PHONE: 'phone number',
-  NAME: 'name',
-  ADDRESS: 'address',
-  PIN: 'PIN',
-  PASSWORD: 'password',
-}
-
 const LANGUAGES = new Intl.DisplayNames(['en'], { type: 'language' })
-
-const dataName = (type: string) =>
-  PERSONAL_DATA_LABELS[type] ?? type.toLowerCase().replaceAll('_', ' ')
 
 function personalData(types: string[]): string {
   if (types.length === 0) return t('screen.piiNone')
   return t('screen.piiHid').replace('{items}', types.map(dataName).join(', '))
-}
-
-// The guardrail writes hidden data as {TYPE}. Show a plain label in its place.
-const HIDDEN_DATA = /\{([A-Z_]+)\}/g
-
-function MaskedText({ text }: { text: string }) {
-  return text.split(HIDDEN_DATA).map((part, index) =>
-    index % 2 === 1 ? (
-      <span key={index} className="rounded-md bg-navy px-1.5 text-[0.92em] text-white">
-        {t('screen.hiddenData').replace('{item}', dataName(part))}
-      </span>
-    ) : (
-      part
-    ),
-  )
 }
 
 function language(code: string | null): string {

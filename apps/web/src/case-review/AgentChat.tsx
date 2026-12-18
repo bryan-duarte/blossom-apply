@@ -7,6 +7,7 @@ import { ErrorNotice } from '../shared/ui/ErrorNotice'
 import { Icon } from '../shared/ui/Icon'
 import { agentMessagesQuery, useAskAgent } from './api'
 import { canAskAgent } from './labels'
+import { MaskedText } from './MaskedText'
 
 const QUESTION_MAX = 500
 
@@ -33,7 +34,7 @@ export function AgentChat({ detail }: { detail: CaseDetail }) {
           {exchanges.data.map((exchange) => (
             <li key={exchange.run_id} className="slide-up grid gap-2 text-sm">
               <p className="max-w-[85%] justify-self-end rounded-2xl rounded-br-md bg-navy px-3.5 py-2.5 text-white">
-                {exchange.question}
+                <MaskedText text={exchange.question} tone="dark" />
               </p>
               <div className="flex max-w-[92%] items-start gap-2">
                 <span className="mt-1 grid size-6 flex-none place-items-center rounded-full bg-clay text-navy">
