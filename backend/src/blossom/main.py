@@ -1,16 +1,35 @@
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from slowapi.errors import RateLimitExceeded
+from slowapi.middleware import SlowAPIMiddleware
 
 from blossom.api import health
 from blossom.api.errors import install_error_handlers
+from blossom.api.rate_limit import limiter, too_many_requests
+from blossom.container import build_container
 from blossom.core.logging import configure_logging
 from blossom.core.settings import get_settings
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    container = build_container(get_settings())
+    app.state.container = container
+    try:
+        yield
+    finally:
+        await container.close()
 
 
 def create_app() -> FastAPI:
     settings = get_settings()
     configure_logging(settings.log_level)
-    app = FastAPI(title="Blossom refund review")
+    app = FastAPI(title="Blossom refund review", lifespan=lifespan)
+    app.state.limiter = limiter
+    app.add_middleware(SlowAPIMiddleware)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
@@ -18,6 +37,7 @@ def create_app() -> FastAPI:
         allow_headers=["*"],
     )
     install_error_handlers(app)
+    app.add_exception_handler(RateLimitExceeded, too_many_requests)
     app.include_router(health.router)
     return app
 
