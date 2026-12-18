@@ -19,7 +19,7 @@ INTERNATIONAL_PHONE = re.compile(
     + r"\+\d{1,3}(?:[\s.-]?\d{1,4}){2,5}"
     + NOT_A_NUMBER_NEIGHBOUR_AFTER
 )
-NOT_A_TIME_OR_DECIMAL_BEFORE = r"(?<![\w.:-])"
+NOT_A_TIME_OR_DECIMAL_BEFORE = r"(?<![\w-])(?<!\d[.:])"
 NOT_A_DECIMAL_AFTER = r"(?![\w-]|\.\d)"
 LONG_DIGIT_RUN = re.compile(NOT_A_TIME_OR_DECIMAL_BEFORE + r"\d{6,}" + NOT_A_DECIMAL_AFTER)
 
