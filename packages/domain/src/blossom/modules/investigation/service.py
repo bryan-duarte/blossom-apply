@@ -15,6 +15,7 @@ from blossom.modules.cases.contract import FOLLOW_UP_STATUSES, CaseStatus
 from blossom.modules.guardrails.client import GuardrailsClient
 from blossom.modules.investigation.contract import (
     AgentExchange,
+    PipelineProgress,
     RunAccepted,
     RunKind,
     RunRecord,
@@ -25,6 +26,7 @@ from blossom.modules.investigation.errors import (
     QuestionBlocked,
     RunAlreadyActive,
 )
+from blossom.modules.investigation.progress import pipeline_progress
 from blossom.modules.investigation.runner import AgentRunner
 from blossom.modules.investigation.runs import RunsRepository
 from blossom.modules.run_events.client import RunEventsClient
@@ -77,7 +79,8 @@ class InvestigationService:
 
     async def send_message(self, case_id: UUID, question: str, actor_id: str) -> RunAccepted:
         safe_question = await self._masked_question(case_id, question)
-        run = await self._open_run(case_id, RunKind.FOLLOW_UP, actor_id, question=safe_question)
+        # The team member sees the question as they wrote it; only the model gets the mask.
+        run = await self._open_run(case_id, RunKind.FOLLOW_UP, actor_id, question=question)
         prompt = FollowUpQuestionPrompt(today=_credit_union_today(), question=safe_question)
         self._launch(run, prompt.prompt_str)
         return RunAccepted(run_id=run.id, status=run.status)
@@ -111,6 +114,14 @@ class InvestigationService:
                 )
             )
         return exchanges
+
+    async def pipeline_progress(self, conversation_id: int) -> PipelineProgress:
+        case = await self._cases.find_by_conversation(conversation_id)
+        if case is None:
+            return pipeline_progress(None, [])
+        run = await self._runs.latest_for_case(case.id, RunKind.INVESTIGATION)
+        events = await self._events.history(run.id) if run else []
+        return pipeline_progress(case.status, events)
 
     def _launch(self, run: RunRecord, prompt: str) -> None:
         task = asyncio.create_task(self._runner.run(run, prompt))

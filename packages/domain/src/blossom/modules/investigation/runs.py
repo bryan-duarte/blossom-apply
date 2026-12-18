@@ -152,14 +152,14 @@ class RunsRepository:
             row = await session.get(AgentRun, run_id)
             return _record(row) if row else None
 
-    async def latest_for_case(self, case_id: UUID) -> RunSummary | None:
+    async def latest_for_case(
+        self, case_id: UUID, kind: RunKind | None = None
+    ) -> RunSummary | None:
+        query = select(AgentRun).where(AgentRun.case_id == case_id)
+        if kind is not None:
+            query = query.where(AgentRun.kind == kind)
         async with self._sessions() as session:
-            row = await session.scalar(
-                select(AgentRun)
-                .where(AgentRun.case_id == case_id)
-                .order_by(AgentRun.created_at.desc())
-                .limit(1)
-            )
+            row = await session.scalar(query.order_by(AgentRun.created_at.desc()).limit(1))
         return summary_of(_record(row)) if row else None
 
     async def _update(self, run_id: UUID, **values: object) -> None:

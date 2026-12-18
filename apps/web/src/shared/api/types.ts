@@ -6,6 +6,7 @@ export type MemberStatusStep = Schema<'MemberStatusStep'>
 export type MemberMessage = Schema<'MemberMessage'>
 export type MemberConversationSummary = Schema<'MemberConversationSummary'>
 export type MemberConversation = Schema<'MemberConversation'>
+export type PipelineProgress = Schema<'PipelineProgress'>
 
 export type CaseStatus = Schema<'CaseStatus'>
 export type RiskLevel = Schema<'RiskLevel'>

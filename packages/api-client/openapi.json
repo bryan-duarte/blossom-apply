@@ -367,6 +367,80 @@
         }
       }
     },
+    "/member/conversations/{conversation_id}/progress": {
+      "get": {
+        "tags": [
+          "member"
+        ],
+        "summary": "Get Progress",
+        "operationId": "get_progress_member_conversations__conversation_id__progress_get",
+        "parameters": [
+          {
+            "name": "conversation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Conversation Id"
+            }
+          },
+          {
+            "name": "x-actor-role",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Actor-Role"
+            }
+          },
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Actor-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PipelineProgress"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/member/account": {
       "get": {
         "tags": [
@@ -2746,6 +2820,50 @@
           "body"
         ],
         "title": "NewMessage"
+      },
+      "PipelineProgress": {
+        "properties": {
+          "stage": {
+            "$ref": "#/components/schemas/PipelineStage"
+          },
+          "current_tool": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Tool",
+            "description": "The assistant tool that runs now, when one runs."
+          },
+          "finished_tools": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Finished Tools",
+            "description": "The assistant tools that finished, in order, each once.",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "stage"
+        ],
+        "title": "PipelineProgress",
+        "description": "Where a member's request is in the pipeline, for the member's own live status."
+      },
+      "PipelineStage": {
+        "type": "string",
+        "enum": [
+          "screening",
+          "investigating",
+          "with_team",
+          "closed"
+        ],
+        "title": "PipelineStage"
       },
       "PolicyDocumentView": {
         "properties": {
