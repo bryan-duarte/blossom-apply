@@ -15,7 +15,7 @@ import { RuleChecklist } from './RuleChecklist'
 import { RunTimeline } from './RunTimeline'
 import { useRunEvents } from './useRunEvents'
 
-const NEEDS_ATTENTION: CaseStatus[] = ['manual_review', 'blocked', 'needs_triage']
+const NEEDS_ATTENTION: CaseStatus[] = ['manual_review', 'blocked', 'needs_triage', 'ready']
 const CAN_RUN_AGAIN: CaseStatus[] = ['manual_review', 'blocked', 'needs_triage', 'ready']
 
 export function CasePage({ caseId }: { caseId: string }) {

@@ -11,6 +11,11 @@ import { money } from './labels'
 import { RejectDialog } from './RejectDialog'
 
 const HTTP_CONFLICT = 409
+const HTTP_SERVER_ERROR = 500
+
+function mayHaveBeenSaved(error: Error): boolean {
+  return !(error instanceof ApiError) || error.status === 0 || error.status >= HTTP_SERVER_ERROR
+}
 
 type Props = { caseId: string; request: RefundRequestView; reply: string }
 
@@ -39,10 +44,13 @@ export function DecisionBar({ caseId, request, reply }: Props) {
         body: { ...body, request_id: request.id, expected_version: request.version },
       },
       {
-        onSettled: () => {
+        onSuccess: () => {
           pendingKey.current = null
+          setRejecting(false)
         },
-        onSuccess: () => setRejecting(false),
+        onError: (error) => {
+          if (!mayHaveBeenSaved(error)) pendingKey.current = null
+        },
       },
     )
   }
