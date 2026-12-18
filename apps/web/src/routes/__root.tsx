@@ -1,7 +1,8 @@
 import type { QueryClient } from '@tanstack/react-query'
-import { createRootRouteWithContext, Outlet } from '@tanstack/react-router'
+import { createRootRouteWithContext, Outlet, useRouterState } from '@tanstack/react-router'
 import { ActorProvider } from '../shared/actor/ActorContext'
 import { useActor } from '../shared/actor/context'
+import { SIGN_IN_PATH } from '../shared/session/store'
 import { DraftProvider } from '../shared/test-mode/draft'
 import { TestRibbon } from '../shared/test-mode/TestRibbon'
 
@@ -10,11 +11,13 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 })
 
 function RootLayout() {
+  // The test ribbon picks a persona inside the demo, so it starts after sign-in.
+  const onSignIn = useRouterState({ select: (state) => state.location.pathname === SIGN_IN_PATH })
   return (
     <ActorProvider>
       <DraftProvider>
         <div className="flex h-dvh flex-col">
-          <TestRibbon />
+          {!onSignIn && <TestRibbon />}
           <Product />
         </div>
       </DraftProvider>

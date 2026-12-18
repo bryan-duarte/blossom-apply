@@ -276,6 +276,7 @@ Use the shared parts before you write new markup. If a part is missing, add it t
 | `shieldCheck` / `userCheck` / `lock` | Admin / Reviewer / No access |
 | `alert` | High risk, a failure, a reason a person must look |
 | `info` | A neutral note that explains a consequence |
+| `signOut` | End the demo session and go back to the sign-in page |
 
 - Put an icon on every primary and secondary action that changes state: `check` for approve, `x` for reject, `up` for send to an admin, `send` for send a reply, `refresh` for run the assistant again, `upload` for add a document.
 

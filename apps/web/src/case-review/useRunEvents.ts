@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
 import { actorQuery } from '../shared/actor/store'
+import { sessionToken } from '../shared/session/store'
 import { API_URL } from '../shared/api/http'
 import type { RunEvent, RunEventType } from '../shared/api/types'
 import { caseKeys } from './api'
@@ -20,7 +21,9 @@ export function useRunEvents(caseId: string, runId: string | undefined) {
 
   useEffect(() => {
     if (!runId) return
-    const source = new EventSource(`${API_URL}/runs/${runId}/events?${actorQuery()}`)
+    const source = new EventSource(
+      `${API_URL}/runs/${runId}/events?${actorQuery()}&session=${sessionToken() ?? ''}`,
+    )
 
     const onEvent = (message: MessageEvent<string>) => {
       const event = JSON.parse(message.data) as RunEvent
