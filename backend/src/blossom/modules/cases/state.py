@@ -19,12 +19,16 @@ ALLOWED: dict[CaseStatus, frozenset[CaseStatus]] = {
     CaseStatus.AWAITING_DECISION: frozenset(
         {
             CaseStatus.AWAITING_SUPERVISOR,
+            CaseStatus.REFUND_PENDING,
             CaseStatus.RESOLVED,
             CaseStatus.INVESTIGATING,
             CaseStatus.MANUAL_REVIEW,
         }
     ),
-    CaseStatus.AWAITING_SUPERVISOR: frozenset({CaseStatus.RESOLVED, CaseStatus.MANUAL_REVIEW}),
+    CaseStatus.AWAITING_SUPERVISOR: frozenset(
+        {CaseStatus.REFUND_PENDING, CaseStatus.RESOLVED, CaseStatus.MANUAL_REVIEW}
+    ),
+    CaseStatus.REFUND_PENDING: frozenset({CaseStatus.RESOLVED, CaseStatus.MANUAL_REVIEW}),
     CaseStatus.RESOLVED: frozenset({CaseStatus.INVESTIGATING}),
 }
 

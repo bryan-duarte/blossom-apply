@@ -19,6 +19,7 @@ class CaseStatus(StrEnum):
     INVESTIGATING = "investigating"
     AWAITING_DECISION = "awaiting_decision"
     AWAITING_SUPERVISOR = "awaiting_supervisor"
+    REFUND_PENDING = "refund_pending"
     MANUAL_REVIEW = "manual_review"
     RESOLVED = "resolved"
 

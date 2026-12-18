@@ -17,6 +17,7 @@ QUEUE_PRIORITY = (
     CaseStatus.INVESTIGATING,
     CaseStatus.READY,
     CaseStatus.SCREENING,
+    CaseStatus.REFUND_PENDING,
     CaseStatus.RESOLVED,
 )
 is_in_review_scope = or_(Case.topic == Topic.FEE_REFUND, Case.topic.is_(None)) & (
