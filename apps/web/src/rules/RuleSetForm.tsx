@@ -13,7 +13,7 @@ import { ErrorNotice } from '../shared/ui/ErrorNotice'
 import { Icon } from '../shared/ui/Icon'
 import { Illustration } from '../shared/ui/Illustration'
 import type { useSaveRules } from './api'
-import { RULE_FIELDS, withField } from './fields'
+import { isValid, parseDraft, RULE_FIELDS, toDraft } from './fields'
 import { RuleHistory } from './RuleHistory'
 
 type Props = { ruleSet: RuleSet; history: RuleSet[]; save: ReturnType<typeof useSaveRules> }
@@ -32,14 +32,20 @@ function openAmounts(cases: CaseSummary[]): number[] {
 export function RuleSetForm({ ruleSet, history, save }: Props) {
   const me = useQuery(meQuery)
   const queue = useQuery(queueQuery)
-  const [values, setValues] = useState(ruleSet.values)
+  const [draft, setDraft] = useState(() => toDraft(ruleSet.values))
+  const parsed = parseDraft(ruleSet.values, draft)
+  const values = parsed ?? ruleSet.values
+  const unchanged = RULE_FIELDS.every(
+    (field) => draft[field.key] === String(ruleSet.values[field.key]),
+  )
   const [showHistory, setShowHistory] = useState(false)
   const editable = isAdmin(me.data)
   const amounts = openAmounts(queue.data ?? [])
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
-    save.mutate({ values, basedOnVersion: ruleSet.version })
+    if (parsed === null) return
+    save.mutate({ values: parsed, basedOnVersion: ruleSet.version })
   }
 
   return (
@@ -77,11 +83,10 @@ export function RuleSetForm({ ruleSet, history, save }: Props) {
                       min={field.min}
                       max={field.max}
                       step={field.step}
-                      value={String(values[field.key])}
-                      onChange={(event) =>
-                        setValues(withField(values, field.key, event.target.value))
-                      }
-                      className={`min-h-11 w-32 rounded-xl border border-fog bg-white pr-3 text-right text-base font-medium tabular-nums hover:border-steel focus:border-navy focus:outline-none focus-visible:ring-1 focus-visible:ring-navy disabled:border-sand disabled:bg-clay/50 ${
+                      value={draft[field.key]}
+                      aria-invalid={!isValid(field, draft[field.key].trim())}
+                      onChange={(event) => setDraft({ ...draft, [field.key]: event.target.value })}
+                      className={`min-h-11 w-32 rounded-xl border border-fog bg-white pr-3 text-right text-base font-medium tabular-nums hover:border-steel focus:border-navy focus:outline-none focus-visible:ring-1 focus-visible:ring-navy aria-invalid:border-error disabled:border-sand disabled:bg-clay/50 ${
                         field.prefix ? 'pl-7' : 'pl-3'
                       }`}
                     />
@@ -114,13 +119,15 @@ export function RuleSetForm({ ruleSet, history, save }: Props) {
               {t('rules.nextVersion').replace('{version}', String(ruleSet.version + 1))}
             </p>
             <span className="flex gap-2">
-              <Button
-                disabled={values === ruleSet.values}
-                onClick={() => setValues(ruleSet.values)}
-              >
+              <Button disabled={unchanged} onClick={() => setDraft(toDraft(ruleSet.values))}>
                 {t('rules.discard')}
               </Button>
-              <Button variant="primary" type="submit" pending={save.isPending}>
+              <Button
+                variant="primary"
+                type="submit"
+                disabled={parsed === null}
+                pending={save.isPending}
+              >
                 <Icon name="check" size={16} strokeWidth={2.2} />
                 {t('rules.saveVersion')}
               </Button>
