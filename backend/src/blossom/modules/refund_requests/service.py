@@ -6,6 +6,7 @@ from blossom.contracts.refund_requests import (
     CheckView,
     Citation,
     CitationView,
+    ProposalOutcome,
     Recommendation,
     RefundProposal,
     RefundRequestView,
@@ -65,13 +66,14 @@ class RefundRequestsService:
         self._policies = policies
         self._checker = checker
 
-    async def create(self, proposal: RefundProposal) -> RefundRequestView:
-        existing_id = await self._repository.request_id_for_run(proposal.run_id)
-        if existing_id is None:
-            existing_id = await self._create_new(proposal)
-        view = await self.view_by_id(existing_id)
-        assert view is not None
-        return view
+    async def create(self, proposal: RefundProposal) -> ProposalOutcome:
+        request_id = await self._repository.request_id_for_run(proposal.run_id)
+        if request_id is None:
+            try:
+                request_id = await self._create_new(proposal)
+            except ProposalRejected as rejection:
+                return ProposalOutcome(rejection_code=rejection.reason_code)
+        return ProposalOutcome(request=await self.view_by_id(request_id))
 
     async def view(self, case_id: UUID) -> RefundRequestView | None:
         request_id = await self._repository.latest_id_for_case(case_id)

@@ -1,11 +1,11 @@
 from typing import Protocol
 from uuid import UUID
 
-from blossom.contracts.refund_requests import RefundProposal, RefundRequestView
+from blossom.contracts.refund_requests import ProposalOutcome, RefundProposal, RefundRequestView
 
 
 class RefundRequestsClient(Protocol):
-    async def create(self, proposal: RefundProposal) -> RefundRequestView: ...
+    async def create(self, proposal: RefundProposal) -> ProposalOutcome: ...
 
     async def view(self, case_id: UUID) -> RefundRequestView | None: ...
 

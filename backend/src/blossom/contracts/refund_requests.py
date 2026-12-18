@@ -118,3 +118,14 @@ class LockedRequest(BaseModel):
     rules_version: int
     draft_reply: str
     version: int
+
+
+class ProposalOutcome(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    request: RefundRequestView | None = None
+    rejection_code: str | None = None
+
+    @property
+    def accepted(self) -> bool:
+        return self.request is not None

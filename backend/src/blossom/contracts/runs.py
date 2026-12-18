@@ -78,3 +78,11 @@ class RunAccepted(BaseModel):
 
     run_id: UUID
     status: RunStatus
+
+
+class RunOutcome(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    status: RunStatus
+    reason_code: str | None = None
+    refund_request_id: UUID | None = None

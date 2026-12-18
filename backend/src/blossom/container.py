@@ -1,10 +1,12 @@
 from dataclasses import dataclass
+from typing import Any
 
 import httpx
 from pydantic import PostgresDsn
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from blossom.core.aws import AiRuntime
+from blossom.core.db.checkpointer import Checkpoints
 from blossom.core.db.engines import Engines, UnitOfWork, session_factory
 from blossom.core.settings import Settings
 from blossom.core.typed_decisions import TypedDecisionsClient
@@ -16,8 +18,11 @@ from blossom.modules.conversations.service import ConversationsService
 from blossom.modules.guardrails.service import GuardrailsService
 from blossom.modules.idempotency.service import IdempotencyService
 from blossom.modules.intake.service import IntakeService
+from blossom.modules.investigation.agent import build_agent
+from blossom.modules.investigation.outcomes import RunOutcomes
 from blossom.modules.investigation.runs import RunsRepository
 from blossom.modules.investigation.service import InvestigationService
+from blossom.modules.investigation.tools import InvestigationTools
 from blossom.modules.members.core_banking import CoreBankingClient
 from blossom.modules.policies.documents import DocumentsRepository
 from blossom.modules.policies.embeddings import EmbeddingsService
@@ -58,8 +63,12 @@ class Container:
     refund_requests: RefundRequestsService
     run_events_listener: RunEventsListener
     run_events: RunEventsService
+    checkpoints: Checkpoints
+    run_outcomes: RunOutcomes
+    agent: Any
 
     async def close(self) -> None:
+        await self.checkpoints.close()
         await self.run_events_listener.stop()
         await self.core_banking_http.aclose()
         await self.jev_http.aclose()
@@ -73,24 +82,32 @@ def _plain_dsn(url: PostgresDsn) -> str:
 
 async def build_container(settings: Settings) -> Container:
     engines = Engines.from_settings(settings.db)
+    core_sessions = session_factory(engines.core_app)
     ops_sessions = session_factory(engines.ops_app)
+    ops_unit_of_work = UnitOfWork(ops_sessions)
     ai_runtime = AiRuntime(settings.bedrock)
     await ai_runtime.open()
     jev_http = httpx.AsyncClient(base_url=str(settings.jev.base_url))
+    core_banking_http = httpx.AsyncClient(
+        base_url=str(settings.core_banking_url), timeout=settings.core_banking_timeout_s
+    )
+    run_events_listener = RunEventsListener(_plain_dsn(settings.db.ops_url))
+    await run_events_listener.start()
+    checkpoints = Checkpoints(settings.db.agents_url)
+    await checkpoints.open()
+
     jev_api_key = settings.jev.api_key.get_secret_value() if settings.jev.api_key else None
     typed_decisions = TypedDecisionsClient(
         jev_http, jev_api_key, settings.jev.model, settings.jev.timeout_s
     )
+    audit = AuditService()
     guardrails = GuardrailsService(
         ai_runtime.client, settings.bedrock.guardrail_id, settings.bedrock.guardrail_version
     )
     screening = ScreeningService(typed_decisions)
-    conversations = ConversationsService(ConversationsRepository(session_factory(engines.core_app)))
+    conversations = ConversationsService(ConversationsRepository(core_sessions))
     runs = RunsRepository(ops_sessions)
     cases = CasesService(CasesRepository(ops_sessions), runs)
-    ops_unit_of_work = UnitOfWork(ops_sessions)
-    investigation = InvestigationService(ops_unit_of_work, runs, cases)
-    audit = AuditService()
     policies = PoliciesService(
         ops_unit_of_work,
         session_factory(engines.ops_agent),
@@ -99,19 +116,25 @@ async def build_container(settings: Settings) -> Container:
         EmbeddingsService(ai_runtime.client, settings.bedrock.embedding_model),
         audit,
     )
-    core_banking_http = httpx.AsyncClient(
-        base_url=str(settings.core_banking_url), timeout=settings.core_banking_timeout_s
-    )
     members = CoreBankingClient(core_banking_http)
-    run_events_listener = RunEventsListener(_plain_dsn(settings.db.ops_url))
-    await run_events_listener.start()
     refund_rules = RefundRulesService(
         RefundFactsBuilder(session_factory(engines.core_agent), cases, members)
     )
+    refund_requests = RefundRequestsService(
+        RefundRequestsRepository(session_factory(engines.ops_agent), ops_sessions),
+        refund_rules,
+        policies,
+        EvidenceChecker(typed_decisions),
+    )
+    run_outcomes = RunOutcomes()
+    tools = InvestigationTools(
+        cases, refund_rules, policies, members, refund_requests, run_outcomes
+    )
+    investigation = InvestigationService(ops_unit_of_work, runs, cases)
     return Container(
         settings=settings,
         engines=engines,
-        core_sessions=session_factory(engines.core_app),
+        core_sessions=core_sessions,
         ops_sessions=ops_sessions,
         ops_unit_of_work=ops_unit_of_work,
         idempotency=IdempotencyService(),
@@ -128,12 +151,10 @@ async def build_container(settings: Settings) -> Container:
         core_banking_http=core_banking_http,
         members=members,
         refund_rules=refund_rules,
-        refund_requests=RefundRequestsService(
-            RefundRequestsRepository(session_factory(engines.ops_agent), ops_sessions),
-            refund_rules,
-            policies,
-            EvidenceChecker(typed_decisions),
-        ),
+        refund_requests=refund_requests,
         run_events_listener=run_events_listener,
         run_events=RunEventsService(RunEventsStore(ops_sessions), run_events_listener),
+        checkpoints=checkpoints,
+        run_outcomes=run_outcomes,
+        agent=build_agent(settings.agent, tools, checkpoints.saver),
     )
