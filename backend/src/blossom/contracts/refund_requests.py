@@ -125,7 +125,3 @@ class ProposalOutcome(BaseModel):
 
     request: RefundRequestView | None = None
     rejection_code: str | None = None
-
-    @property
-    def accepted(self) -> bool:
-        return self.request is not None

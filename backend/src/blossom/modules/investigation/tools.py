@@ -43,7 +43,7 @@ def _run_ids(runtime: ToolRuntime) -> tuple[UUID, UUID]:
 
 def _json(model: BaseModel | list[Any]) -> str:
     if isinstance(model, list):
-        return "[" + ",".join(item.model_dump_json() for item in model) + "]"
+        return "[" + ",".join(entry.model_dump_json() for entry in model) + "]"
     return model.model_dump_json()
 
 

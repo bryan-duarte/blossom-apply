@@ -31,12 +31,12 @@ def _rule_checks(evaluation: RuleEvaluation) -> list[CheckView]:
     return [
         CheckView(
             source="rule",
-            check_id=result.rule_id,
-            effect=result.effect.value,
-            reason_code=result.reason_code,
-            requires_supervisor=result.requires_supervisor,
+            check_id=rule_result.rule_id,
+            effect=rule_result.effect.value,
+            reason_code=rule_result.reason_code,
+            requires_supervisor=rule_result.requires_supervisor,
         )
-        for result in evaluation.results
+        for rule_result in evaluation.results
     ]
 
 

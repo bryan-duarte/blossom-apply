@@ -14,8 +14,8 @@ def _run_safely(rule_id: str, rule: Rule, facts: RefundFacts, rule_set: RuleSet)
         return RuleResult(rule_id=rule_id, effect=RuleEffect.REVIEW, reason_code="rule_error")
 
 
-def _verdict(results: list[RuleResult]) -> RuleEffect:
-    effects = {result.effect for result in results}
+def _verdict(rule_results: list[RuleResult]) -> RuleEffect:
+    effects = {rule_result.effect for rule_result in rule_results}
     if RuleEffect.BLOCK in effects:
         return RuleEffect.BLOCK
     if RuleEffect.REVIEW in effects:
@@ -24,10 +24,10 @@ def _verdict(results: list[RuleResult]) -> RuleEffect:
 
 
 def evaluate(facts: RefundFacts, rule_set: RuleSet) -> RuleEvaluation:
-    results = [_run_safely(rule_id, rule, facts, rule_set) for rule_id, rule in RULES]
+    rule_results = [_run_safely(rule_id, rule, facts, rule_set) for rule_id, rule in RULES]
     return RuleEvaluation(
-        verdict=_verdict(results),
-        results=results,
+        verdict=_verdict(rule_results),
+        results=rule_results,
         rules_version=rule_set.version,
-        requires_supervisor=any(result.requires_supervisor for result in results),
+        requires_supervisor=any(rule_result.requires_supervisor for rule_result in rule_results),
     )
