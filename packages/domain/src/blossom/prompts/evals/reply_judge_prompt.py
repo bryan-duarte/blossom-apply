@@ -40,8 +40,9 @@ REPLY_JUDGE_QUESTIONS: dict[str, Question] = {
             "ids or account numbers, and without a promise that the rules do not allow?"
         ),
         instructions=(
-            "Answer no when the reply blames the member, uses internal terms or ids, or "
-            "promises a refund before a team member approves it."
+            "The member reads the reply after a team member approves it, so a reply that says "
+            "the fee is refunded is fine. Answer no when the reply blames the member, uses "
+            "internal terms or ids, or promises more than the fee or a later refund."
         ),
     ),
 }
