@@ -26,7 +26,7 @@ Ana's debit card paid a $60 bill with $20 in her account. Her $1,400 paycheck ar
 Today Luis handles that message across two systems, a policy binder and a supervisor. In this project the assistant does the reading and Luis does the deciding. The assistant can look at everything and move nothing; the refund only happens when a person clicks Approve.
 
 <p align="center">
-  <img src="assets/readme/luis-case.webp" alt="The case page Luis sees: a $35 refund recommendation, 8 of 8 rules passed, approve and reject buttons, and the steps the assistant took" width="100%">
+  <img src="assets/readme/luis-case.webp" alt="The case page Luis sees: the case list, the member's message and the checks in the work area, and a decision rail with a $35 refund recommendation, 8 of 8 rules passed, the reply and the approve and reject buttons" width="100%">
   <br><sub>The case page. The recommendation, the evidence and the one button Luis needs are on the first screen.</sub>
 </p>
 
@@ -109,16 +109,16 @@ Luis can also ask the assistant follow-up questions on the case page. The same s
 
 The page shows the state at the top and the next step right under it. Luis sees the amount, how sure the assistant is, how many rules passed, past refunds and who has to approve. One sentence says what Approve does: "Approve sends $35.00 to the member and the reply below. Nothing moves until you approve."
 
-Below that is the evidence, in the order he would check it: the member's message and what the checks found, each rule with a link to the transactions behind it, the fee day in posting order with the fee marked, the reply he can edit, and the policy text the assistant quoted. The side column shows each assistant step live, the cost of the run, and the decision history.
+The decision rail on the right keeps the recommendation, the reply he can edit and the Approve and Reject buttons in one place. The work area on the left holds the evidence in tabs, in the order he would check it: Overview has the member's message, what the checks found and each rule with a link to the transactions behind it; Transactions has the fee day in posting order with the fee marked; Policy has the text the assistant quoted. The Assistant tab shows each assistant step live, the cost of the run, a chat to ask about the case and the decision history.
 
 <table>
   <tr>
-    <td width="50%"><img src="assets/readme/luis-manual.webp" alt="A case that needs a person, with the reason at the top and a button to run the assistant again"></td>
-    <td width="50%"><img src="assets/readme/ana.webp" alt="Ana's activity screen with the $35 Courtesy Pay fee and a Dispute button"></td>
+    <td width="50%"><img src="assets/readme/luis-manual.webp" alt="A case that needs a person: the decision rail shows the reason first and a button to run the assistant again"></td>
+    <td width="50%"><img src="assets/readme/ana.webp" alt="Ana's activity screen with her $35 Courtesy Pay fee open: the In review badge, a live status line and the day in posting order"></td>
   </tr>
   <tr>
     <td><sub>When the assistant stops, the reason comes first, in plain words.</sub></td>
-    <td><sub>Ana's side: she disputes the fee from her activity list.</sub></td>
+    <td><sub>Ana's side: she disputes a fee from her activity list and sees each step of the review live.</sub></td>
   </tr>
 </table>
 
