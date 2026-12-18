@@ -20,18 +20,28 @@ SENT_TO_SUPERVISOR = DecisionStep(
 )
 
 
-def _approval(request: LockedRequest, actor: Actor) -> DecisionStep:
+def _approval(
+    request: LockedRequest, actor: Actor, prior_approvers: set[str], needs_supervisor: bool
+) -> DecisionStep:
     if request.recommendation is Recommendation.DECLINE:
         return DECLINE_APPROVED
-    needs_supervisor_next = (
-        request.status is Request.PENDING_REVIEW
-        and request.requires_supervisor
-        and actor.role is not ActorRole.SUPERVISOR
-    )
-    return SENT_TO_SUPERVISOR if needs_supervisor_next else REFUND_APPROVED
+    # Over the limit, two different people approve: the first one only sends it on.
+    if needs_supervisor and request.status is Request.PENDING_REVIEW:
+        return SENT_TO_SUPERVISOR
+    if actor.id in prior_approvers:
+        raise Forbidden("same_approver")
+    return REFUND_APPROVED
 
 
-def next_step(request: LockedRequest, actor: Actor, command: DecisionCommand) -> DecisionStep:
+def next_step(
+    request: LockedRequest,
+    actor: Actor,
+    command: DecisionCommand,
+    prior_approvers: set[str],
+    needs_supervisor: bool,
+) -> DecisionStep:
+    """needs_supervisor is the stored flag OR the limit of the active rules, so a lower limit
+    also applies to requests that were open when the rules changed."""
     if request.status not in OPEN_STATUSES:
         raise AlreadyDecided()
     if not actor.is_staff:
@@ -41,4 +51,4 @@ def next_step(request: LockedRequest, actor: Actor, command: DecisionCommand) ->
         raise Forbidden("supervisor_only")
     if command.action is DecisionAction.REJECT:
         return REJECTED
-    return _approval(request, actor)
+    return _approval(request, actor, prior_approvers, needs_supervisor)

@@ -26,11 +26,13 @@ class RunRecord(BaseModel):
 
     id: UUID
     case_id: UUID
+    thread_id: UUID
     kind: RunKind
     status: RunStatus
     actor_id: str
     question: str | None
     outcome_reason_code: str | None
+    outcome_note: str | None = None
     created_at: datetime
     finished_at: datetime | None
 
@@ -44,6 +46,9 @@ class RunSummary(BaseModel):
     is_active: bool
     question: str | None
     outcome_reason: str | None
+    outcome_note: str | None = Field(
+        default=None, description="The note of the assistant for the team member on a hand-off."
+    )
     started_at: datetime
     finished_at: datetime | None
 
@@ -61,6 +66,7 @@ class RunOutcome(BaseModel):
     status: RunStatus
     reason_code: str | None = None
     refund_request_id: UUID | None = None
+    note: str | None = None
 
 
 QUESTION_MAX_CHARS = 500

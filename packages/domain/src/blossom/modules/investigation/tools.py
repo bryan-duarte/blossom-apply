@@ -6,8 +6,10 @@ from langchain_core.tools import BaseTool, StructuredTool
 from pydantic import BaseModel, Field
 
 from blossom.core.messages import message_for
+from blossom.core.redaction import redact
 from blossom.modules.cases.client import CasesClient
 from blossom.modules.investigation.contract import RunOutcome, RunStatus
+from blossom.modules.investigation.facts_cache import RunFactsCache
 from blossom.modules.investigation.outcomes import RunOutcomes
 from blossom.modules.investigation.schemas import (
     CaseForAgent,
@@ -19,6 +21,7 @@ from blossom.modules.investigation.schemas import (
 )
 from blossom.modules.members.client import MembersClient
 from blossom.modules.policies.client import PoliciesClient
+from blossom.modules.policies.contract import RuleSet
 from blossom.modules.refund_requests.client import RefundRequestsClient
 from blossom.modules.refund_requests.contract import Citation, Recommendation, RefundProposal
 from blossom.modules.refund_rules.client import RefundRulesClient
@@ -74,6 +77,7 @@ class InvestigationTools:
         members: MembersClient,
         requests: RefundRequestsClient,
         outcomes: RunOutcomes,
+        facts_cache: RunFactsCache,
     ) -> None:
         self._cases = cases
         self._rules = rules
@@ -81,6 +85,7 @@ class InvestigationTools:
         self._members = members
         self._requests = requests
         self._outcomes = outcomes
+        self._facts_cache = facts_cache
 
     def main_tools(self) -> list[BaseTool]:
         return [
@@ -190,6 +195,8 @@ class InvestigationTools:
         runtime: ToolRuntime,
     ) -> str:
         case_id, run_id = _run_ids(runtime)
+        rule_set = await self._policies.active_rule_set()
+        facts = await self._facts_for(case_id, run_id, rule_set)
         outcome = await self._requests.create(
             RefundProposal(
                 case_id=case_id,
@@ -200,7 +207,8 @@ class InvestigationTools:
                 agent_confidence=confidence,
                 citations=citations,
                 draft_reply=draft_reply,
-            )
+            ),
+            prepared=(facts, rule_set),
         )
         if outcome.request is None:
             reason = message_for(outcome.rejection_code or "unexpected")
@@ -219,11 +227,24 @@ class InvestigationTools:
     ) -> str:
         _, run_id = _run_ids(runtime)
         self._outcomes.record(
-            run_id, RunOutcome(status=RunStatus.HANDED_OFF, reason_code=f"handoff_{reason_code}")
+            run_id,
+            RunOutcome(
+                status=RunStatus.HANDED_OFF,
+                reason_code=f"handoff_{reason_code}",
+                note=redact(note.strip()) or None,
+            ),
         )
         return "Handed off. A team member will review the case."
 
     async def _facts(self, runtime: ToolRuntime) -> RefundFacts:
-        case_id, _ = _run_ids(runtime)
+        case_id, run_id = _run_ids(runtime)
         rule_set = await self._policies.active_rule_set()
-        return await self._rules.build_facts(case_id, FACTS_ONLY_CONFIDENCE, rule_set)
+        return await self._facts_for(case_id, run_id, rule_set)
+
+    async def _facts_for(self, case_id: UUID, run_id: UUID, rule_set: RuleSet) -> RefundFacts:
+        cached = self._facts_cache.get(run_id, rule_set.version)
+        if cached is not None:
+            return cached
+        facts = await self._rules.build_facts(case_id, FACTS_ONLY_CONFIDENCE, rule_set)
+        self._facts_cache.put(run_id, rule_set.version, facts)
+        return facts

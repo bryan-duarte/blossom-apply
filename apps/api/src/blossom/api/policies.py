@@ -1,4 +1,5 @@
 from typing import Annotated
+from uuid import UUID
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Request, UploadFile
 
@@ -11,6 +12,9 @@ from blossom.modules.policies.contract import PolicyDocumentView, RuleSet, RuleS
 router = APIRouter(prefix="/policies", tags=["policies"])
 
 UPLOAD_READ_LIMIT = 2 * 1024 * 1024 + 1
+# The form is read before the session check runs, so the body limit is what stops a huge upload.
+MULTIPART_OVERHEAD_BYTES = 64 * 1024
+MAX_UPLOAD_BODY_BYTES = UPLOAD_READ_LIMIT + MULTIPART_OVERHEAD_BYTES
 
 AppContainer = Annotated[Container, Depends(container_of)]
 
@@ -33,12 +37,12 @@ async def list_documents(_: StaffActor, container: AppContainer) -> list[PolicyD
     return await container.policies.documents()
 
 
-@router.post("/documents", status_code=201)
+@router.post("/documents", status_code=201, max_body_size=MAX_UPLOAD_BODY_BYTES)
 @limiter.limit(SENSITIVE_RATE)
 async def add_document(
     request: Request,
     file: UploadFile,
-    actor: StaffActor,
+    actor: SupervisorActor,
     container: AppContainer,
     background_tasks: BackgroundTasks,
 ) -> PolicyDocumentView:
@@ -46,3 +50,11 @@ async def add_document(
     document = await container.policies.add_document(actor, file.filename or "", content)
     background_tasks.add_task(container.policies.ingest, document.id, content, document.file_type)
     return document
+
+
+@router.put("/documents/{document_id}/approve")
+@limiter.limit(SENSITIVE_RATE)
+async def approve_document(
+    request: Request, document_id: UUID, actor: SupervisorActor, container: AppContainer
+) -> PolicyDocumentView:
+    return await container.policies.approve_document(actor, document_id)

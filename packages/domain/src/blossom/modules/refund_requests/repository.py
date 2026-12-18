@@ -2,7 +2,7 @@ from decimal import Decimal
 from typing import Any
 from uuid import UUID, uuid4
 
-from sqlalchemy import func, insert, select, text, update
+from sqlalchemy import func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from blossom.core.messages import message_for
@@ -29,8 +29,6 @@ from blossom.modules.refund_rules.contract import (
     RuleEvaluation,
     TransactionView,
 )
-
-AGENT_WRITER_ROLE = "agent_writer"
 
 
 def _check_rows(request_id: UUID, checks: list[CheckView]) -> list[dict[str, Any]]:
@@ -107,7 +105,6 @@ class RefundRequestsRepository:
     ) -> UUID:
         request_id = uuid4()
         is_refund = proposal.recommendation is Recommendation.REFUND
-        await session.execute(text(f"SET LOCAL ROLE {AGENT_WRITER_ROLE}"))
         await session.execute(
             insert(RefundRequest).values(
                 id=request_id,
@@ -117,6 +114,7 @@ class RefundRequestsRepository:
                 recommendation=proposal.recommendation,
                 amount=facts.refund_amount if is_refund else 0,
                 sub_account_id=facts.sub_account_id,
+                fee_transaction_ids=[fee.id for fee in facts.fees],
                 rules_version=evaluation.rules_version,
                 verdict=evaluation.verdict,
                 requires_supervisor=is_refund and evaluation.requires_supervisor,
@@ -174,6 +172,8 @@ class RefundRequestsRepository:
             .where(
                 RefundRequest.case_id == case_id,
                 RefundRequest.status == RequestStatus.APPROVED,
+                # An approved decline must not block a re-investigation of the case.
+                RefundRequest.recommendation == Recommendation.REFUND,
             )
             .limit(1)
         )

@@ -1,8 +1,11 @@
 import asyncio
 from datetime import timedelta
 
+from pydantic import ValidationError
+
 from blossom.core.actor import SYSTEM_ACTOR
 from blossom.core.db.engines import UnitOfWork
+from blossom.core.errors import RejectedByDependency
 from blossom.core.logging import get_logger
 from blossom.modules.audit.client import AuditClient
 from blossom.modules.audit.contract import AuditEntry
@@ -63,6 +66,10 @@ class RefundDispatcher:
     async def _dispatch_refund(self, job: RefundJob) -> None:
         try:
             receipt = await asyncio.shield(self._members.execute_refund(as_command(job)))
+        except (ValidationError, RejectedByDependency) as exc:
+            # A retry sends the same refund, so it fails the same way: stop now.
+            await self._fail(job, job.attempts + 1, type(exc).__name__)
+            return
         except Exception as exc:
             await self._retry_or_fail(job, type(exc).__name__)
             return
@@ -77,6 +84,9 @@ class RefundDispatcher:
         if attempts < MAX_ATTEMPTS:
             await self._repository.schedule_retry(job.id, attempts, backoff(attempts), error_code)
             return
+        await self._fail(job, attempts, error_code)
+
+    async def _fail(self, job: RefundJob, attempts: int, error_code: str) -> None:
         if await self._refund_already_posted(job):
             return
         async with self._unit_of_work.transaction() as session:
@@ -138,13 +148,14 @@ class RefundDispatcher:
 
     async def _send_reply(self, job: ReplyJob) -> None:
         try:
-            await self._conversations.reply(job.conversation_id, job.author_id, job.body)
+            await self._conversations.reply(job.conversation_id, job.author_id, job.body, job.id)
         except Exception:
             logger.exception("reply_failed", extra={"reply_id": str(job.id)})
-            gives_up = job.attempts >= MAX_ATTEMPTS
-            await self._repository.finish_reply(
-                job.id, OutboxStatus.FAILED if gives_up else OutboxStatus.PENDING
-            )
+            if job.attempts >= MAX_ATTEMPTS:
+                await self._repository.finish_reply(job.id, OutboxStatus.FAILED)
+                logger.error("reply_gave_up", extra={"reply_id": str(job.id)})
+            else:
+                await self._repository.retry_reply(job.id, backoff(job.attempts))
             return
         await self._repository.finish_reply(job.id, OutboxStatus.SUCCEEDED)
 

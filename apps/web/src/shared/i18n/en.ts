@@ -98,6 +98,8 @@ export const en = {
   'queue.pick': 'Choose a case to see the evidence and the decision.',
   'queue.pickTitle': 'No case open',
   'queue.count': '{count} in this view',
+  'queue.loadMore': 'Show more cases',
+  'queue.showResolved': 'Show resolved cases',
   'risk.all': 'All',
   'risk.low': 'Low risk',
   'risk.review': 'Needs review',
@@ -119,6 +121,7 @@ export const en = {
   'case.noRequest': 'There is no request to decide yet.',
   'case.whyPerson': 'Why a person must look',
   'case.needsPerson': 'This case needs a person.',
+  'case.assistantNote': 'Note from the assistant:',
   'case.runAgain': 'Run the assistant again',
   'case.runAgainHint': 'The assistant reads the case again with the current rules.',
   'case.done': 'Done',
@@ -292,8 +295,11 @@ export const en = {
   'rules.maxRefunds': 'Refunds allowed in 12 months',
   'rules.approvalLimit': 'Reviewer approval limit',
   'rules.minConfidence': 'Assistant confidence needed',
+  'rules.supervisorLimit': 'Admin approval limit',
   'rules.maxRefundsHint': 'How many fee refunds one member can get in 12 months.',
   'rules.approvalLimitHint': 'A reviewer approves up to this amount. An admin approves more.',
+  'rules.supervisorLimitHint':
+    'An admin approves up to this amount. Core banking refunds at most $500.',
   'rules.minConfidenceHint': 'Below this, the case goes to a person. From 0.5 to 1.',
   'rules.nextVersion':
     'Saving makes version {version}. Open requests then ask the reviewer to check the change.',
@@ -323,8 +329,12 @@ export const en = {
   'documents.library': 'Documents',
   'documents.readyCount': '{ready} of {total} ready',
   'documents.readyNote': 'The assistant searches this document when it checks a case.',
+  'documents.readyPartialNote':
+    'The assistant searches this document by its words now. Some sections wait for meaning search, which finishes by itself.',
   'documents.processingNote':
     'The document is being split into sections. The assistant can search it when it is ready.',
+  'documents.pendingReviewNote':
+    'A different admin must read and approve this document before the assistant can search it.',
   'documents.failedNote':
     'The assistant cannot search this document. Add it again or try another file.',
   'documents.type': 'File type',
@@ -333,6 +343,8 @@ export const en = {
   'documents.addedOn': 'Added on',
   'documents.empty': 'No documents yet. Add a Markdown, text or PDF file.',
   'documents.processing': 'Processing',
+  'documents.pendingReview': 'Waiting for review',
+  'documents.approve': 'Approve for the assistant',
   'documents.ready': 'Ready',
   'documents.failed': 'Could not read',
   'documents.wrongType': 'Please add a Markdown, text or PDF file.',

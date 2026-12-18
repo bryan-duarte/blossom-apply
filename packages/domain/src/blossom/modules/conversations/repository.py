@@ -1,6 +1,8 @@
 from datetime import datetime
+from uuid import UUID
 
 from sqlalchemy import func, insert, select, update
+from sqlalchemy.dialects.postgresql import insert as upsert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from blossom.core.db.core_schema import Account, Conversation, Message, SubAccount, Transaction
@@ -165,16 +167,25 @@ class ConversationsRepository:
             )
 
     async def post_staff_reply(
-        self, conversation_id: int, author_id: str, body: str, status: ConversationStatus
+        self,
+        conversation_id: int,
+        author_id: str,
+        body: str,
+        reply_id: UUID,
+        status: ConversationStatus,
     ) -> None:
+        """Safe to call again with the same reply_id: the message is posted once."""
         async with self._sessions.begin() as session:
             await session.execute(
-                insert(Message).values(
+                upsert(Message)
+                .values(
                     conversation_id=conversation_id,
                     author_id=author_id,
                     body=body,
+                    reply_id=reply_id,
                     created_at=func.now(),
                 )
+                .on_conflict_do_nothing(index_elements=[Message.reply_id])
             )
             await session.execute(
                 update(Conversation).where(Conversation.id == conversation_id).values(status=status)

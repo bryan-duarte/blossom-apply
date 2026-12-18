@@ -32,6 +32,7 @@ class Case(OpsBase):
     pii_findings: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
     attention_reason_code: Mapped[str | None] = mapped_column(String(64))
     jev_model: Mapped[str | None] = mapped_column(String(80))
+    intake_completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     version: Mapped[int] = mapped_column(server_default=text("1"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

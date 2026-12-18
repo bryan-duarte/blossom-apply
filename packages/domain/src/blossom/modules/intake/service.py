@@ -2,11 +2,10 @@ from uuid import UUID
 
 from blossom.core.errors import Conflict
 from blossom.core.logging import get_logger
-from blossom.core.usage_rows import guardrail_usage, jev_usage
-from blossom.modules.ai_usage.client import AiUsageClient
+from blossom.modules.ai_usage.client import AiUsageClient, guardrail_usage, jev_usage
 from blossom.modules.ai_usage.contract import AiStep
 from blossom.modules.cases.client import CasesClient
-from blossom.modules.cases.contract import CaseStatus, NewCase
+from blossom.modules.cases.contract import CaseRecord, CaseStatus, NewCase
 from blossom.modules.conversations.client import ConversationsClient
 from blossom.modules.conversations.contract import OpenConversation
 from blossom.modules.guardrails.client import GuardrailsClient
@@ -80,39 +79,50 @@ class IntakeService:
         self._usage = usage
 
     async def process(self, conversation_id: int) -> None:
-        already_open = await self._cases.conversations_with_case([conversation_id])
-        if already_open:
+        """Safe to run again: when the case exists, it continues from where intake stopped."""
+        case = await self._cases.find_by_conversation(conversation_id)
+        if case is not None and case.intake_completed_at is not None:
             return
         conversation = await self._conversations.open_conversation(conversation_id)
         if conversation is None:
             return
+        if case is None:
+            case = await self._open_case(conversation)
+        await self._finish_intake(case, conversation)
+
+    async def _open_case(self, conversation: OpenConversation) -> CaseRecord:
         verdict = await self._guardrails.check_input(conversation.member_text)
         subject_verdict = await self._guardrails.check_input(conversation.subject)
         masked_subject = subject_verdict.masked_text or UNCHECKED_SUBJECT
         screening = await self._screen(conversation, verdict)
         new_case = _new_case(conversation, verdict, masked_subject, screening)
         case, created = await self._cases.open(new_case)
-        if not created:
-            return
-        await self._record_usage(case.id, (verdict, subject_verdict), screening)
-        logger.info("case_opened", extra={"case_id": str(case.id), "status": case.status})
+        if created:
+            await self._record_usage(case.id, (verdict, subject_verdict), screening)
+            logger.info("case_opened", extra={"case_id": str(case.id), "status": case.status})
+        return case
+
+    async def _finish_intake(self, case: CaseRecord, conversation: OpenConversation) -> None:
+        # Each step is safe to repeat, so a failure anywhere is fixed by running intake again.
         if case.language:
             await self._conversations.set_language(conversation.first_message_id, case.language)
         if case.status is not CaseStatus.OUT_OF_SCOPE:
-            await self._conversations.mark_in_review(conversation_id)
-        if case.status is CaseStatus.READY:
-            await self._start_investigation(case.id)
+            await self._conversations.mark_in_review(conversation.conversation_id)
+        if case.status is CaseStatus.READY and not await self._start_investigation(case.id):
+            return
+        await self._cases.mark_intake_completed(case.id)
 
     async def process_waiting(self) -> None:
         waiting_ids = await self._conversations.ids_waiting_for_bank()
-        with_case = await self._cases.conversations_with_case(waiting_ids)
+        with_case = await self._cases.conversations_with_finished_intake(waiting_ids)
         for conversation_id in sorted(set(waiting_ids) - with_case):
             try:
                 await self.process(conversation_id)
             except Exception:
                 logger.exception("intake_failed", extra={"conversation_id": conversation_id})
 
-    async def _start_investigation(self, case_id: UUID) -> None:
+    async def _start_investigation(self, case_id: UUID) -> bool:
+        """False when the run did not start and a later intake must try again."""
         try:
             await self._investigation.start_run(case_id, actor_id=SYSTEM_ACTOR_ID)
         except Conflict as exc:
@@ -121,6 +131,8 @@ class IntakeService:
             )
         except Exception:
             logger.exception("auto_run_failed", extra={"case_id": str(case_id)})
+            return False
+        return True
 
     async def _screen(
         self, conversation: OpenConversation, verdict: GuardrailVerdict

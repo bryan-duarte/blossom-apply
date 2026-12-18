@@ -15,6 +15,7 @@ from langchain.agents.middleware.types import ToolCallRequest
 from langchain_core.language_models import BaseChatModel
 from sqlalchemy.exc import OperationalError
 
+from blossom.core.errors import TransientDependencyError
 from blossom.core.logging import get_logger
 from blossom.core.settings import AgentSettings
 from blossom.modules.investigation.tools import TOOL_UNAVAILABLE
@@ -27,7 +28,13 @@ TOOL_RETRIES = 2
 TOOL_RETRY_FIRST_DELAY_S = 0.5
 TOOL_RETRY_MAX_DELAY_S = 4.0
 BACKOFF_FACTOR = 2.0
-TRANSIENT_TOOL_ERRORS = (TimeoutError, ConnectionError, httpx.TransportError, OperationalError)
+TRANSIENT_TOOL_ERRORS = (
+    TimeoutError,
+    ConnectionError,
+    httpx.TransportError,
+    OperationalError,
+    TransientDependencyError,
+)
 RUN_LIMIT_ERRORS = (ToolCallLimitExceededError, ModelCallLimitExceededError)
 
 Layers = list[AgentMiddleware[Any, Any, Any]]

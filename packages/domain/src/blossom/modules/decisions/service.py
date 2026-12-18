@@ -4,7 +4,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from blossom.core.actor import Actor
 from blossom.core.db.engines import UnitOfWork
-from blossom.core.errors import NotFound
+from blossom.core.errors import Forbidden, NotFound
 from blossom.core.messages import message_for
 from blossom.modules.audit.client import AuditClient
 from blossom.modules.audit.contract import AuditEntry
@@ -16,14 +16,18 @@ from blossom.modules.decisions.contract import (
     DecisionStep,
     DecisionView,
 )
-from blossom.modules.decisions.errors import RequestChanged, RuleChangeNotAcknowledged
+from blossom.modules.decisions.errors import (
+    FeeAlreadyRefunded,
+    RequestChanged,
+    RuleChangeNotAcknowledged,
+)
 from blossom.modules.decisions.policy import next_step
 from blossom.modules.decisions.repository import DecisionsRepository
 from blossom.modules.idempotency.client import IdempotencyClient
 from blossom.modules.idempotency.contract import StoredResponse
 from blossom.modules.policies.client import PoliciesClient
 from blossom.modules.refund_requests.client import RefundRequestDecisions
-from blossom.modules.refund_requests.contract import LockedRequest
+from blossom.modules.refund_requests.contract import LockedRequest, Recommendation
 from blossom.modules.refunds.client import RefundOutboxClient
 from blossom.modules.refunds.contract import RefundOrder, ReplyOrder
 
@@ -66,16 +70,37 @@ class DecisionsService:
         self, actor: Actor, case_id: UUID, key: str, command: DecisionCommand
     ) -> DecisionResult:
         body_hash = self._idempotency.hash_body(command.fingerprint(case_id))
-        active_rules_version = (await self._policies.active_rule_set()).version
+        active_rules = await self._policies.active_rule_set()
         async with self._unit_of_work.transaction() as session:
             claim = await self._idempotency.claim(session, actor.principal, key, body_hash)
             if claim.stored is not None:
                 return DecisionResult.model_validate(claim.stored.body)
+            # Case first, then request: the same order as the request creation of the agent,
+            # which holds the same case lock.
+            await self._cases.hold(session, case_id)
+            if await self._cases.lock(session, case_id) is None:
+                raise NotFound("case_not_found")
             request = await self._requests.lock_latest(session, case_id)
             if request is None:
                 raise NotFound("refund_request_not_found")
-            step = next_step(request, actor, command)
-            _check_view_is_current(request, command, active_rules_version)
+            prior_approvers = await self._repository.approvers(session, request.id)
+            over_limit = (
+                request.recommendation is Recommendation.REFUND
+                and request.amount > active_rules.values.luis_approval_limit
+            )
+            step = next_step(
+                request,
+                actor,
+                command,
+                prior_approvers,
+                needs_supervisor=request.requires_supervisor or over_limit,
+            )
+            _check_view_is_current(request, command, active_rules.version)
+            if (
+                step.creates_refund
+                and request.amount > active_rules.values.supervisor_approval_limit
+            ):
+                raise Forbidden("over_supervisor_limit")
             changed = await self._requests.set_status(
                 session,
                 request.id,
@@ -122,16 +147,19 @@ class DecisionsService:
         attention = REJECTED_BY_STAFF if command.action is DecisionAction.REJECT else None
         case = await self._cases.move(session, request.case_id, step.case_status, attention)
         if step.creates_refund and request.sub_account_id is not None:
-            await self._outbox.enqueue_refund(
+            fees_claimed = await self._outbox.enqueue_refund(
                 session,
                 RefundOrder(
                     case_id=request.case_id,
                     refund_request_id=request.id,
                     sub_account_id=request.sub_account_id,
+                    fee_transaction_ids=request.fee_transaction_ids,
                     amount=request.amount,
                     final_reply=command.final_reply,
                 ),
             )
+            if not fees_claimed:
+                raise FeeAlreadyRefunded()
         if step.sends_reply:
             await self._outbox.enqueue_reply(
                 session,

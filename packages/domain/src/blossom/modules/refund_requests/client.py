@@ -4,6 +4,7 @@ from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from blossom.modules.policies.contract import RuleSet
 from blossom.modules.refund_requests.contract import (
     LockedRequest,
     ProposalOutcome,
@@ -11,10 +12,13 @@ from blossom.modules.refund_requests.contract import (
     RefundRequestView,
     RequestStatus,
 )
+from blossom.modules.refund_rules.contract import RefundFacts
 
 
 class RefundRequestsClient(Protocol):
-    async def create(self, proposal: RefundProposal) -> ProposalOutcome: ...
+    async def create(
+        self, proposal: RefundProposal, prepared: tuple[RefundFacts, RuleSet] | None = None
+    ) -> ProposalOutcome: ...
 
 
 class RefundRequestReader(Protocol):

@@ -1,3 +1,4 @@
+import asyncio
 from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -20,9 +21,15 @@ from blossom.modules.policies.contract import (
 )
 from blossom.modules.policies.documents import DocumentsRepository
 from blossom.modules.policies.embeddings import EmbeddingsService
-from blossom.modules.policies.errors import DocumentUnreadable, EmbeddingsUnavailable
+from blossom.modules.policies.errors import (
+    DocumentNotFound,
+    DocumentNotPendingReview,
+    DocumentSelfApproval,
+    DocumentUnreadable,
+    EmbeddingsUnavailable,
+)
 from blossom.modules.policies.extract import (
-    check_size,
+    check_content,
     document_title,
     document_type,
     extract_text,
@@ -33,6 +40,7 @@ from blossom.modules.policies.search import chunks_by_id, search_chunks
 logger = get_logger(__name__)
 
 DEFAULT_SEARCH_RESULTS = 5
+EXTRACT_TIMEOUT_S = 20
 
 
 class PoliciesService:
@@ -78,11 +86,34 @@ class PoliciesService:
 
     async def add_document(self, actor: Actor, filename: str, content: bytes) -> PolicyDocumentView:
         file_type = document_type(filename)
-        check_size(content)
+        check_content(content, file_type)
         document_id = await self._documents.create(document_title(filename), file_type, actor.id)
         document = await self._documents.find(document_id)
         assert document is not None
         return document
+
+    async def approve_document(self, actor: Actor, document_id: UUID) -> PolicyDocumentView:
+        """A second supervisor checks the text before the agent can search and quote it."""
+        document = await self._documents.find(document_id)
+        if document is None:
+            raise DocumentNotFound()
+        if document.created_by == actor.id:
+            raise DocumentSelfApproval()
+        async with self._unit_of_work.transaction() as session:
+            if not await self._documents.publish(session, document_id, actor.id):
+                raise DocumentNotPendingReview()
+            await self._audit.record(
+                session,
+                AuditEntry(
+                    actor=actor,
+                    action="document.approved",
+                    entity_type="policy_document",
+                    entity_id=str(document_id),
+                ),
+            )
+        approved = await self._documents.find(document_id)
+        assert approved is not None
+        return approved
 
     async def ingest(self, document_id: UUID, content: bytes, file_type: DocumentType) -> None:
         try:
@@ -95,10 +126,18 @@ class PoliciesService:
         document = await self._documents.find(document_id)
         if document is None:
             return
+        # pypdf and the chunker are CPU work: run them off the event loop, so a large or
+        # crafted file cannot stop the requests, event streams and run heartbeats.
         try:
-            sections = split_into_sections(extract_text(content, file_type), document.title)
+            text = await asyncio.wait_for(
+                asyncio.to_thread(extract_text, content, file_type), timeout=EXTRACT_TIMEOUT_S
+            )
+            sections = await asyncio.to_thread(split_into_sections, text, document.title)
         except DocumentUnreadable as exc:
             await self._documents.mark_failed(document_id, str(exc))
+            return
+        except TimeoutError:
+            await self._documents.mark_failed(document_id, "document_extract_timed_out")
             return
         if not sections:
             await self._documents.mark_failed(document_id, "document_has_no_text")
@@ -106,19 +145,31 @@ class PoliciesService:
         embeddings = await self._embeddings.embed_all(
             [f"{section.heading}\n{section.content}" for section in sections]
         )
-        if embeddings is None:
+        missing = sum(vector is None for vector in embeddings)
+        if missing:
             logger.warning(
-                "document_saved_without_embeddings", extra={"document_id": str(document_id)}
+                "document_saved_with_missing_embeddings",
+                extra={"document_id": str(document_id), "missing": missing},
             )
         embedded_sections = [
-            EmbeddedSection(
-                heading=section.heading,
-                content=section.content,
-                embedding=embeddings[position] if embeddings else None,
-            )
-            for position, section in enumerate(sections)
+            EmbeddedSection(heading=section.heading, content=section.content, embedding=vector)
+            for section, vector in zip(sections, embeddings, strict=True)
         ]
         await self._documents.save_sections(document_id, embedded_sections)
+
+    async def backfill_embeddings(self) -> int:
+        """Embed the chunks that have no vector yet. Returns how many it completed."""
+        chunks = await self._documents.chunks_without_embedding()
+        if not chunks:
+            return 0
+        vectors = await self._embeddings.embed_all([text for _, text in chunks])
+        done = {
+            chunk_id: vector
+            for (chunk_id, _), vector in zip(chunks, vectors, strict=True)
+            if vector is not None
+        }
+        await self._documents.save_embeddings(done)
+        return len(done)
 
     async def documents(self) -> list[PolicyDocumentView]:
         return await self._documents.list_documents()

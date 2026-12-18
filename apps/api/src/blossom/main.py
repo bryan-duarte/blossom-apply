@@ -16,6 +16,9 @@ from blossom.core.logging import configure_logging, get_logger
 from blossom.core.settings import get_demo_settings, get_settings
 
 REAPER_INTERVAL_S = 30
+# Every JSON body is small; the document upload sets its own, larger limit.
+MAX_BODY_BYTES = 256 * 1024
+EMBEDDING_BACKFILL_INTERVAL_S = 300
 
 logger = get_logger(__name__)
 
@@ -29,6 +32,17 @@ async def reap_stale_runs_forever(container: Container) -> None:
         await asyncio.sleep(REAPER_INTERVAL_S)
 
 
+async def backfill_embeddings_forever(container: Container) -> None:
+    while True:
+        try:
+            completed = await container.policies.backfill_embeddings()
+            if completed:
+                logger.info("embeddings_backfilled", extra={"chunks": completed})
+        except Exception:
+            logger.exception("embedding_backfill_failed")
+        await asyncio.sleep(EMBEDDING_BACKFILL_INTERVAL_S)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     container = await build_container(get_settings())
@@ -36,6 +50,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     background_tasks = [
         asyncio.create_task(container.intake.process_waiting()),
         asyncio.create_task(reap_stale_runs_forever(container)),
+        asyncio.create_task(backfill_embeddings_forever(container)),
     ]
     try:
         yield
@@ -49,7 +64,7 @@ def create_app() -> FastAPI:
     settings = get_settings()
     get_demo_settings()  # Stop at start when the demo sign-in is not set up.
     configure_logging(settings.log_level)
-    app = FastAPI(title="Blossom refund review", lifespan=lifespan)
+    app = FastAPI(title="Blossom refund review", lifespan=lifespan, max_body_size=MAX_BODY_BYTES)
     app.state.limiter = limiter
     app.add_middleware(SlowAPIMiddleware)
     app.add_middleware(
@@ -64,6 +79,7 @@ def create_app() -> FastAPI:
     app.add_exception_handler(RateLimitExceeded, too_many_requests)
     app.include_router(health.router)
     app.include_router(session.router)
+    app.include_router(runs.stream_router)
     signed_in = [Depends(session.require_demo_session)]
     for router in (
         member.router,

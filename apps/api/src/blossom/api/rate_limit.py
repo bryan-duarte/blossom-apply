@@ -11,14 +11,17 @@ HTTP_TOO_MANY_REQUESTS = 429
 SENSITIVE_RATE = get_settings().limits.sensitive_rate
 
 
-def actor_or_address(request: Request) -> str:
-    actor_id = request.headers.get("x-actor-id") or request.query_params.get("id")
-    if actor_id:
-        return f"actor:{actor_id}"
+def client_address(request: Request) -> str:
+    """Every request counts against the real client address, sign-in included. A header the
+    client chooses never picks the bucket, and a new sign-in does not give a new bucket.
+
+    uvicorn reads X-Forwarded-For only from the proxies in FORWARDED_ALLOW_IPS. The buckets
+    live in memory, so each API replica counts alone.
+    """
     return f"address:{get_remote_address(request)}"
 
 
-limiter = Limiter(key_func=actor_or_address, default_limits=[get_settings().limits.default_rate])
+limiter = Limiter(key_func=client_address, default_limits=[get_settings().limits.default_rate])
 
 
 async def too_many_requests(_: Request, __: Exception) -> JSONResponse:

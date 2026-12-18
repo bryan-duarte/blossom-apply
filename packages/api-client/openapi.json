@@ -68,6 +68,89 @@
         }
       }
     },
+    "/runs/{run_id}/events": {
+      "get": {
+        "tags": [
+          "runs"
+        ],
+        "summary": "Run Events",
+        "operationId": "run_events_runs__run_id__events_get",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Run Id"
+            }
+          },
+          {
+            "name": "ticket",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Ticket"
+            }
+          },
+          {
+            "name": "last-event-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Last-Event-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "text/event-stream": {
+                "itemSchema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "string"
+                    },
+                    "event": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "retry": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/member/conversations": {
       "post": {
         "tags": [
@@ -358,6 +441,45 @@
         "operationId": "list_cases_cases_get",
         "parameters": [
           {
+            "name": "include_resolved",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Include Resolved"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 300
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          },
+          {
             "name": "x-actor-role",
             "in": "header",
             "required": false,
@@ -396,11 +518,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/CaseSummary"
-                  },
-                  "title": "Response List Cases Cases Get"
+                  "$ref": "#/components/schemas/CasePage"
                 }
               }
             }
@@ -773,13 +891,88 @@
         }
       }
     },
-    "/runs/{run_id}/events": {
-      "get": {
+    "/policies/documents/{document_id}/approve": {
+      "put": {
+        "tags": [
+          "policies"
+        ],
+        "summary": "Approve Document",
+        "operationId": "approve_document_policies_documents__document_id__approve_put",
+        "parameters": [
+          {
+            "name": "document_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Document Id"
+            }
+          },
+          {
+            "name": "x-actor-role",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Actor-Role"
+            }
+          },
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Actor-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PolicyDocumentView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/runs/{run_id}/events/ticket": {
+      "post": {
         "tags": [
           "runs"
         ],
-        "summary": "Run Events",
-        "operationId": "run_events_runs__run_id__events_get",
+        "summary": "Run Events Ticket",
+        "operationId": "run_events_ticket_runs__run_id__events_ticket_post",
         "parameters": [
           {
             "name": "run_id",
@@ -792,51 +985,35 @@
             }
           },
           {
-            "name": "role",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Role"
-            }
-          },
-          {
-            "name": "id",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Id"
-            }
-          },
-          {
-            "name": "last-event-id",
+            "name": "x-actor-role",
             "in": "header",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "type": "integer"
+                  "type": "string"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "title": "Last-Event-Id"
+              "title": "X-Actor-Role"
+            }
+          },
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Actor-Id"
             }
           }
         ],
@@ -844,24 +1021,9 @@
           "200": {
             "description": "Successful Response",
             "content": {
-              "text/event-stream": {
-                "itemSchema": {
-                  "type": "object",
-                  "properties": {
-                    "data": {
-                      "type": "string"
-                    },
-                    "event": {
-                      "type": "string"
-                    },
-                    "id": {
-                      "type": "string"
-                    },
-                    "retry": {
-                      "type": "integer",
-                      "minimum": 0
-                    }
-                  }
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventsTicket"
                 }
               }
             }
@@ -1819,6 +1981,47 @@
         ],
         "title": "CaseDetail"
       },
+      "CasePage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CaseSummary"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor",
+            "description": "Pass it as ?cursor= for the next page. Null on the last page."
+          },
+          "counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/CaseStatus"
+            },
+            "type": "object",
+            "title": "Counts",
+            "description": "How many cases each status has, resolved cases left out."
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "next_cursor",
+          "counts"
+        ],
+        "title": "CasePage"
+      },
       "CaseStatus": {
         "type": "string",
         "enum": [
@@ -2159,7 +2362,9 @@
         "type": "string",
         "enum": [
           "processing",
+          "pending_review",
           "ready",
+          "ready_partial",
           "failed"
         ],
         "title": "DocumentStatus"
@@ -2172,6 +2377,25 @@
           "pdf"
         ],
         "title": "DocumentType"
+      },
+      "EventsTicket": {
+        "properties": {
+          "ticket": {
+            "type": "string",
+            "title": "Ticket"
+          },
+          "expires_at": {
+            "type": "integer",
+            "title": "Expires At",
+            "description": "When the ticket ends, in Unix seconds."
+          }
+        },
+        "type": "object",
+        "required": [
+          "ticket",
+          "expires_at"
+        ],
+        "title": "EventsTicket"
       },
       "HTTPValidationError": {
         "properties": {
@@ -2416,6 +2640,29 @@
             "type": "string",
             "format": "date-time",
             "title": "Created At"
+          },
+          "approved_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved By"
+          },
+          "approved_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved At"
           }
         },
         "type": "object",
@@ -2711,6 +2958,20 @@
             "title": "Luis Approval Limit",
             "default": "50.00"
           },
+          "supervisor_approval_limit": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 500.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Supervisor Approval Limit",
+            "default": "500"
+          },
           "min_agent_confidence": {
             "type": "number",
             "maximum": 1.0,
@@ -2757,6 +3018,11 @@
             "type": "string",
             "title": "Luis Approval Limit",
             "default": "50.00"
+          },
+          "supervisor_approval_limit": {
+            "type": "string",
+            "title": "Supervisor Approval Limit",
+            "default": "500"
           },
           "min_agent_confidence": {
             "type": "number",
@@ -2866,6 +3132,18 @@
               }
             ],
             "title": "Outcome Reason"
+          },
+          "outcome_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outcome Note",
+            "description": "The note of the assistant for the team member on a hand-off."
           },
           "started_at": {
             "type": "string",

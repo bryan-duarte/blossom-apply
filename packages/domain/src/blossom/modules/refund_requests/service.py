@@ -5,6 +5,7 @@ from blossom.core.logging import get_logger
 from blossom.modules.cases.client import CasesClient
 from blossom.modules.cases.contract import CLOSED_FOR_NEW_REQUESTS
 from blossom.modules.policies.client import PoliciesClient
+from blossom.modules.policies.contract import RuleSet
 from blossom.modules.refund_requests.contract import (
     CheckView,
     Citation,
@@ -19,6 +20,7 @@ from blossom.modules.refund_requests.repository import RefundRequestsRepository
 from blossom.modules.refund_requests.views import RefundRequestViews
 from blossom.modules.refund_rules.client import RefundRulesClient
 from blossom.modules.refund_rules.contract import RefundFacts, RuleEffect, RuleEvaluation
+from blossom.modules.refunds.client import RefundedFeesClient
 
 logger = get_logger(__name__)
 
@@ -59,44 +61,62 @@ def _reject_if_inconsistent(
 class RefundRequestsService:
     def __init__(
         self,
-        unit_of_work: UnitOfWork,
+        agent_unit_of_work: UnitOfWork,
         cases: CasesClient,
         repository: RefundRequestsRepository,
         views: RefundRequestViews,
         rules: RefundRulesClient,
         policies: PoliciesClient,
         checker: EvidenceChecker,
+        refunded_fees: RefundedFeesClient,
     ) -> None:
-        self._unit_of_work = unit_of_work
+        self._agent_unit_of_work = agent_unit_of_work
         self._cases = cases
         self._repository = repository
         self._views = views
         self._rules = rules
         self._policies = policies
         self._checker = checker
+        self._refunded_fees = refunded_fees
 
-    async def create(self, proposal: RefundProposal) -> ProposalOutcome:
+    async def create(
+        self, proposal: RefundProposal, prepared: tuple[RefundFacts, RuleSet] | None = None
+    ) -> ProposalOutcome:
+        """prepared: facts the caller already built for this case, and the rules they used."""
         request_id = await self._repository.request_id_for_run(proposal.run_id)
         if request_id is None:
             try:
-                request_id = await self._create_new(proposal)
+                request_id = await self._create_new(proposal, prepared)
             except ProposalRejected as rejection:
                 return ProposalOutcome(rejection_code=rejection.reason_code)
         return ProposalOutcome(request=await self._views.view_by_id(request_id))
 
-    async def _create_new(self, proposal: RefundProposal) -> UUID:
-        rule_set = await self._policies.active_rule_set()
-        facts = await self._rules.build_facts(proposal.case_id, proposal.agent_confidence, rule_set)
+    async def _create_new(
+        self, proposal: RefundProposal, prepared: tuple[RefundFacts, RuleSet] | None
+    ) -> UUID:
+        if prepared is None:
+            rule_set = await self._policies.active_rule_set()
+            facts = await self._rules.build_facts(
+                proposal.case_id, proposal.agent_confidence, rule_set
+            )
+        else:
+            known_facts, rule_set = prepared
+            facts = known_facts.model_copy(update={"agent_confidence": proposal.agent_confidence})
         evaluation = self._rules.evaluate(facts, rule_set)
         _reject_if_inconsistent(proposal, facts, evaluation)
         citations, citation_checks = await self._verified_citations(proposal.citations)
         evidence_check = await self._checker.check(facts, proposal)
-        async with self._unit_of_work.transaction() as session:
-            case = await self._cases.lock(session, proposal.case_id)
+        # The agent role writes the request: app_rw cannot insert one.
+        async with self._agent_unit_of_work.transaction() as session:
+            case = await self._cases.hold(session, proposal.case_id)
             if case is None or case.status in CLOSED_FOR_NEW_REQUESTS:
                 raise ProposalRejected("case_not_open_for_request")
             if await self._repository.has_approved(session, proposal.case_id):
                 raise ProposalRejected("already_decided")
+            if await self._refunded_fees.fees_already_refunded(
+                session, proposal.fee_transaction_ids
+            ):
+                raise ProposalRejected("fee_already_refunded")
             await self._repository.supersede_open(session, proposal.case_id)
             request_id = await self._repository.insert_as_agent(
                 session,

@@ -16,6 +16,7 @@ from blossom.modules.cases.client import CasesClient
 from blossom.modules.cases.contract import CaseStatus
 from blossom.modules.investigation.contract import RunKind, RunOutcome, RunRecord, RunStatus
 from blossom.modules.investigation.events import to_events
+from blossom.modules.investigation.facts_cache import RunFactsCache
 from blossom.modules.investigation.outcomes import RunOutcomes
 from blossom.modules.investigation.resilience import is_busy
 from blossom.modules.investigation.runs import RunsRepository
@@ -57,6 +58,7 @@ class AgentRunner:
         cases: CasesClient,
         unit_of_work: UnitOfWork,
         outcomes: RunOutcomes,
+        facts_cache: RunFactsCache,
         run_timeout_s: float,
         usage: AiUsageClient,
         primary_model: str,
@@ -67,6 +69,7 @@ class AgentRunner:
         self._cases = cases
         self._unit_of_work = unit_of_work
         self._outcomes = outcomes
+        self._facts_cache = facts_cache
         self._run_timeout_s = run_timeout_s
         self._usage = usage
         self._primary_model = primary_model
@@ -83,6 +86,7 @@ class AgentRunner:
         finally:
             heartbeat.cancel()
             self._outcomes.take(run.id)
+            self._facts_cache.forget(run.id)
         finished = await self._finish(run, outcome)
         _emit_run_outcome(run, outcome)
         if not finished:
@@ -110,7 +114,7 @@ class AgentRunner:
     async def _stream(self, run: RunRecord, prompt: str) -> None:
         config = {
             "configurable": {
-                "thread_id": str(run.case_id),
+                "thread_id": str(run.thread_id),
                 "case_id": str(run.case_id),
                 "run_id": str(run.id),
             }
@@ -147,21 +151,20 @@ class AgentRunner:
             payload={
                 "status": outcome.status,
                 "reason": message_for(outcome.reason_code) if outcome.reason_code else None,
+                "note": outcome.note,
             },
         )
 
     async def _finish(self, run: RunRecord, outcome: RunOutcome) -> bool:
         try:
             async with self._unit_of_work.transaction() as session:
-                finished = await self._runs.finish(
-                    session, run.id, outcome.status, outcome.reason_code
-                )
+                finished = await self._runs.finish(session, run.id, outcome)
                 for target in _case_targets(run, outcome) if finished else []:
                     await self._cases.move(session, run.case_id, target, outcome.reason_code)
         except Conflict:
             logger.warning("case_not_moved_after_run", extra={"run_id": str(run.id)})
             async with self._unit_of_work.transaction() as session:
-                return await self._runs.finish(session, run.id, outcome.status, outcome.reason_code)
+                return await self._runs.finish(session, run.id, outcome)
         return finished
 
 

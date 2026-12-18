@@ -167,6 +167,12 @@ function StatusPanel({ detail }: { detail: CaseDetail }) {
           <p className="text-[19px] leading-snug font-semibold tracking-[-0.02em]">
             {detail.attention_reason ?? t('case.needsPerson')}
           </p>
+          {detail.latest_run?.outcome_note && (
+            <p className="max-w-[72ch] text-sm leading-relaxed text-steel">
+              <span className="font-medium text-graphite">{t('case.assistantNote')}</span>{' '}
+              {detail.latest_run.outcome_note}
+            </p>
+          )}
         </div>
       </div>
       <div

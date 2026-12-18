@@ -29,7 +29,7 @@ SELECT f.id, f.score, c.heading, c.content, d.title, d.id AS document_id
 FROM fused f
 JOIN policy_chunks c ON c.id = f.id
 JOIN policy_documents d ON d.id = c.document_id
-WHERE d.status = 'ready'
+WHERE d.status IN ('ready', 'ready_partial')
 ORDER BY f.score DESC LIMIT :top
 """
 

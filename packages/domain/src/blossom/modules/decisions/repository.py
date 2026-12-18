@@ -4,7 +4,7 @@ from sqlalchemy import insert, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from blossom.core.actor import Actor
-from blossom.modules.decisions.contract import DecisionCommand, DecisionView
+from blossom.modules.decisions.contract import DecisionAction, DecisionCommand, DecisionView
 from blossom.modules.decisions.models import Decision
 from blossom.modules.refund_requests.contract import LockedRequest
 
@@ -38,6 +38,15 @@ class DecisionsRepository:
             )
         )
         return decision_id
+
+    async def approvers(self, session: AsyncSession, request_id: UUID) -> set[str]:
+        rows = await session.scalars(
+            select(Decision.actor_id).where(
+                Decision.refund_request_id == request_id,
+                Decision.action == DecisionAction.APPROVE,
+            )
+        )
+        return set(rows)
 
     async def list_for_case(self, case_id: UUID) -> list[DecisionView]:
         async with self._sessions() as session:

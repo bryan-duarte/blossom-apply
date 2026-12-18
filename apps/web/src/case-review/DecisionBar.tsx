@@ -1,10 +1,8 @@
 import { useRef, useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
 import { ApiError } from '../shared/api/http'
 import { newIdempotencyKey } from '../shared/api/idempotency'
 import type { DecisionCommand, RefundRequestView, RejectReason } from '../shared/api/types'
 import { t } from '../shared/i18n/t'
-import { meQuery } from '../shared/staff/api'
 import { Button } from '../shared/ui/Button'
 import { ErrorNotice } from '../shared/ui/ErrorNotice'
 import { Icon, type IconName } from '../shared/ui/Icon'
@@ -23,10 +21,10 @@ type Props = { caseId: string; request: RefundRequestView; reply: string }
 
 type PrimaryAction = 'decline' | 'escalate' | 'approve'
 
-function primaryAction(request: RefundRequestView, role: string): PrimaryAction {
+function primaryAction(request: RefundRequestView): PrimaryAction {
   if (request.recommendation === 'decline') return 'decline'
-  const sendsToSupervisor =
-    request.requires_supervisor && request.status === 'pending_review' && role !== 'supervisor'
+  // Over the limit, the first approval only sends it on: a different admin approves next.
+  const sendsToSupervisor = request.requires_supervisor && request.status === 'pending_review'
   return sendsToSupervisor ? 'escalate' : 'approve'
 }
 
@@ -43,8 +41,7 @@ function primaryLabel(action: PrimaryAction, amount: string): string {
 }
 
 export function DecisionBar({ caseId, request, reply }: Props) {
-  const actor = useQuery(meQuery).data?.role ?? 'luis'
-  const action = primaryAction(request, actor)
+  const action = primaryAction(request)
   const decision = useDecision(caseId)
   const pendingKey = useRef<string | null>(null)
   const [rejecting, setRejecting] = useState(false)

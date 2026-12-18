@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Link, Outlet, useSearch } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
 import { queueQuery } from '../case-review/api'
-import { inView, VIEWS, type QueueView } from '../case-review/search'
+import { countInView, VIEWS, type QueueView } from '../case-review/search'
 import { ApiError } from '../shared/api/http'
 import type { StaffMember } from '../shared/api/types'
 import { t } from '../shared/i18n/t'
@@ -68,7 +68,7 @@ function Sidebar({ me }: { me: StaffMember }) {
       </div>
       <Group label={t('console.cases')}>
         {VIEWS.map(({ view, label }) => {
-          const count = queue.data?.filter((summary) => inView(summary, view)).length ?? 0
+          const count = queue.data ? countInView(queue.data.counts, view) : 0
           return (
             <Link
               key={view}

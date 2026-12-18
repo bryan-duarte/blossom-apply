@@ -9,13 +9,18 @@ from sqlalchemy.ext.asyncio import (
     create_async_engine,
 )
 
-from blossom.core.settings import DatabaseSettings
+from blossom.core.settings import DatabaseSettings, PoolSize
+
+POOL_RECYCLE_S = 1800
 
 
-def _engine(url: str, statement_timeout_ms: int) -> AsyncEngine:
+def make_engine(url: str, statement_timeout_ms: int, pool: PoolSize) -> AsyncEngine:
     return create_async_engine(
         url,
+        pool_size=pool.size,
+        max_overflow=pool.overflow,
         pool_pre_ping=True,
+        pool_recycle=POOL_RECYCLE_S,
         hide_parameters=True,
         connect_args={"server_settings": {"statement_timeout": str(statement_timeout_ms)}},
     )
@@ -30,11 +35,12 @@ class Engines:
 
     @classmethod
     def from_settings(cls, db: DatabaseSettings) -> "Engines":
+        timeout = db.statement_timeout_ms
         return cls(
-            core_app=_engine(str(db.core_url), db.statement_timeout_ms),
-            core_agent=_engine(str(db.agent_core_url), db.statement_timeout_ms),
-            ops_app=_engine(str(db.ops_url), db.statement_timeout_ms),
-            ops_agent=_engine(str(db.agent_ops_url), db.statement_timeout_ms),
+            core_app=make_engine(str(db.core_url), timeout, db.app_pool),
+            core_agent=make_engine(str(db.agent_core_url), timeout, db.agent_pool),
+            ops_app=make_engine(str(db.ops_url), timeout, db.app_pool),
+            ops_agent=make_engine(str(db.agent_ops_url), timeout, db.agent_pool),
         )
 
     async def dispose(self) -> None:

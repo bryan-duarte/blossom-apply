@@ -4,7 +4,11 @@ import httpx
 from pydantic import BaseModel, ValidationError
 
 from blossom.modules.members.contract import MemberProfile, RefundCommand, RefundReceipt
-from blossom.modules.members.errors import CoreBankingUnavailable, MemberNotFound
+from blossom.modules.members.errors import (
+    CoreBankingRejected,
+    CoreBankingUnavailable,
+    MemberNotFound,
+)
 
 HTTP_NOT_FOUND = 404
 
@@ -44,6 +48,8 @@ class CoreBankingClient:
 
     @staticmethod
     def _parse[Model: BaseModel](response: httpx.Response, model: type[Model]) -> Model:
+        if response.is_client_error:
+            raise CoreBankingRejected(f"status_{response.status_code}")
         if not response.is_success:
             raise CoreBankingUnavailable(f"status_{response.status_code}")
         try:

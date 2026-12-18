@@ -1,4 +1,4 @@
-import type { CaseSummary, RiskLevel } from '../shared/api/types'
+import type { CaseStatus, CaseSummary, RiskLevel } from '../shared/api/types'
 import { t } from '../shared/i18n/t'
 import { GROUP_OF_STATUS, type QueueGroup } from './labels'
 
@@ -34,10 +34,20 @@ export function validateQueueSearch(search: Record<string, unknown>): QueueSearc
   }
 }
 
-export function inView(summary: CaseSummary, view: QueueView): boolean {
-  const group = GROUP_OF_STATUS[summary.status]
+export function statusInView(status: CaseStatus, view: QueueView): boolean {
+  const group = GROUP_OF_STATUS[status]
   if (group === null) return false
   return view === 'open' ? group !== 'done' : group === view
+}
+
+export function inView(summary: CaseSummary, view: QueueView): boolean {
+  return statusInView(summary.status, view)
+}
+
+export function countInView(counts: Partial<Record<CaseStatus, number>>, view: QueueView): number {
+  return Object.entries(counts)
+    .filter(([status]) => statusInView(status as CaseStatus, view))
+    .reduce((total, [, count]) => total + (count ?? 0), 0)
 }
 
 export function filterCases(cases: CaseSummary[], search: QueueSearch): CaseSummary[] {

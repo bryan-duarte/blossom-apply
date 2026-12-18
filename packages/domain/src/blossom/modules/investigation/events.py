@@ -3,9 +3,8 @@ from typing import Any
 from langchain_core.messages import AIMessage, ToolMessage
 from langchain_core.messages.ai import UsageMetadata
 
-from blossom.core.ai_catalog import model_info
-from blossom.core.costs import TokenCounts, price_call
 from blossom.core.redaction import redact
+from blossom.modules.ai_usage.client import TokenCounts, model_info, price_call
 from blossom.modules.ai_usage.contract import AiStep
 from blossom.modules.investigation.schemas import ModelCallPayload, ToolCallPayload
 from blossom.modules.investigation.timing import LATENCY_KEY

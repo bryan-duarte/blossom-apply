@@ -10,6 +10,7 @@ export type MemberConversation = Schema<'MemberConversation'>
 export type CaseStatus = Schema<'CaseStatus'>
 export type RiskLevel = Schema<'RiskLevel'>
 export type CaseSummary = Schema<'CaseSummary'>
+export type CasePage = Schema<'CasePage'>
 export type ReasonView = Schema<'ReasonView'>
 export type ScreeningView = Schema<'ScreeningView'>
 
@@ -46,6 +47,7 @@ export type AccountTransaction = Schema<'AccountTransaction'>
 export type NewMessage = Schema<'NewMessage'>
 
 export type StaffMember = Schema<'StaffMember'>
+export type EventsTicket = Schema<'EventsTicket'>
 export type StaffRole = Schema<'StaffRole'>
 
 // Run events arrive over SSE, so they are not in the OpenAPI schema.

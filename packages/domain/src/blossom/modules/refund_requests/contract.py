@@ -114,6 +114,7 @@ class LockedRequest(BaseModel):
     recommendation: Recommendation
     amount: Decimal
     sub_account_id: int | None
+    fee_transaction_ids: list[int]
     requires_supervisor: bool
     rules_version: int
     draft_reply: str

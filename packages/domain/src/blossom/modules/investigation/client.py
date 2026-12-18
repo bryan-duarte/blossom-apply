@@ -1,7 +1,7 @@
 from typing import Protocol
 from uuid import UUID
 
-from blossom.modules.investigation.contract import RunAccepted, RunSummary
+from blossom.modules.investigation.contract import AgentExchange, RunAccepted, RunSummary
 
 
 class InvestigationClient(Protocol):
@@ -10,3 +10,14 @@ class InvestigationClient(Protocol):
 
 class RunSummaries(Protocol):
     async def latest_for_case(self, case_id: UUID) -> RunSummary | None: ...
+
+
+# Inbound: the use cases the API may call. The container exposes the module as this type.
+class InvestigationCommands(Protocol):
+    async def start_run(self, case_id: UUID, actor_id: str) -> RunAccepted: ...
+
+    async def send_message(self, case_id: UUID, question: str, actor_id: str) -> RunAccepted: ...
+
+    async def exchanges(self, case_id: UUID) -> list[AgentExchange]: ...
+
+    async def reap_stale_runs(self) -> None: ...

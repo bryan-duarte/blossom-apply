@@ -38,6 +38,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/runs/{run_id}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Run Events */
+        get: operations["run_events_runs__run_id__events_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/member/conversations": {
         parameters: {
             query?: never;
@@ -160,17 +177,34 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/runs/{run_id}/events": {
+    "/policies/documents/{document_id}/approve": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Run Events */
-        get: operations["run_events_runs__run_id__events_get"];
-        put?: never;
+        get?: never;
+        /** Approve Document */
+        put: operations["approve_document_policies_documents__document_id__approve_put"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/runs/{run_id}/events/ticket": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run Events Ticket */
+        post: operations["run_events_ticket_runs__run_id__events_ticket_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -419,6 +453,23 @@ export interface components {
             decisions: components["schemas"]["DecisionView"][];
             ai_usage: components["schemas"]["AiUsageSummary"];
         };
+        /** CasePage */
+        CasePage: {
+            /** Items */
+            items: components["schemas"]["CaseSummary"][];
+            /**
+             * Next Cursor
+             * @description Pass it as ?cursor= for the next page. Null on the last page.
+             */
+            next_cursor: string | null;
+            /**
+             * Counts
+             * @description How many cases each status has, resolved cases left out.
+             */
+            counts: {
+                [key: string]: number;
+            };
+        };
         /**
          * CaseStatus
          * @enum {string}
@@ -556,12 +607,22 @@ export interface components {
          * DocumentStatus
          * @enum {string}
          */
-        DocumentStatus: "processing" | "ready" | "failed";
+        DocumentStatus: "processing" | "pending_review" | "ready" | "ready_partial" | "failed";
         /**
          * DocumentType
          * @enum {string}
          */
         DocumentType: "md" | "txt" | "pdf";
+        /** EventsTicket */
+        EventsTicket: {
+            /** Ticket */
+            ticket: string;
+            /**
+             * Expires At
+             * @description When the ticket ends, in Unix seconds.
+             */
+            expires_at: number;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -661,6 +722,10 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /** Approved By */
+            approved_by?: string | null;
+            /** Approved At */
+            approved_at?: string | null;
         };
         /** ReasonView */
         ReasonView: {
@@ -778,6 +843,11 @@ export interface components {
              */
             luis_approval_limit: number | string;
             /**
+             * Supervisor Approval Limit
+             * @default 500
+             */
+            supervisor_approval_limit: number | string;
+            /**
              * Min Agent Confidence
              * @default 0.75
              */
@@ -807,6 +877,11 @@ export interface components {
              * @default 50.00
              */
             luis_approval_limit: string;
+            /**
+             * Supervisor Approval Limit
+             * @default 500
+             */
+            supervisor_approval_limit: string;
             /**
              * Min Agent Confidence
              * @default 0.75
@@ -859,6 +934,11 @@ export interface components {
             question: string | null;
             /** Outcome Reason */
             outcome_reason: string | null;
+            /**
+             * Outcome Note
+             * @description The note of the assistant for the team member on a hand-off.
+             */
+            outcome_note?: string | null;
             /**
              * Started At
              * Format: date-time
@@ -1027,6 +1107,41 @@ export interface operations {
             };
         };
     };
+    run_events_runs__run_id__events_get: {
+        parameters: {
+            query: {
+                ticket: string;
+            };
+            header?: {
+                "last-event-id"?: number | null;
+            };
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_conversations_member_conversations_get: {
         parameters: {
             query?: never;
@@ -1163,7 +1278,11 @@ export interface operations {
     };
     list_cases_cases_get: {
         parameters: {
-            query?: never;
+            query?: {
+                include_resolved?: boolean;
+                cursor?: string | null;
+                limit?: number;
+            };
             header?: {
                 "x-actor-role"?: string | null;
                 "x-actor-id"?: string | null;
@@ -1179,7 +1298,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CaseSummary"][];
+                    "application/json": components["schemas"]["CasePage"];
                 };
             };
             /** @description Validation Error */
@@ -1363,14 +1482,46 @@ export interface operations {
             };
         };
     };
-    run_events_runs__run_id__events_get: {
+    approve_document_policies_documents__document_id__approve_put: {
         parameters: {
-            query?: {
-                role?: string | null;
-                id?: string | null;
-            };
+            query?: never;
             header?: {
-                "last-event-id"?: number | null;
+                "x-actor-role"?: string | null;
+                "x-actor-id"?: string | null;
+            };
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PolicyDocumentView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    run_events_ticket_runs__run_id__events_ticket_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-actor-role"?: string | null;
+                "x-actor-id"?: string | null;
             };
             path: {
                 run_id: string;
@@ -1385,7 +1536,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/event-stream": unknown;
+                    "application/json": components["schemas"]["EventsTicket"];
                 };
             };
             /** @description Validation Error */
