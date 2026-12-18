@@ -7,13 +7,17 @@ import { Icon } from '../shared/ui/Icon'
 
 const count = (amount: number) => amount.toLocaleString('en-US')
 
+function callCount(calls: number): string {
+  return calls === 1 ? t('ai.oneCall') : t('ai.calls').replace('{calls}', count(calls))
+}
+
 function cacheLine(line: AiUsageLine): string | null {
   const usesCache = line.cache_read_tokens > 0 || line.cache_write_tokens > 0
   if (!usesCache) return null
-  return t('ai.cache')
-    .replace('{calls}', count(line.calls))
+  const cacheUse = t('ai.cache')
     .replace('{read}', count(line.cache_read_tokens))
     .replace('{written}', count(line.cache_write_tokens))
+  return `${callCount(line.calls)} · ${cacheUse}`
 }
 
 function UsageRow({ line }: { line: AiUsageLine }) {
@@ -33,7 +37,7 @@ function UsageRow({ line }: { line: AiUsageLine }) {
         {line.calls > 1 && !cache && (
           <>
             <span aria-hidden>·</span>
-            <span>{t('ai.calls').replace('{calls}', count(line.calls))}</span>
+            <span>{callCount(line.calls)}</span>
           </>
         )}
         {line.fallback_used && <Badge tone="outline">{t('ai.backupModel')}</Badge>}
