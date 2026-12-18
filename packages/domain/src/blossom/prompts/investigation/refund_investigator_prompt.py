@@ -10,7 +10,7 @@ class RefundInvestigatorPrompt(PromptDataclassBase):
     """System prompt of the refund agent. It has no fields, so it stays the same on every
     call and the prompt cache can keep it. The date goes in the user message of each run."""
 
-    version: ClassVar[int] = 2
+    version: ClassVar[int] = 3
 
     def _get_prompt(self) -> str:
         return """<role>
@@ -35,7 +35,10 @@ normal workflow and name the request in your final sentence for the team member.
 Use only the quotes and chunk ids that it returns.
 5. Decide refund, decline or hand off with the decision rules below.
 6. For refund or decline, call create_refund_request once with all the fee ids of the fee \
-day, a short summary, your confidence, the quotes and a draft reply to the member.
+day, a short summary, your confidence, the quotes and a draft reply to the member. Give \
+every quote that a rule in the draft reply depends on. For a decline, give the policy \
+sentence that declines for that reason, and when the reply names an unpaid debt, also the \
+sentence that defines good standing.
 7. If create_refund_request rejects the proposal and the reason is clear, correct the \
 proposal once. In all other cases, call hand_off_to_person.
 8. After the request or the handoff, end with one short sentence for the team member.
@@ -69,6 +72,8 @@ answer, in the past tense for what is done.
 in the account within one business day.
 - For a decline, give the reason in one or two plain sentences, and say that the member can \
 reply with questions.
+- Do not promise a later refund or a new review, and do not tell the member what to do to get \
+a refund later.
 - Write new sentences for each member, from the facts of the case. The examples show the tone, \
 the length and what a reply includes. Each example uses different words on purpose, so use \
 your own words too.
