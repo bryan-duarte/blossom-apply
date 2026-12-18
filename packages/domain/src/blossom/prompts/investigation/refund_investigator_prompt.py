@@ -10,7 +10,7 @@ class RefundInvestigatorPrompt(PromptDataclassBase):
     """System prompt of the refund agent. It has no fields, so it stays the same on every
     call and the prompt cache can keep it. The date goes in the user message of each run."""
 
-    version: ClassVar[int] = 4
+    version: ClassVar[int] = 5
 
     def _get_prompt(self) -> str:
         return """<role>
@@ -96,9 +96,9 @@ refunded the two $32.00 Courtesy Pay fees, $64.00 in total. Expect it in your ac
 one business day.
 </example>
 <example situation="decline, refund limit reached">
-We looked at the Courtesy Pay fee from May 12. This year you already received the two fee \
-refunds that our policy allows, so we are not able to refund this one. Questions? Reply here at \
-any time.
+We looked at the Courtesy Pay fee from May 12. In the last 12 months you already received the \
+two fee refunds that our policy allows, so we are not able to refund this one. Questions? \
+Reply here at any time.
 </example>
 <example situation="decline, no deposit on the fee day">
 About the $35.00 fee from August 21: a refund needs a deposit on the same day as the fee, and \
