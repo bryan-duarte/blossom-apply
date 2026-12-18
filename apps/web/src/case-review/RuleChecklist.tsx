@@ -63,23 +63,32 @@ export function RuleChecklist({ request }: { request: RefundRequestView }) {
               >
                 <Icon name={mark.icon} size={13} strokeWidth={2.8} />
               </span>
-              <span>
+              <span className="pt-px">
                 {line}
-                <span className="block text-[13px] text-steel">{mark.label}</span>
+                {check.effect === 'pass' ? (
+                  <span className="sr-only">. {mark.label}</span>
+                ) : (
+                  <span className="block text-[13px] font-medium text-steel">{mark.label}</span>
+                )}
               </span>
               {evidence && (
                 <button
                   type="button"
                   aria-expanded={isOpen}
                   onClick={() => setOpenRule(isOpen ? null : check.check_id)}
-                  className="min-h-8 text-sm text-navy underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-navy"
+                  className="press -my-1 flex min-h-8 items-center gap-1 rounded-full px-3 text-[13px] font-medium text-navy hover:bg-clay focus-visible:outline-2 focus-visible:outline-navy"
                 >
                   {isOpen ? t('rule.hideEvidence') : t('rule.showEvidence')}
+                  <Icon
+                    name="chevronDown"
+                    size={14}
+                    className={`transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`}
+                  />
                 </button>
               )}
             </div>
             {isOpen && evidence && (
-              <div className="slide-up mt-3 ml-[34px] rounded-2xl bg-clay p-3">
+              <div className="slide-up mt-3 rounded-2xl border border-sand p-3 sm:ml-[34px]">
                 <TransactionList entries={evidence} />
               </div>
             )}

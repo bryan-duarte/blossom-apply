@@ -2,6 +2,7 @@ import { useRef, useState, type ChangeEvent } from 'react'
 import { t } from '../shared/i18n/t'
 import { Button } from '../shared/ui/Button'
 import { ErrorNotice } from '../shared/ui/ErrorNotice'
+import { Icon } from '../shared/ui/Icon'
 import { useUploadDocument } from './api'
 
 const MAX_BYTES = 2 * 1024 * 1024
@@ -29,7 +30,7 @@ export function DocumentUpload() {
   }
 
   return (
-    <div className="space-y-2">
+    <div className="grid justify-items-end gap-2">
       <input
         ref={input}
         type="file"
@@ -38,7 +39,13 @@ export function DocumentUpload() {
         className="sr-only"
         aria-label={t('documents.add')}
       />
-      <Button pending={upload.isPending} onClick={() => input.current?.click()}>
+      <Button
+        size="sm"
+        pending={upload.isPending}
+        title={t('documents.accepted')}
+        onClick={() => input.current?.click()}
+      >
+        <Icon name="upload" size={15} />
         {t('documents.add')}
       </Button>
       {problem && (

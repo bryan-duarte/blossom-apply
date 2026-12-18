@@ -1,7 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
+import { useState } from 'react'
 import { t } from '../shared/i18n/t'
+import { Badge } from '../shared/ui/Badge'
 import { Card } from '../shared/ui/Card'
 import { ErrorNotice } from '../shared/ui/ErrorNotice'
+import { Icon } from '../shared/ui/Icon'
+import { PageHeader } from '../shared/ui/PageHeader'
 import { rulesQuery, useSaveRules } from './api'
 import { DocumentList } from './DocumentList'
 import { DocumentUpload } from './DocumentUpload'
@@ -11,23 +15,19 @@ import { RuleSetForm } from './RuleSetForm'
 export function RulesPage() {
   const rules = useQuery(rulesQuery)
   const save = useSaveRules()
+  const [showHistory, setShowHistory] = useState(false)
   return (
-    <div className="grid gap-5 p-4 sm:p-6 lg:p-8">
-      <header className="grid gap-2">
-        <p className="text-sm font-semibold text-terracotta">{t('console.admin')}</p>
-        <h1 className="text-[32px] leading-tight font-semibold tracking-[-0.04em] sm:text-[40px]">
-          {t('rules.title')}
-        </h1>
-        <p className="max-w-[68ch] text-steel">{t('rules.lead')}</p>
-      </header>
-      <div className="grid gap-4 xl:grid-cols-2">
+    <div className="grid max-w-[1200px] gap-6 p-4 sm:p-6 lg:p-8">
+      <PageHeader icon="sliders" title={t('rules.title')} lead={t('rules.lead')} />
+      <div className="grid items-start gap-4 xl:grid-cols-2">
         <Card
           title={t('rules.refundRules')}
+          icon="list"
           aside={
             rules.data && (
-              <span className="text-sm text-steel">
+              <Badge tone="success" icon="check">
                 {t('rules.activeVersion').replace('{version}', String(rules.data.active.version))}
-              </span>
+              </Badge>
             )
           }
         >
@@ -36,22 +36,43 @@ export function RulesPage() {
           )}
           {rules.isError && <ErrorNotice error={rules.error} />}
           {rules.data && (
-            <div className="space-y-4">
+            <div className="grid gap-4">
               <RuleSetForm
                 key={rules.data.active.version}
                 ruleSet={rules.data.active}
                 save={save}
               />
-              <details className="text-sm">
-                <summary className="min-h-8 cursor-pointer">{t('rules.history')}</summary>
-                <div className="pt-3">
-                  <RuleHistory history={rules.data.history} />
-                </div>
-              </details>
+              <div className="rounded-2xl bg-clay/60">
+                <button
+                  type="button"
+                  aria-expanded={showHistory}
+                  aria-controls="rule-history"
+                  onClick={() => setShowHistory(!showHistory)}
+                  className="press flex min-h-11 w-full items-center gap-2 rounded-2xl px-4 text-sm font-medium hover:bg-clay focus-visible:outline-2 focus-visible:outline-navy"
+                >
+                  <Icon name="history" size={16} />
+                  {t('rules.history')}
+                  <Icon
+                    name="chevronDown"
+                    size={15}
+                    className={`ml-auto transition-transform duration-200 ${showHistory ? 'rotate-180' : ''}`}
+                  />
+                </button>
+                {showHistory && (
+                  <div id="rule-history" className="slide-up px-4 pt-1 pb-4">
+                    <RuleHistory history={rules.data.history} />
+                  </div>
+                )}
+              </div>
             </div>
           )}
         </Card>
-        <Card title={t('documents.title')} aside={<DocumentUpload />}>
+        <Card
+          title={t('documents.title')}
+          icon="book"
+          description={t('documents.lead')}
+          aside={<DocumentUpload />}
+        >
           <DocumentList />
         </Card>
       </div>

@@ -100,24 +100,25 @@ export function MessageCard({ detail }: { detail: CaseDetail }) {
   ]
 
   return (
-    <Card
-      title={t('case.asked')}
-      aside={<span className="text-sm text-steel">{t('case.checksNote')}</span>}
-    >
+    <Card title={t('case.asked')} icon="user" description={t('case.checksNote')}>
       {screening.injection_detected && (
         <p className="mb-3 flex items-start gap-2 rounded-xl bg-error/10 px-4 py-3 text-sm text-error">
           <Icon name="alert" className="mt-0.5" />
           {t('case.injectionWarning')}
         </p>
       )}
-      <p className="rounded-2xl bg-clay px-4 py-3.5 leading-relaxed break-words whitespace-pre-wrap">
+      <blockquote className="rounded-2xl bg-clay px-4 py-3.5 text-[17px] leading-relaxed break-words whitespace-pre-wrap">
         {detail.masked_message ? (
           <MaskedText text={detail.masked_message} />
         ) : (
           t('case.messageHidden')
         )}
-      </p>
-      <dl className="mt-4 grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] overflow-hidden rounded-2xl border border-sand">
+      </blockquote>
+      <h3 className="mt-5 mb-2 flex items-center gap-1.5 text-sm font-semibold">
+        <Icon name="shieldCheck" size={16} />
+        {t('case.checks')}
+      </h3>
+      <dl className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] overflow-hidden rounded-2xl border border-sand">
         {fields.map((field) => (
           <div key={field.label} className="-mr-px -mb-px border-r border-b border-sand px-4 py-3">
             <dt className="text-[13px] text-steel">{field.label}</dt>
@@ -136,9 +137,12 @@ export function MessageCard({ detail }: { detail: CaseDetail }) {
         ))}
       </dl>
       {screening.reasons.length > 0 && (
-        <ul className="mt-3 list-disc space-y-1 pl-5 text-sm">
+        <ul className="mt-3 grid gap-1.5 text-sm">
           {screening.reasons.map((reason) => (
-            <li key={reason.code}>{reason.message}</li>
+            <li key={reason.code} className="flex items-start gap-2">
+              <Icon name="info" size={16} className="mt-0.5 text-steel" />
+              {reason.message}
+            </li>
           ))}
         </ul>
       )}

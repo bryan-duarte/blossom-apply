@@ -1,11 +1,15 @@
-import type { TransactionView } from '../shared/api/types'
+import type { TransactionKind, TransactionView } from '../shared/api/types'
+import { shortDay } from '../shared/format'
 import { t } from '../shared/i18n/t'
+import { Badge } from '../shared/ui/Badge'
+import { Icon, type IconName } from '../shared/ui/Icon'
 import { money } from './labels'
 
-const ORDER_DIGITS = 4
-
-function postingOrder(ref: string): string {
-  return ref.slice(-ORDER_DIGITS)
+const KIND_ICONS: Record<TransactionKind, IconName> = {
+  fee: 'receipt',
+  payment: 'arrowOut',
+  deposit: 'arrowIn',
+  refund: 'undo',
 }
 
 export function TransactionList({ entries }: { entries: TransactionView[] }) {
@@ -23,38 +27,38 @@ export function TransactionList({ entries }: { entries: TransactionView[] }) {
           </tr>
         </thead>
         <tbody>
-          {entries.map((entry) => {
+          {entries.map((entry, index) => {
             const isFee = entry.kind === 'fee'
             return (
               <tr
                 key={entry.id}
-                className={`border-b border-sand ${isFee ? 'bg-terracotta/7' : ''}`}
+                className={`border-b border-sand last:border-b-0 ${isFee ? 'bg-terracotta/[0.06]' : ''}`}
               >
-                <td
-                  className={`py-2.5 pr-3 whitespace-nowrap text-steel tabular-nums ${
-                    isFee ? 'shadow-[inset_3px_0_0_var(--color-terracotta)] pl-3' : ''
-                  }`}
-                >
-                  {entry.date} · {postingOrder(entry.posting_ref)}
-                </td>
-                <td className="py-2.5 pr-3">
-                  {entry.description}
-                  {isFee && (
-                    <span className="ml-2 text-[13px] font-semibold text-terracotta">
-                      {t('evidence.feeMark')}
+                <td className="py-3 pr-3 pl-2 whitespace-nowrap text-steel tabular-nums">
+                  <span className="inline-flex items-center gap-2">
+                    <span className="grid size-5 place-items-center rounded-full bg-clay text-[11px] font-semibold text-navy">
+                      {index + 1}
                     </span>
-                  )}
+                    {shortDay(entry.date)}
+                  </span>
+                </td>
+                <td className="py-3 pr-3">
+                  <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <Icon name={KIND_ICONS[entry.kind]} size={15} className="text-steel" />
+                    <span>{entry.description}</span>
+                    {isFee && <Badge tone="accent">{t('evidence.feeMark')}</Badge>}
+                  </span>
                 </td>
                 <td
-                  className={`py-2.5 pr-3 text-right whitespace-nowrap tabular-nums ${
+                  className={`py-3 pr-3 text-right font-medium whitespace-nowrap tabular-nums ${
                     Number(entry.amount) > 0 ? 'text-success' : ''
                   }`}
                 >
                   {money(entry.amount)}
                 </td>
                 <td
-                  className={`py-2.5 text-right whitespace-nowrap tabular-nums ${
-                    Number(entry.balance_after) < 0 ? 'text-error' : 'text-steel'
+                  className={`py-3 pr-2 text-right whitespace-nowrap tabular-nums ${
+                    Number(entry.balance_after) < 0 ? 'font-medium text-error' : 'text-steel'
                   }`}
                 >
                   {money(entry.balance_after)}

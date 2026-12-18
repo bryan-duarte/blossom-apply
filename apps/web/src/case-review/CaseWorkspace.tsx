@@ -34,7 +34,17 @@ function CaseList({ search, onSearch: update }: Props) {
       className="max-xl:max-h-[50vh] max-xl:overflow-auto xl:h-full xl:overflow-auto"
     >
       <div className="sticky top-0 z-10 grid gap-3 bg-clay px-4 pt-5 pb-3">
-        <h1 className="text-xl font-semibold tracking-[-0.03em]">{title}</h1>
+        <div className="flex items-center justify-between gap-3">
+          <h1 className="text-xl font-semibold tracking-[-0.03em]">{title}</h1>
+          {queue.data && (
+            <span
+              aria-label={t('queue.count').replace('{count}', String(cases.length))}
+              className="min-w-7 rounded-full bg-white px-2 text-center text-[13px] leading-6 font-semibold tabular-nums"
+            >
+              {cases.length}
+            </span>
+          )}
+        </div>
         <label className="relative block">
           <span className="sr-only">{t('queue.search')}</span>
           <Icon
@@ -47,10 +57,14 @@ function CaseList({ search, onSearch: update }: Props) {
             value={search.q ?? ''}
             placeholder={t('queue.searchHint')}
             onChange={(event) => update({ q: event.target.value || undefined })}
-            className="min-h-11 w-full rounded-xl border border-fog bg-white pr-3 pl-10 text-base focus:border-navy focus:outline-none focus-visible:ring-1 focus-visible:ring-navy"
+            className="min-h-11 w-full rounded-xl border border-sand bg-white pr-3 pl-10 text-[15px] placeholder:text-ash hover:border-fog focus:border-navy focus:outline-none focus-visible:ring-1 focus-visible:ring-navy"
           />
         </label>
-        <div role="group" aria-label={t('queue.risk')} className="flex flex-wrap gap-1.5">
+        <div
+          role="group"
+          aria-label={t('queue.risk')}
+          className="flex gap-0.5 overflow-x-auto rounded-full border border-sand bg-white p-1"
+        >
           {RISK_FILTERS.map(({ risk, label }) => {
             const pressed = (search.risk ?? 'all') === risk
             return (
@@ -59,10 +73,8 @@ function CaseList({ search, onSearch: update }: Props) {
                 type="button"
                 aria-pressed={pressed}
                 onClick={() => update({ risk: risk === 'all' ? undefined : risk })}
-                className={`press min-h-8 rounded-full border px-3 text-[13px] font-medium focus-visible:outline-2 focus-visible:outline-navy ${
-                  pressed
-                    ? 'border-navy bg-navy text-white'
-                    : 'border-sand bg-white hover:border-fog'
+                className={`press min-h-8 flex-1 rounded-full px-2.5 text-[13px] font-medium whitespace-nowrap focus-visible:outline-2 focus-visible:outline-navy ${
+                  pressed ? 'bg-navy text-white' : 'text-steel hover:bg-clay hover:text-navy'
                 }`}
               >
                 {label}
@@ -78,9 +90,10 @@ function CaseList({ search, onSearch: update }: Props) {
           ))}
         {queue.isError && <ErrorNotice error={queue.error} />}
         {queue.data && cases.length === 0 && (
-          <p className="rounded-[20px] border border-dashed border-fog px-4 py-8 text-center text-sm text-steel">
-            {t('queue.empty')}
-          </p>
+          <div className="grid justify-items-center gap-2 rounded-[20px] border border-dashed border-fog px-6 py-10 text-center">
+            <Icon name="inbox" size={22} className="text-steel" />
+            <p className="text-sm text-steel">{t('queue.empty')}</p>
+          </div>
         )}
         {cases.map((summary) => (
           <CaseRow key={summary.id} summary={summary} selected={summary.id === params.caseId} />
@@ -91,30 +104,41 @@ function CaseList({ search, onSearch: update }: Props) {
 }
 
 function CaseRow({ summary, selected }: { summary: CaseSummary; selected: boolean }) {
+  const amount = Number(summary.amount_in_question ?? 0)
   return (
     <Link
       to="/luis/cases/$caseId"
       params={{ caseId: summary.id }}
       search={(previous: QueueSearch) => previous}
       aria-current={selected || undefined}
-      className={`press grid gap-1.5 rounded-[20px] border bg-white p-4 focus-visible:outline-2 focus-visible:outline-navy ${
-        selected ? 'border-2 border-navy p-[15px]' : 'border-sand hover:border-fog'
+      className={`press grid gap-2 rounded-[20px] border bg-white px-4 py-3.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy ${
+        selected ? 'border-navy ring-1 ring-navy' : 'border-sand hover:border-fog'
       }`}
     >
       <span className="flex items-baseline justify-between gap-3">
-        <span className="truncate font-semibold">{summary.subject}</span>
-        <span className="flex-none text-[13px] text-steel">
-          {waitingFor(summary.waiting_since)}
+        <span className="truncate font-semibold tracking-[-0.01em]">{summary.subject}</span>
+        {amount > 0 && (
+          <span className="flex-none font-semibold tabular-nums">
+            {money(summary.amount_in_question ?? '0')}
+          </span>
+        )}
+      </span>
+      <span className="flex items-center gap-3 text-[13px] text-steel">
+        <span className="flex min-w-0 items-center gap-1.5">
+          <Icon name="card" size={14} />
+          <span className="truncate">{summary.member_label}</span>
+        </span>
+        <span className="flex flex-none items-center gap-1.5">
+          <Icon name="clock" size={14} />
+          <span className="tabular-nums">{waitingFor(summary.waiting_since)}</span>
         </span>
       </span>
-      <span className="text-sm text-steel">{summary.member_label}</span>
       <span className="flex flex-wrap items-center gap-1.5">
         <Badge tone={STATUS_TONES[summary.status]}>{STATUS_LABELS[summary.status]}</Badge>
-        {summary.risk_level === 'high' && <Badge tone="error">{t('risk.high')}</Badge>}
-        {summary.amount_in_question && (
-          <span className="ml-auto text-sm font-semibold tabular-nums">
-            {money(summary.amount_in_question)}
-          </span>
+        {summary.risk_level === 'high' && (
+          <Badge tone="error" icon="alert">
+            {t('risk.high')}
+          </Badge>
         )}
       </span>
     </Link>
