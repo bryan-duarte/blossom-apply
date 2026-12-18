@@ -71,6 +71,8 @@ CATALOG: dict[Language, dict[str, str]] = {
         "refund_could_not_be_sent": "The refund could not be sent. Please review this case.",
         "rules_not_ready": "The refund rules are not set up yet. Please try again later.",
         "too_many_requests": "Too many requests. Please wait a moment and try again.",
+        "demo_sign_in_failed": "That email and password do not match. Check both and try again.",
+        "demo_session_required": "Your demo session ended. Please sign in again.",
         "unknown_actor": "Please choose who you are in the test ribbon and try again.",
         "member_only": "Only members can do this.",
         "staff_only": "Only credit union staff can do this.",
