@@ -48,3 +48,4 @@ class ScreeningResult(BaseModel):
     language: str | None = None
     jev_model: str | None = None
     cost_usd: Decimal | None = None
+    latency_ms: int = 0

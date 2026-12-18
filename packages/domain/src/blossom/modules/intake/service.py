@@ -1,16 +1,19 @@
 from uuid import UUID
 
+from blossom.clients.ai_usage import AiUsageClient
 from blossom.clients.cases import CasesClient
 from blossom.clients.conversations import ConversationsClient
 from blossom.clients.guardrails import GuardrailsClient
 from blossom.clients.investigation import InvestigationClient
 from blossom.clients.screening import ScreeningClient
+from blossom.contracts.ai_usage import AiStep
 from blossom.contracts.cases import CaseStatus, NewCase
 from blossom.contracts.conversations import OpenConversation
 from blossom.contracts.guardrails import GuardrailVerdict
 from blossom.contracts.screening import RISK_ORDER, RiskLevel, RiskReason, ScreeningResult, Topic
 from blossom.core.errors import Conflict
 from blossom.core.logging import get_logger
+from blossom.core.usage_rows import guardrail_usage, jev_usage
 
 AUTO_RUN_MIN_TOPIC_PROBABILITY = 0.7
 SYSTEM_ACTOR_ID = "system"
@@ -61,12 +64,14 @@ class IntakeService:
         screening: ScreeningClient,
         cases: CasesClient,
         investigation: InvestigationClient,
+        usage: AiUsageClient,
     ) -> None:
         self._conversations = conversations
         self._guardrails = guardrails
         self._screening = screening
         self._cases = cases
         self._investigation = investigation
+        self._usage = usage
 
     async def process(self, conversation_id: int) -> None:
         already_open = await self._cases.conversations_with_case([conversation_id])
@@ -78,10 +83,12 @@ class IntakeService:
         verdict = await self._guardrails.check_input(conversation.member_text)
         subject_verdict = await self._guardrails.check_input(conversation.subject)
         masked_subject = subject_verdict.masked_text or UNCHECKED_SUBJECT
-        new_case = await self._new_case(conversation, verdict, masked_subject)
+        screening = await self._screen(conversation, verdict)
+        new_case = _new_case(conversation, verdict, masked_subject, screening)
         case, created = await self._cases.open(new_case)
         if not created:
             return
+        await self._record_usage(case.id, (verdict, subject_verdict), screening)
         logger.info("case_opened", extra={"case_id": str(case.id), "status": case.status})
         if case.language:
             await self._conversations.set_language(conversation.first_message_id, case.language)
@@ -109,36 +116,67 @@ class IntakeService:
         except Exception:
             logger.exception("auto_run_failed", extra={"case_id": str(case_id)})
 
-    async def _new_case(
-        self, conversation: OpenConversation, verdict: GuardrailVerdict, masked_subject: str
-    ) -> NewCase:
-        base = {
-            "conversation_id": conversation.conversation_id,
-            "member_id": conversation.member_id,
-            "subject": masked_subject,
-            "account_last4": conversation.account_last4,
-        }
+    async def _screen(
+        self, conversation: OpenConversation, verdict: GuardrailVerdict
+    ) -> ScreeningResult | None:
         if verdict.status == "unavailable":
-            return NewCase(
-                **base,
-                status=CaseStatus.NEEDS_TRIAGE,
-                attention_reason_code="guardrails_unavailable",
-            )
+            return None
         screening = await self._screening.screen(verdict)
         if conversation.transaction_id is not None:
-            screening = asked_about_a_fee(screening)
-        status = status_for(verdict.injection_detected, screening)
+            return asked_about_a_fee(screening)
+        return screening
+
+    async def _record_usage(
+        self,
+        case_id: UUID,
+        verdicts: tuple[GuardrailVerdict, ...],
+        screening: ScreeningResult | None,
+    ) -> None:
+        for verdict in verdicts:
+            if verdict.status == "checked":
+                await self._usage.record(guardrail_usage(case_id, AiStep.INPUT_CHECK, verdict))
+        if screening is not None and screening.jev_model is not None:
+            await self._usage.record(
+                jev_usage(
+                    case_id,
+                    AiStep.SCREENING,
+                    screening.jev_model,
+                    screening.cost_usd,
+                    screening.latency_ms,
+                )
+            )
+
+
+def _new_case(
+    conversation: OpenConversation,
+    verdict: GuardrailVerdict,
+    masked_subject: str,
+    screening: ScreeningResult | None,
+) -> NewCase:
+    base = {
+        "conversation_id": conversation.conversation_id,
+        "member_id": conversation.member_id,
+        "subject": masked_subject,
+        "account_last4": conversation.account_last4,
+    }
+    if screening is None:
         return NewCase(
             **base,
-            status=status,
-            topic=screening.topic,
-            topic_probability=screening.topic_probability,
-            injection_detected=verdict.injection_detected,
-            risk_level=screening.risk_level,
-            risk_reasons=screening.reasons,
-            masked_body=verdict.masked_text,
-            language=screening.language,
-            pii_findings=verdict.pii,
-            attention_reason_code=attention_reason(status, screening),
-            jev_model=screening.jev_model,
+            status=CaseStatus.NEEDS_TRIAGE,
+            attention_reason_code="guardrails_unavailable",
         )
+    status = status_for(verdict.injection_detected, screening)
+    return NewCase(
+        **base,
+        status=status,
+        topic=screening.topic,
+        topic_probability=screening.topic_probability,
+        injection_detected=verdict.injection_detected,
+        risk_level=screening.risk_level,
+        risk_reasons=screening.reasons,
+        masked_body=verdict.masked_text,
+        language=screening.language,
+        pii_findings=verdict.pii,
+        attention_reason_code=attention_reason(status, screening),
+        jev_model=screening.jev_model,
+    )

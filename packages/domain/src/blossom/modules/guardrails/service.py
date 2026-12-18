@@ -1,16 +1,21 @@
+import time
 from collections import Counter
 from typing import Any
 
 from botocore.exceptions import BotoCoreError, ClientError
 
 from blossom.contracts.guardrails import GuardrailVerdict, PiiFinding
+from blossom.core.ai_catalog import GUARDRAIL_MODEL
+from blossom.core.costs import price_units
 from blossom.core.logging import get_logger
+from blossom.core.observability import elapsed_ms
 from blossom.core.timeouts import with_timeout
 from blossom.modules.guardrails.errors import GuardrailUnavailable
 
 MAX_GUARDRAIL_CHARS = 20_000
 CALL_TIMEOUT_S = 12
 PROMPT_ATTACK = "PROMPT_ATTACK"
+UNIT_KEY_SUFFIX = "Units"
 
 logger = get_logger(__name__)
 
@@ -27,16 +32,21 @@ class GuardrailsService:
         if len(text) > MAX_GUARDRAIL_CHARS:
             logger.warning("guardrail_input_too_long", extra={"length": len(text)})
             return GuardrailVerdict.unavailable()
+        started_at = time.monotonic()
         try:
             response = await self._apply(text)
         except GuardrailUnavailable as exc:
             logger.warning("guardrail_unavailable", extra={"cause": str(exc)})
             return GuardrailVerdict.unavailable()
+        billed_units = _billed_units(response)
         return GuardrailVerdict(
             status="checked",
             injection_detected=_attack_detected(response),
             masked_text=_masked_text(response, text),
             pii=_pii_findings(response),
+            latency_ms=elapsed_ms(started_at),
+            text_units=sum(billed_units.values()),
+            cost_usd=price_units(GUARDRAIL_MODEL, billed_units),
         )
 
     async def _apply(self, text: str) -> GuardrailResponse:
@@ -55,6 +65,15 @@ class GuardrailsService:
         except (BotoCoreError, ClientError, TimeoutError) as exc:
             raise GuardrailUnavailable(type(exc).__name__) from exc
         return response
+
+
+def _billed_units(response: GuardrailResponse) -> dict[str, int]:
+    usage = response.get("usage") or {}
+    return {
+        key: int(count)
+        for key, count in usage.items()
+        if key.endswith(UNIT_KEY_SUFFIX) and isinstance(count, int)
+    }
 
 
 def _masked_text(response: GuardrailResponse, original_text: str) -> str:

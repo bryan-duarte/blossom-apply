@@ -1,8 +1,11 @@
-from blossom.contracts.decisions import NoulQuestion, Question
+from blossom.clients.ai_usage import AiUsageClient
+from blossom.contracts.ai_usage import AiStep
+from blossom.contracts.decisions import DecisionAnswers, NoulQuestion, Question
 from blossom.contracts.refund_requests import CheckView, RefundProposal
 from blossom.contracts.refund_rules import RefundFacts
 from blossom.core.errors import TypedDecisionsUnavailable
 from blossom.core.typed_decisions import TypedDecisionsClient
+from blossom.core.usage_rows import jev_usage
 
 SUPPORTS = "facts_support_recommendation"
 SUPPORTED_THRESHOLD = 0.7
@@ -33,8 +36,9 @@ def _masked_state(facts: RefundFacts, proposal: RefundProposal) -> str:
 
 
 class EvidenceChecker:
-    def __init__(self, typed_decisions: TypedDecisionsClient) -> None:
+    def __init__(self, typed_decisions: TypedDecisionsClient, usage: AiUsageClient) -> None:
         self._typed_decisions = typed_decisions
+        self._usage = usage
 
     async def check(self, facts: RefundFacts, proposal: RefundProposal) -> CheckView:
         try:
@@ -46,6 +50,7 @@ class EvidenceChecker:
                 effect="not_run",
                 reason_code="evidence_check_unavailable",
             )
+        await self._record_usage(proposal, answers)
         support = answers.probability(SUPPORTS, default=0.0)
         if support >= SUPPORTED_THRESHOLD:
             return CheckView(source="evidence_check", check_id=SUPPORTS, effect="pass")
@@ -54,4 +59,18 @@ class EvidenceChecker:
         )
         return CheckView(
             source="evidence_check", check_id=SUPPORTS, effect="review", reason_code=reason
+        )
+
+    async def _record_usage(self, proposal: RefundProposal, answers: DecisionAnswers) -> None:
+        if answers.served_model is None:
+            return
+        await self._usage.record(
+            jev_usage(
+                proposal.case_id,
+                AiStep.EVIDENCE_CHECK,
+                answers.served_model,
+                answers.cost_usd,
+                answers.latency_ms,
+                run_id=proposal.run_id,
+            )
         )

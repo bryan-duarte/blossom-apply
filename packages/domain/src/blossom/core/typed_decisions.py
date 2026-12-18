@@ -1,4 +1,5 @@
 import asyncio
+import time
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
@@ -19,6 +20,7 @@ from blossom.contracts.decisions import (
 )
 from blossom.core.errors import TypedDecisionsUnavailable
 from blossom.core.logging import get_logger
+from blossom.core.observability import elapsed_ms
 
 DECISIONS_PATH = "/api/v1/decisions"
 RETRYABLE_STATUS = frozenset({429, 503, 529})
@@ -59,12 +61,13 @@ class TypedDecisionsClient:
             "state": state,
             "questions": {key: question.model_dump() for key, question in questions.items()},
         }
+        started_at = time.monotonic()
         try:
             async with asyncio.timeout(self._timeout_s):
                 payload = await self._post_with_retries(body)
         except (httpx.HTTPError, TimeoutError) as exc:
             raise TypedDecisionsUnavailable(type(exc).__name__) from exc
-        answers = _answers_from_wire(payload)
+        answers = _answers_from_wire(payload, elapsed_ms(started_at))
         logger.info(
             "jev_decision", extra={"model": answers.served_model, "cost_usd": answers.cost_usd}
         )
@@ -88,7 +91,7 @@ class TypedDecisionsClient:
         return payload
 
 
-def _answers_from_wire(payload: JevPayload) -> DecisionAnswers:
+def _answers_from_wire(payload: JevPayload, latency_ms: int) -> DecisionAnswers:
     noul: dict[str, float] = {}
     choices: dict[str, ChoiceAnswer] = {}
     for key, answer in (payload.get("answers") or {}).items():
@@ -107,6 +110,7 @@ def _answers_from_wire(payload: JevPayload) -> DecisionAnswers:
         choices=choices,
         served_model=payload.get("model"),
         cost_usd=_cost(payload),
+        latency_ms=latency_ms,
     )
 
 

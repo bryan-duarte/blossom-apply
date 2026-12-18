@@ -38,6 +38,7 @@ class DecisionAnswers(BaseModel):
     choices: dict[str, ChoiceAnswer] = {}
     served_model: str | None = None
     cost_usd: Decimal | None = None
+    latency_ms: int = 0
 
     def probability(self, key: str, default: float) -> float:
         return self.noul.get(key, default)

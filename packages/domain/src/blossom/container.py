@@ -128,7 +128,7 @@ async def build_container(settings: Settings) -> Container:
         session_factory(engines.ops_agent),
         RuleSetsRepository(ops_sessions),
         DocumentsRepository(ops_sessions),
-        EmbeddingsService(ai_runtime.client, settings.bedrock.embedding_model),
+        EmbeddingsService(ai_runtime.client, settings.bedrock.embedding_model, ai_usage),
         audit,
     )
     conversations = ConversationsService(ConversationsRepository(core_sessions), policies)
@@ -149,7 +149,7 @@ async def build_container(settings: Settings) -> Container:
         refund_request_views,
         refund_rules,
         policies,
-        EvidenceChecker(typed_decisions),
+        EvidenceChecker(typed_decisions, ai_usage),
     )
     run_outcomes = RunOutcomes()
     tools = InvestigationTools(
@@ -169,7 +169,7 @@ async def build_container(settings: Settings) -> Container:
         settings.agent.model,
     )
     investigation = InvestigationService(
-        ops_unit_of_work, runs, cases, runner, run_events, guardrails
+        ops_unit_of_work, runs, cases, runner, run_events, guardrails, ai_usage
     )
     decisions = DecisionsService(
         ops_unit_of_work,
@@ -196,7 +196,7 @@ async def build_container(settings: Settings) -> Container:
         screening=screening,
         conversations=conversations,
         cases=cases,
-        intake=IntakeService(conversations, guardrails, screening, cases, investigation),
+        intake=IntakeService(conversations, guardrails, screening, cases, investigation, ai_usage),
         investigation=investigation,
         policies=policies,
         core_banking_http=core_banking_http,

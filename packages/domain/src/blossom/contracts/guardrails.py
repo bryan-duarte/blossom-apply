@@ -1,3 +1,4 @@
+from decimal import Decimal
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
@@ -17,6 +18,9 @@ class GuardrailVerdict(BaseModel):
     injection_detected: bool = False
     masked_text: str | None = None
     pii: list[PiiFinding] = []
+    latency_ms: int = 0
+    text_units: int = 0
+    cost_usd: Decimal | None = None
 
     @classmethod
     def unavailable(cls) -> "GuardrailVerdict":
