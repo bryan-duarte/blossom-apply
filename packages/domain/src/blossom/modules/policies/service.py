@@ -125,7 +125,7 @@ class PoliciesService:
 
     async def search(self, query: str, top: int = DEFAULT_SEARCH_RESULTS) -> list[PolicyHit]:
         try:
-            query_vector: list[float] | None = await self._embeddings.embed(query)
+            query_vector: list[float] | None = await self._embeddings.embed_query(query)
         except EmbeddingsUnavailable:
             query_vector = None
         async with self._search_sessions() as session:

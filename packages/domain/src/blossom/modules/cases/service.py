@@ -2,6 +2,7 @@ from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from blossom.clients.ai_usage import AiUsageClient
 from blossom.clients.decisions import DecisionViews
 from blossom.clients.investigation import RunSummaries
 from blossom.clients.refund_requests import RefundRequestReader
@@ -58,11 +59,13 @@ class CasesService:
         runs: RunSummaries,
         requests: RefundRequestReader,
         decisions: DecisionViews,
+        usage: AiUsageClient,
     ) -> None:
         self._repository = repository
         self._runs = runs
         self._requests = requests
         self._decisions = decisions
+        self._usage = usage
 
     async def open(self, new_case: NewCase) -> tuple[CaseRecord, bool]:
         return await self._repository.insert_once(new_case)
@@ -97,6 +100,7 @@ class CasesService:
             latest_run=await self._runs.latest_for_case(case_id),
             refund_request=await self._requests.view(case_id),
             decisions=await self._decisions.list_for_case(case_id),
+            ai_usage=await self._usage.summary_for_case(case_id),
         )
 
     async def lock(self, session: AsyncSession, case_id: UUID) -> CaseRecord | None:

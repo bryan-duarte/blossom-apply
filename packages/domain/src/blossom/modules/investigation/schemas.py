@@ -4,6 +4,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
+from blossom.contracts.ai_usage import AiStep
 from blossom.contracts.refund_rules import TransactionKind
 
 HandoffReason = Literal[
@@ -64,3 +65,26 @@ class MemberStanding(BaseModel):
     has_unpaid_debts: bool
     fraud_flag: bool
     member_since_year: int
+
+
+class ModelCallPayload(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    model: str
+    step: AiStep
+    input_tokens: int
+    uncached_input_tokens: int
+    output_tokens: int
+    cache_read_tokens: int
+    cache_write_tokens: int
+    latency_ms: int
+    cost_usd: Decimal | None
+    fallback_used: bool
+
+
+class ToolCallPayload(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    tool: str
+    status: str
+    latency_ms: int

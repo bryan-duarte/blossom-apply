@@ -16,6 +16,7 @@ def _engine(url: str, statement_timeout_ms: int) -> AsyncEngine:
     return create_async_engine(
         url,
         pool_pre_ping=True,
+        hide_parameters=True,
         connect_args={"server_settings": {"statement_timeout": str(statement_timeout_ms)}},
     )
 

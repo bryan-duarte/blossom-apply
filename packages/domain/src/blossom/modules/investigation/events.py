@@ -1,8 +1,15 @@
 from typing import Any
 
 from langchain_core.messages import AIMessage, ToolMessage
+from langchain_core.messages.ai import UsageMetadata
 
+from blossom.contracts.ai_usage import AiStep
 from blossom.contracts.runs import NewRunEvent, RunEventType
+from blossom.core.ai_catalog import model_info
+from blossom.core.costs import TokenCounts, price_call
+from blossom.core.redaction import redact
+from blossom.modules.investigation.schemas import ModelCallPayload, ToolCallPayload
+from blossom.modules.investigation.timing import LATENCY_KEY
 
 TOOL_TITLES: dict[str, tuple[str, str]] = {
     "get_case": ("Reading the member's message", "Read the member's message"),
@@ -20,23 +27,50 @@ TOOL_TITLES: dict[str, tuple[str, str]] = {
 }
 DEFAULT_TITLES = ("Working on the case", "Finished a step")
 PLANNING_TOOL = "write_todos"
+CACHE_WRITE_KEYS = ("cache_creation", "ephemeral_5m_input_tokens", "ephemeral_1h_input_tokens")
 
 
-def _model_events(message: AIMessage, latency_ms: int) -> list[NewRunEvent]:
-    usage = message.usage_metadata
-    input_tokens = usage["input_tokens"] if usage else 0
-    output_tokens = usage["output_tokens"] if usage else 0
-    cache_details = (usage.get("input_token_details") if usage else None) or {}
+def _token_counts(usage: UsageMetadata | None) -> TokenCounts:
+    if usage is None:
+        return TokenCounts(uncached_input=0, cache_read=0, cache_write=0, output=0)
+    cache_details: dict[str, Any] = dict(usage.get("input_token_details") or {})
+    cache_read = int(cache_details.get("cache_read") or 0)
+    cache_write = sum(int(cache_details.get(key) or 0) for key in CACHE_WRITE_KEYS)
+    return TokenCounts(
+        uncached_input=usage["input_tokens"] - cache_read - cache_write,
+        cache_read=cache_read,
+        cache_write=cache_write,
+        output=usage["output_tokens"],
+    )
+
+
+def _model_call_payload(message: AIMessage, step: AiStep, primary_model: str) -> ModelCallPayload:
+    model = str(message.response_metadata.get("model_name") or primary_model)
+    tokens = _token_counts(message.usage_metadata)
+    primary = model_info(primary_model)
+    answered_by = model_info(model)
+    is_fallback = answered_by is not None and primary is not None and answered_by != primary
+    return ModelCallPayload(
+        model=model,
+        step=step,
+        input_tokens=tokens.prompt,
+        uncached_input_tokens=tokens.uncached_input,
+        output_tokens=tokens.output,
+        cache_read_tokens=tokens.cache_read,
+        cache_write_tokens=tokens.cache_write,
+        latency_ms=int(message.response_metadata.get(LATENCY_KEY, 0)),
+        cost_usd=price_call(model, tokens),
+        fallback_used=is_fallback,
+    )
+
+
+def _model_events(message: AIMessage, step: AiStep, primary_model: str) -> list[NewRunEvent]:
+    payload = _model_call_payload(message, step, primary_model)
     events = [
         NewRunEvent(
             type=RunEventType.MODEL_CALLED,
             title="Thought about the next step",
-            payload={
-                "input_tokens": input_tokens,
-                "output_tokens": output_tokens,
-                "cache_read_tokens": cache_details.get("cache_read", 0),
-                "latency_ms": latency_ms,
-            },
+            payload=payload.model_dump(mode="json"),
         )
     ]
     for call in message.tool_calls:
@@ -52,7 +86,9 @@ def _model_events(message: AIMessage, latency_ms: int) -> list[NewRunEvent]:
     text = message.text.strip() if isinstance(message.text, str) else ""
     if text and not message.tool_calls:
         events.append(
-            NewRunEvent(type=RunEventType.AGENT_MESSAGE, title="Assistant", payload={"text": text})
+            NewRunEvent(
+                type=RunEventType.AGENT_MESSAGE, title="Assistant", payload={"text": redact(text)}
+            )
         )
     return events
 
@@ -78,20 +114,26 @@ def _tool_event(message: ToolMessage) -> NewRunEvent | None:
     return NewRunEvent(
         type=RunEventType.TOOL_FINISHED,
         title=finished_title,
-        payload={"tool": tool_name, "status": message.status},
+        payload=ToolCallPayload(
+            tool=tool_name,
+            status=message.status,
+            latency_ms=int(message.response_metadata.get(LATENCY_KEY, 0)),
+        ).model_dump(mode="json"),
     )
 
 
-def to_events(chunk: dict[str, Any], latency_ms: int) -> list[NewRunEvent]:
+def to_events(chunk: dict[str, Any], primary_model: str) -> list[NewRunEvent]:
     if chunk.get("type") != "updates":
         return []
+    is_subagent_chunk = bool(chunk.get("ns"))
+    step = AiStep.POLICY_RESEARCH if is_subagent_chunk else AiStep.INVESTIGATION
     events: list[NewRunEvent] = []
     for node_name, update in (chunk.get("data") or {}).items():
         if not isinstance(update, dict):
             continue
         for message in update.get("messages") or []:
             if node_name == "model" and isinstance(message, AIMessage):
-                events.extend(_model_events(message, latency_ms))
+                events.extend(_model_events(message, step, primary_model))
             elif node_name == "tools" and isinstance(message, ToolMessage):
                 tool_event = _tool_event(message)
                 if tool_event:

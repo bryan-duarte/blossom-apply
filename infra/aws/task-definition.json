@@ -1,0 +1,147 @@
+{
+  "family": "blossom-refunds",
+  "networkMode": "awsvpc",
+  "requiresCompatibilities": [
+    "FARGATE"
+  ],
+  "cpu": "512",
+  "memory": "1024",
+  "executionRoleArn": "arn:aws:iam::<ACCOUNT_ID>:role/blossom-ecs-execution",
+  "taskRoleArn": "arn:aws:iam::<ACCOUNT_ID>:role/blossom-ecs-task",
+  "containerDefinitions": [
+    {
+      "name": "blossom-api",
+      "image": "<API_IMAGE_URI>",
+      "essential": true,
+      "portMappings": [
+        {
+          "containerPort": 8000,
+          "protocol": "tcp"
+        }
+      ],
+      "environment": [
+        {
+          "name": "LOG_LEVEL",
+          "value": "INFO"
+        },
+        {
+          "name": "AWS_REGION",
+          "value": "<REGION>"
+        },
+        {
+          "name": "CORE_BANKING_URL",
+          "value": "<CORE_BANKING_URL>"
+        }
+      ],
+      "secrets": [
+        {
+          "name": "ANTHROPIC_API_KEY",
+          "valueFrom": "arn:aws:secretsmanager:<REGION>:<ACCOUNT_ID>:secret:blossom-anthropic-api-key"
+        },
+        {
+          "name": "OPENROUTER_API_KEY",
+          "valueFrom": "arn:aws:secretsmanager:<REGION>:<ACCOUNT_ID>:secret:blossom-openrouter-api-key"
+        },
+        {
+          "name": "CORE_DATABASE_URL",
+          "valueFrom": "arn:aws:secretsmanager:<REGION>:<ACCOUNT_ID>:secret:blossom-core-database-url"
+        },
+        {
+          "name": "OPS_DATABASE_URL",
+          "valueFrom": "arn:aws:secretsmanager:<REGION>:<ACCOUNT_ID>:secret:blossom-ops-database-url"
+        },
+        {
+          "name": "AGENT_CORE_DATABASE_URL",
+          "valueFrom": "arn:aws:secretsmanager:<REGION>:<ACCOUNT_ID>:secret:blossom-agent-core-database-url"
+        },
+        {
+          "name": "AGENT_OPS_DATABASE_URL",
+          "valueFrom": "arn:aws:secretsmanager:<REGION>:<ACCOUNT_ID>:secret:blossom-agent-ops-database-url"
+        },
+        {
+          "name": "AGENTS_DATABASE_URL",
+          "valueFrom": "arn:aws:secretsmanager:<REGION>:<ACCOUNT_ID>:secret:blossom-agents-database-url"
+        }
+      ],
+      "logConfiguration": {
+        "logDriver": "awslogs",
+        "options": {
+          "awslogs-group": "blossom-api",
+          "awslogs-region": "<REGION>",
+          "awslogs-stream-prefix": "api",
+          "mode": "non-blocking",
+          "max-buffer-size": "25m"
+        }
+      },
+      "healthCheck": {
+        "command": [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"
+        ],
+        "interval": 10,
+        "timeout": 5,
+        "retries": 10,
+        "startPeriod": 30
+      }
+    },
+    {
+      "name": "blossom-worker",
+      "image": "<WORKER_IMAGE_URI>",
+      "essential": true,
+      "environment": [
+        {
+          "name": "LOG_LEVEL",
+          "value": "INFO"
+        },
+        {
+          "name": "AWS_REGION",
+          "value": "<REGION>"
+        },
+        {
+          "name": "CORE_BANKING_URL",
+          "value": "<CORE_BANKING_URL>"
+        }
+      ],
+      "secrets": [
+        {
+          "name": "CORE_DATABASE_URL",
+          "valueFrom": "arn:aws:secretsmanager:<REGION>:<ACCOUNT_ID>:secret:blossom-core-database-url"
+        },
+        {
+          "name": "OPS_DATABASE_URL",
+          "valueFrom": "arn:aws:secretsmanager:<REGION>:<ACCOUNT_ID>:secret:blossom-ops-database-url"
+        },
+        {
+          "name": "AGENT_CORE_DATABASE_URL",
+          "valueFrom": "arn:aws:secretsmanager:<REGION>:<ACCOUNT_ID>:secret:blossom-agent-core-database-url"
+        },
+        {
+          "name": "AGENT_OPS_DATABASE_URL",
+          "valueFrom": "arn:aws:secretsmanager:<REGION>:<ACCOUNT_ID>:secret:blossom-agent-ops-database-url"
+        },
+        {
+          "name": "AGENTS_DATABASE_URL",
+          "valueFrom": "arn:aws:secretsmanager:<REGION>:<ACCOUNT_ID>:secret:blossom-agents-database-url"
+        }
+      ],
+      "logConfiguration": {
+        "logDriver": "awslogs",
+        "options": {
+          "awslogs-group": "blossom-worker",
+          "awslogs-region": "<REGION>",
+          "awslogs-stream-prefix": "worker",
+          "mode": "non-blocking",
+          "max-buffer-size": "25m"
+        }
+      }
+    }
+  ],
+  "tags": [
+    {
+      "key": "project",
+      "value": "blossom"
+    }
+  ]
+}

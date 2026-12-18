@@ -12,6 +12,8 @@ from blossom.core.settings import Settings
 from blossom.core.typed_decisions import TypedDecisionsClient
 from blossom.modules.accounts.repository import AccountsRepository
 from blossom.modules.accounts.service import AccountsService
+from blossom.modules.ai_usage.repository import AiUsageRepository
+from blossom.modules.ai_usage.service import AiUsageService
 from blossom.modules.audit.service import AuditService
 from blossom.modules.cases.repository import CasesRepository
 from blossom.modules.cases.service import CasesService
@@ -57,6 +59,7 @@ class Container:
     ops_unit_of_work: UnitOfWork
     idempotency: IdempotencyService
     audit: AuditService
+    ai_usage: AiUsageService
     ai_runtime: AiRuntime
     guardrails: GuardrailsService
     jev_http: httpx.AsyncClient
@@ -113,6 +116,7 @@ async def build_container(settings: Settings) -> Container:
         jev_http, jev_api_key, settings.jev.model, settings.jev.timeout_s
     )
     audit = AuditService()
+    ai_usage = AiUsageService(AiUsageRepository(ops_sessions))
     idempotency = IdempotencyService()
     guardrails = GuardrailsService(
         ai_runtime.client, settings.bedrock.guardrail_id, settings.bedrock.guardrail_version
@@ -124,7 +128,7 @@ async def build_container(settings: Settings) -> Container:
         session_factory(engines.ops_agent),
         RuleSetsRepository(ops_sessions),
         DocumentsRepository(ops_sessions),
-        EmbeddingsService(ai_runtime.client, settings.bedrock.embedding_model),
+        EmbeddingsService(ai_runtime.client, settings.bedrock.embedding_model, ai_usage),
         audit,
     )
     conversations = ConversationsService(ConversationsRepository(core_sessions), policies)
@@ -132,7 +136,11 @@ async def build_container(settings: Settings) -> Container:
     refund_request_views = RefundRequestViews(refund_requests_repository, policies)
     decisions_repository = DecisionsRepository(ops_sessions)
     cases = CasesService(
-        CasesRepository(ops_sessions), runs, refund_request_views, decisions_repository
+        CasesRepository(ops_sessions),
+        runs,
+        refund_request_views,
+        decisions_repository,
+        ai_usage,
     )
     members = CoreBankingClient(core_banking_http)
     refund_rules = RefundRulesService(
@@ -145,7 +153,7 @@ async def build_container(settings: Settings) -> Container:
         refund_request_views,
         refund_rules,
         policies,
-        EvidenceChecker(typed_decisions),
+        EvidenceChecker(typed_decisions, ai_usage),
     )
     run_outcomes = RunOutcomes()
     tools = InvestigationTools(
@@ -161,8 +169,12 @@ async def build_container(settings: Settings) -> Container:
         ops_unit_of_work,
         run_outcomes,
         settings.agent.run_timeout_s,
+        ai_usage,
+        settings.agent.model,
     )
-    investigation = InvestigationService(ops_unit_of_work, runs, cases, runner, run_events)
+    investigation = InvestigationService(
+        ops_unit_of_work, runs, cases, runner, run_events, guardrails, ai_usage
+    )
     decisions = DecisionsService(
         ops_unit_of_work,
         idempotency,
@@ -181,13 +193,14 @@ async def build_container(settings: Settings) -> Container:
         ops_unit_of_work=ops_unit_of_work,
         idempotency=idempotency,
         audit=audit,
+        ai_usage=ai_usage,
         ai_runtime=ai_runtime,
         guardrails=guardrails,
         jev_http=jev_http,
         screening=screening,
         conversations=conversations,
         cases=cases,
-        intake=IntakeService(conversations, guardrails, screening, cases, investigation),
+        intake=IntakeService(conversations, guardrails, screening, cases, investigation, ai_usage),
         investigation=investigation,
         policies=policies,
         core_banking_http=core_banking_http,

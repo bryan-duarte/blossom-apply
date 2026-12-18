@@ -10,6 +10,7 @@ from slowapi.middleware import SlowAPIMiddleware
 from blossom.api import cases, decisions, health, member, policies, runs, staff
 from blossom.api.errors import install_error_handlers
 from blossom.api.rate_limit import limiter, too_many_requests
+from blossom.api.request_context import RequestContextMiddleware
 from blossom.container import Container, build_container
 from blossom.core.logging import configure_logging, get_logger
 from blossom.core.settings import get_settings
@@ -55,7 +56,9 @@ def create_app() -> FastAPI:
         allow_origins=settings.cors_origins,
         allow_methods=["*"],
         allow_headers=["*"],
+        expose_headers=["X-Request-ID"],
     )
+    app.add_middleware(RequestContextMiddleware)
     install_error_handlers(app)
     app.add_exception_handler(RateLimitExceeded, too_many_requests)
     app.include_router(health.router)

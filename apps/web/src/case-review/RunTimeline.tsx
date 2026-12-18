@@ -4,20 +4,7 @@ import { t } from '../shared/i18n/t'
 import { Icon } from '../shared/ui/Icon'
 import { runEventsQuery } from './api'
 
-const MILLISECONDS_PER_SECOND = 1000
 const VISIBLE_TYPES = new Set(['run_started', 'step', 'tool_finished', 'run_finished'])
-
-function usage(events: RunEvent[]) {
-  const modelCalls = events.filter((event) => event.type === 'model_called')
-  const total = (key: string) =>
-    modelCalls.reduce((sum, event) => sum + Number(event.payload[key] ?? 0), 0)
-  return {
-    calls: modelCalls.length,
-    inputTokens: total('input_tokens'),
-    outputTokens: total('output_tokens'),
-    seconds: Math.round(total('latency_ms') / MILLISECONDS_PER_SECOND),
-  }
-}
 
 type Step = { event: RunEvent; times: number }
 
@@ -36,7 +23,6 @@ export function RunTimeline({ run }: { run: RunSummary }) {
   const events = useQuery(runEventsQuery(run.id)).data ?? []
   const steps = collapse(events.filter((event) => VISIBLE_TYPES.has(event.type)))
   const pending = run.is_active ? events.findLast((event) => event.type === 'tool_called') : null
-  const totals = usage(events)
 
   return (
     <div className="grid gap-4">
@@ -68,16 +54,6 @@ export function RunTimeline({ run }: { run: RunSummary }) {
           </li>
         )}
       </ol>
-      {totals.calls > 0 && (
-        <p className="flex items-center gap-1.5 border-t border-sand pt-3 text-[13px] text-steel">
-          <Icon name="info" size={14} />
-          {t('run.usage')
-            .replace('{calls}', String(totals.calls))
-            .replace('{input}', totals.inputTokens.toLocaleString('en-US'))
-            .replace('{output}', totals.outputTokens.toLocaleString('en-US'))
-            .replace('{seconds}', String(totals.seconds))}
-        </p>
-      )}
     </div>
   )
 }

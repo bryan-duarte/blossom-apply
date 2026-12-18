@@ -1,3 +1,4 @@
+from blossom.contracts.ai_usage import AiUsageSummary
 from blossom.contracts.cases import CaseSummary, ScreeningView
 from blossom.contracts.decisions_api import DecisionView
 from blossom.contracts.refund_requests import RefundRequestView
@@ -12,3 +13,4 @@ class CaseDetail(CaseSummary):
     latest_run: RunSummary | None
     refund_request: RefundRequestView | None
     decisions: list[DecisionView]
+    ai_usage: AiUsageSummary

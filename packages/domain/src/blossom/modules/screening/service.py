@@ -61,6 +61,7 @@ class ScreeningService:
             language=language_answer.choice if is_supported_language and language_answer else None,
             jev_model=answers.served_model,
             cost_usd=answers.cost_usd,
+            latency_ms=answers.latency_ms,
         )
 
 
