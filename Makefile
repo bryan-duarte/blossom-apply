@@ -4,7 +4,7 @@ PY_TYPED := packages/domain/src apps/api/src apps/worker/src evals/src apps/mcp/
 HOST_DB_ENV = $(shell sed -n 's/@postgres:5432/@localhost:5432/p' .env 2>/dev/null)
 
 .PHONY: help install up down lint typecheck format-check build api-client check-api-client check \
-	eval-db evals evals-validate candidates compare-models mcp
+	eval-db evals evals-validate candidates compare-models mcp e2e e2e-report
 
 help: ## List the tasks
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-18s %s\n", $$1, $$2}'
@@ -62,3 +62,10 @@ compare-models: eval-db ## Paid: model mix against Sonnet 5.5 only; the result s
 
 mcp: ## Run the analyst MCP server on your machine (http://localhost:8200/mcp)
 	env $(HOST_DB_ENV) CORE_BANKING_URL=http://localhost:8100 uv run python -m blossom.mcp
+
+e2e: ## Playwright against the compose stack; it starts the stack and seeds two cases
+	pnpm --filter @blossom/e2e exec playwright install chromium
+	pnpm --filter @blossom/e2e test
+
+e2e-report: ## Open the HTML report of the last e2e run, with a screenshot per step
+	pnpm --filter @blossom/e2e report

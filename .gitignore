@@ -16,3 +16,7 @@ docs/
 
 # DeepEval local cache
 .deepeval/
+
+# Playwright evidence
+tests/e2e/report/
+tests/e2e/test-results/
