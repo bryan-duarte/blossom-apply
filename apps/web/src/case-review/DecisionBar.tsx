@@ -1,9 +1,10 @@
 import { useRef, useState } from 'react'
-import { useActor } from '../shared/actor/context'
+import { useQuery } from '@tanstack/react-query'
 import { ApiError } from '../shared/api/http'
 import { newIdempotencyKey } from '../shared/api/idempotency'
 import type { DecisionCommand, RefundRequestView, RejectReason } from '../shared/api/types'
 import { t } from '../shared/i18n/t'
+import { meQuery } from '../shared/staff/api'
 import { Button } from '../shared/ui/Button'
 import { ErrorNotice } from '../shared/ui/ErrorNotice'
 import { useDecision } from './api'
@@ -28,7 +29,7 @@ function primaryLabel(request: RefundRequestView, role: string): string {
 }
 
 export function DecisionBar({ caseId, request, reply }: Props) {
-  const { actor } = useActor()
+  const actor = useQuery(meQuery).data?.role ?? 'luis'
   const decision = useDecision(caseId)
   const pendingKey = useRef<string | null>(null)
   const [rejecting, setRejecting] = useState(false)
@@ -63,45 +64,49 @@ export function DecisionBar({ caseId, request, reply }: Props) {
   const isConflict = decision.error instanceof ApiError && decision.error.status === HTTP_CONFLICT
 
   return (
-    <footer className="sticky bottom-0 space-y-3 border-t border-navy/10 bg-white px-6 py-4">
+    <div className="grid gap-3 border-t border-white/15 pt-4">
       {request.rules_changed_since && (
         <label className="flex items-center gap-2 text-sm">
           <input
             type="checkbox"
             checked={acknowledged}
             onChange={(event) => setAcknowledged(event.target.checked)}
-            className="accent-navy"
+            className="size-4 accent-white"
           />
           {t('decision.acknowledgeRules')}
         </label>
       )}
       {decision.data && (
-        <p role="status" className="text-sm text-success">
+        <p role="status" className="text-sm font-semibold">
           {decision.data.message}
         </p>
       )}
       {isConflict ? (
-        <p role="alert" className="text-sm text-error">
+        <p role="alert" className="rounded-xl bg-white px-4 py-3 text-sm text-error">
           {t('decision.conflict')}
         </p>
       ) : (
-        decision.error && <ErrorNotice error={decision.error} />
+        decision.error && (
+          <div className="rounded-xl bg-white">
+            <ErrorNotice error={decision.error} />
+          </div>
+        )
       )}
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         <Button
-          variant="quiet"
-          disabled={decision.isPending || !hasReply}
-          onClick={() => setRejecting(true)}
-        >
-          {t('decision.reject')}
-        </Button>
-        <Button
-          variant="primary"
+          variant={request.recommendation === 'decline' ? 'inverse' : 'accent'}
           pending={decision.isPending}
           disabled={needsAcknowledgement || !hasReply}
           onClick={approve}
         >
-          {primaryLabel(request, actor.role)}
+          {primaryLabel(request, actor)}
+        </Button>
+        <Button
+          variant="outlineInverse"
+          disabled={decision.isPending || !hasReply}
+          onClick={() => setRejecting(true)}
+        >
+          {t('decision.reject')}
         </Button>
       </div>
       {rejecting && (
@@ -111,6 +116,6 @@ export function DecisionBar({ caseId, request, reply }: Props) {
           onClose={() => setRejecting(false)}
         />
       )}
-    </footer>
+    </div>
   )
 }

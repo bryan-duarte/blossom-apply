@@ -1,13 +1,42 @@
 @import 'tailwindcss';
 
 @theme {
+  /* Blossom brand (DESIGN.md) */
   --color-navy: #001d3d;
   --color-clay: #efeeed;
   --color-terracotta: #dc634b;
+  --color-white: #ffffff;
+
+  /* Neutral greys */
+  --color-sand: #e1dfd8;
+  --color-graphite: #27272a;
+  --color-steel: #6e6e6e;
+  --color-ash: #797876;
+  --color-fog: #a3a3a3;
+
+  /* Status */
   --color-success: #2e7d4f;
   --color-error: #b3261e;
+
+  /* Test mode only: the ribbon is not part of the product */
+  --color-test: #141416;
+  --color-test-line: #2e2e34;
+  --color-test-muted: #a3a3ab;
+
+  --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-serif: 'Gambetta', 'Newsreader', 'Source Serif 4', ui-serif, Georgia, serif;
+
+  --radius-xl: 12.8px;
+  --radius-3xl: 24px;
+
+  --shadow-md: rgba(0, 29, 61, 0.1) 0px 2px 10px 0px;
 }
 
 body {
-  @apply bg-clay text-navy antialiased;
+  @apply bg-clay font-sans text-navy antialiased;
+}
+
+/* Stripes tell the tester that this bar is a test tool, not the product. */
+.test-ribbon {
+  background: repeating-linear-gradient(-45deg, var(--color-test) 0 14px, #1a1a1d 14px 28px);
 }

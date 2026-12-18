@@ -10,6 +10,8 @@ from blossom.core.db.checkpointer import Checkpoints
 from blossom.core.db.engines import Engines, UnitOfWork, session_factory
 from blossom.core.settings import Settings
 from blossom.core.typed_decisions import TypedDecisionsClient
+from blossom.modules.accounts.repository import AccountsRepository
+from blossom.modules.accounts.service import AccountsService
 from blossom.modules.audit.service import AuditService
 from blossom.modules.cases.repository import CasesRepository
 from blossom.modules.cases.service import CasesService
@@ -42,6 +44,8 @@ from blossom.modules.run_events.listener import RunEventsListener
 from blossom.modules.run_events.service import RunEventsService
 from blossom.modules.run_events.store import RunEventsStore
 from blossom.modules.screening.service import ScreeningService
+from blossom.modules.staff.repository import StaffRepository
+from blossom.modules.staff.service import StaffService
 
 
 @dataclass
@@ -72,6 +76,8 @@ class Container:
     run_outcomes: RunOutcomes
     agent: Any
     decisions: DecisionsService
+    accounts: AccountsService
+    staff: StaffService
 
     async def close(self) -> None:
         await self.checkpoints.close()
@@ -194,4 +200,6 @@ async def build_container(settings: Settings) -> Container:
         run_outcomes=run_outcomes,
         agent=agent,
         decisions=decisions,
+        accounts=AccountsService(AccountsRepository(core_sessions), policies),
+        staff=StaffService(ops_unit_of_work, StaffRepository(ops_sessions), audit),
     )

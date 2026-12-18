@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
-import { useState } from 'react'
 import type { RunEvent, RunSummary } from '../shared/api/types'
 import { t } from '../shared/i18n/t'
+import { Icon } from '../shared/ui/Icon'
 import { runEventsQuery } from './api'
 
 const MILLISECONDS_PER_SECOND = 1000
@@ -21,46 +21,39 @@ function usage(events: RunEvent[]) {
 
 export function RunTimeline({ run }: { run: RunSummary }) {
   const events = useQuery(runEventsQuery(run.id)).data ?? []
-  const [open, setOpen] = useState(run.is_active)
   const steps = events.filter((event) => VISIBLE_TYPES.has(event.type))
   const pending = run.is_active ? events.findLast((event) => event.type === 'tool_called') : null
   const totals = usage(events)
 
   return (
-    <div className="space-y-2">
-      <button
-        type="button"
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
-        className="text-sm text-navy/70 underline-offset-4 hover:text-navy hover:underline focus-visible:outline-2 focus-visible:outline-navy"
-      >
-        {open ? t('run.hideSteps') : t('run.showSteps')}
-      </button>
-      {open && (
-        <ol className="space-y-1.5 border-l border-navy/15 pl-4" aria-live="polite">
-          {steps.map((event) => (
-            <li key={event.id} className="slide-up text-sm">
-              <span className={event.type === 'run_finished' ? 'font-medium' : 'text-navy/80'}>
-                {event.title}
-              </span>
-            </li>
-          ))}
-          {pending && (
-            <li className="text-sm text-navy/60">
-              <span className="mr-2 inline-block size-2 animate-pulse rounded-full bg-terracotta" />
-              {pending.title}
-            </li>
-          )}
-          {totals.calls > 0 && (
-            <li className="pt-1 text-xs text-navy/50">
-              {t('run.usage')
-                .replace('{calls}', String(totals.calls))
-                .replace('{input}', String(totals.inputTokens))
-                .replace('{output}', String(totals.outputTokens))
-                .replace('{seconds}', String(totals.seconds))}
-            </li>
-          )}
-        </ol>
+    <div className="space-y-3">
+      <ol className="space-y-2" aria-live="polite">
+        {steps.map((event) => (
+          <li key={event.id} className="slide-up flex items-center gap-3 text-sm">
+            <span className="grid size-5 flex-none place-items-center rounded-full bg-navy text-white">
+              <Icon name="check" size={12} strokeWidth={3} />
+            </span>
+            <span className={event.type === 'run_finished' ? 'font-semibold' : ''}>
+              {event.title}
+            </span>
+          </li>
+        ))}
+        {pending && (
+          <li className="flex items-center gap-3 text-sm text-steel">
+            <span className="size-5 flex-none animate-pulse rounded-full border-[1.5px] border-navy" />
+            {pending.title}
+          </li>
+        )}
+      </ol>
+      {totals.calls > 0 && (
+        <p className="text-[13px] text-steel">
+          {t('run.usage')
+            .replace('{calls}', String(totals.calls))
+            .replace('{input}', totals.inputTokens.toLocaleString('en-US'))
+            .replace('{output}', totals.outputTokens.toLocaleString('en-US'))
+            .replace('{seconds}', String(totals.seconds))}{' '}
+          {t('run.readOnly')}
+        </p>
       )}
     </div>
   )

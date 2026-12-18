@@ -6,6 +6,7 @@ from blossom.api.actor import MemberActor
 from blossom.api.deps import container_of
 from blossom.api.rate_limit import SENSITIVE_RATE, limiter
 from blossom.container import Container
+from blossom.contracts.accounts import MemberAccount
 from blossom.contracts.conversations import (
     MemberConversation,
     MemberConversationSummary,
@@ -43,3 +44,8 @@ async def get_conversation(
     conversation_id: int, actor: MemberActor, container: AppContainer
 ) -> MemberConversation:
     return await container.conversations.thread(int(actor.id), conversation_id)
+
+
+@router.get("/account")
+async def get_account(actor: MemberActor, container: AppContainer) -> MemberAccount:
+    return await container.accounts.checking(int(actor.id))

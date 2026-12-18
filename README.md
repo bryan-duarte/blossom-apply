@@ -11,7 +11,7 @@ docker compose up --build
 
 | Service | URL |
 | --- | --- |
-| Web app | http://localhost:5173 (`/ana`, `/luis`, `/rules`) |
+| Web app | http://localhost:5173 (`/ana`, `/luis`, `/rules`, `/roles`) |
 | API | http://localhost:8000 (`/docs` for OpenAPI) |
 | Core-banking mock | http://localhost:8100 |
 

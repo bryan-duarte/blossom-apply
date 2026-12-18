@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { CheckView, RefundRequestView } from '../shared/api/types'
 import { t } from '../shared/i18n/t'
+import { Icon, type IconName } from '../shared/ui/Icon'
 import { TransactionList } from './EvidencePanel'
 import { money } from './labels'
 
@@ -38,44 +39,47 @@ function evidenceFor(checkId: string, request: RefundRequestView) {
   return null
 }
 
-const MARKS: Record<CheckView['effect'], { symbol: string; className: string; label: string }> = {
-  pass: { symbol: '✓', className: 'text-success', label: t('rule.passed') },
-  review: { symbol: '!', className: 'text-terracotta', label: t('rule.review') },
-  block: { symbol: '×', className: 'text-error', label: t('rule.blocked') },
-  not_run: { symbol: '·', className: 'text-navy/40', label: t('rule.notRun') },
+const MARKS: Record<CheckView['effect'], { icon: IconName; className: string; label: string }> = {
+  pass: { icon: 'check', className: 'bg-success text-white', label: t('rule.passed') },
+  review: { icon: 'bang', className: 'bg-navy text-white', label: t('rule.review') },
+  block: { icon: 'x', className: 'bg-error text-white', label: t('rule.blocked') },
+  not_run: { icon: 'dash', className: 'bg-sand text-steel', label: t('rule.notRun') },
 }
 
 export function RuleChecklist({ request }: { request: RefundRequestView }) {
   const [openRule, setOpenRule] = useState<string | null>(null)
   return (
-    <ul className="space-y-1">
+    <ul className="divide-y divide-sand">
       {request.rule_results.map((check) => {
         const evidence = evidenceFor(check.check_id, request)
         const mark = MARKS[check.effect]
         const line = check.effect === 'pass' ? passedLine(check, request) : check.message
         const isOpen = openRule === check.check_id
         return (
-          <li key={check.check_id} className="rounded-md">
-            <div className="flex items-start justify-between gap-4 py-1.5 text-sm">
-              <span className="flex gap-2">
-                <span className={`w-4 font-semibold ${mark.className}`} aria-label={mark.label}>
-                  {mark.symbol}
-                </span>
-                <span>{line}</span>
+          <li key={check.check_id} className="py-3 first:pt-0 last:pb-0">
+            <div className="grid grid-cols-[22px_minmax(0,1fr)_auto] items-start gap-3">
+              <span
+                className={`mt-0.5 grid size-[22px] place-items-center rounded-full ${mark.className}`}
+              >
+                <Icon name={mark.icon} size={13} strokeWidth={2.8} />
+              </span>
+              <span>
+                {line}
+                <span className="block text-[13px] text-steel">{mark.label}</span>
               </span>
               {evidence && (
                 <button
                   type="button"
                   aria-expanded={isOpen}
                   onClick={() => setOpenRule(isOpen ? null : check.check_id)}
-                  className="shrink-0 text-navy/60 underline-offset-4 hover:text-navy hover:underline focus-visible:outline-2 focus-visible:outline-navy"
+                  className="min-h-8 text-sm text-navy underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-navy"
                 >
                   {isOpen ? t('rule.hideEvidence') : t('rule.showEvidence')}
                 </button>
               )}
             </div>
             {isOpen && evidence && (
-              <div className="slide-up mb-2 ml-6 rounded-md bg-clay/60 p-3">
+              <div className="slide-up mt-3 ml-[34px] rounded-2xl bg-clay p-3">
                 <TransactionList entries={evidence} />
               </div>
             )}

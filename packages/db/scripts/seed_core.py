@@ -25,6 +25,9 @@ COURTESY_PAY_FEE = "Fee Withdrawal ; Courtesy Pay fee"
 PAYCHECK = "Deposit ACH ACME LOGISTICS*PAYROLL"
 FEE_REFUND = "Deposit Fee Refund Courtesy Pay Fee"
 GROCERIES = "Withdrawal Debit Card CORNER MARKET"
+RENT = "Withdrawal ACH HARBOR APARTMENTS RENT"
+TO_SAVINGS = "Transfer to Primary Savings"
+STREAMING = "Withdrawal Debit Card STREAMFLIX"
 
 OPENING_BALANCE = Decimal("20.00")
 BILL_AMOUNT = Decimal("-60.00")
@@ -227,7 +230,7 @@ SUB_ACCOUNT_COLUMNS = ("id", "account_id", "type", "name", "balance", "available
 TEST_SUB_ACCOUNTS = _rows(
     SUB_ACCOUNT_COLUMNS,
     (1301, 710, "SAVINGS", "Primary Savings", Decimal("215.40"), Decimal("210.40")),
-    (1302, 710, "CHECKING", "Everyday Checking", Decimal("1325.00"), Decimal("1325.00")),
+    (1302, 710, "CHECKING", "Everyday Checking", Decimal("1345.61"), Decimal("1345.61")),
     (1303, 711, "SAVINGS", "Vacation Savings", Decimal("48.00"), Decimal("48.00")),
     (1290, 702, "CHECKING", "Everyday Checking", Decimal("92.17"), Decimal("92.17")),
     (1255, 655, "SAVINGS", "Primary Savings", Decimal("1040.00"), Decimal("1040.00")),
@@ -272,6 +275,42 @@ TEST_TRANSACTIONS = _rows(
         "20260120-0002",
     ),
 )
+ANA_CHECKING = 1302
+ANA_FIRST_TRANSACTION_ID = 88010
+ANA_START_BALANCE = Decimal("1325.00")
+# Ana's later months: one fee day for each case a tester can try from her account.
+ANA_DAYS: tuple[tuple[date, tuple[tuple[str, Decimal], ...]], ...] = (
+    (date(2026, 10, 1), ((RENT, Decimal("-950.00")), (TO_SAVINGS, Decimal("-350.00")))),
+    (date(2026, 10, 6), SAME_DAY_PAYCHECK),
+    (date(2026, 10, 20), ((RENT, Decimal("-950.00")), (TO_SAVINGS, Decimal("-340.00")))),
+    (date(2026, 11, 3), TWO_FEES_SAME_DAY),
+    (date(2026, 11, 20), ((RENT, Decimal("-950.00")), (TO_SAVINGS, Decimal("-300.00")))),
+    (date(2026, 12, 12), ((STREAMING, Decimal("-15.99")), (COURTESY_PAY_FEE, FEE_AMOUNT))),
+    (date(2026, 12, 15), ((PAYCHECK, PAYCHECK_AMOUNT),)),
+    (date(2026, 12, 16), ((GROCERIES, Decimal("-18.40")),)),
+)
+
+
+def _ana_rows() -> list[Row]:
+    rows: list[Row] = []
+    balance = ANA_START_BALANCE
+    for day, entries in ANA_DAYS:
+        for order, (description, amount) in enumerate(entries):
+            balance += amount
+            rows.append(
+                {
+                    "id": ANA_FIRST_TRANSACTION_ID + len(rows),
+                    "sub_account_id": ANA_CHECKING,
+                    "date": day,
+                    "description": description,
+                    "amount": amount,
+                    "balance_after": balance,
+                    "posting_ref": _posting_ref(day, order),
+                }
+            )
+    return rows
+
+
 UNPAID_LOAN = _rows(
     SUB_ACCOUNT_COLUMNS,
     (1322, 721, "LOAN", "Auto Loan", Decimal("-420.00"), Decimal("0.00")),
@@ -365,7 +404,7 @@ def _scenario_rows() -> dict[Table, list[Row]]:
         Message.__table__: TEST_MESSAGES + messages,  # type: ignore[dict-item]
         Account.__table__: TEST_ACCOUNTS + accounts,  # type: ignore[dict-item]
         SubAccount.__table__: TEST_SUB_ACCOUNTS + sub_accounts,  # type: ignore[dict-item]
-        Transaction.__table__: TEST_TRANSACTIONS + transactions,  # type: ignore[dict-item]
+        Transaction.__table__: TEST_TRANSACTIONS + _ana_rows() + transactions,  # type: ignore[dict-item]
     }
 
 

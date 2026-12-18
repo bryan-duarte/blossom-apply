@@ -10,15 +10,21 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as ConsoleRouteImport } from './routes/_console'
 import { Route as AnaRouteImport } from './routes/ana'
-import { Route as LuisRouteImport } from './routes/luis'
-import { Route as RulesRouteImport } from './routes/rules'
-import { Route as LuisIndexRouteImport } from './routes/luis.index'
-import { Route as LuisCasesCaseIdRouteImport } from './routes/luis.cases.$caseId'
+import { Route as ConsoleLuisRouteImport } from './routes/_console.luis'
+import { Route as ConsoleRolesRouteImport } from './routes/_console.roles'
+import { Route as ConsoleRulesRouteImport } from './routes/_console.rules'
+import { Route as ConsoleLuisIndexRouteImport } from './routes/_console.luis.index'
+import { Route as ConsoleLuisCasesCaseIdRouteImport } from './routes/_console.luis.cases.$caseId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ConsoleRoute = ConsoleRouteImport.update({
+  id: '/_console',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AnaRoute = AnaRouteImport.update({
@@ -26,72 +32,88 @@ const AnaRoute = AnaRouteImport.update({
   path: '/ana',
   getParentRoute: () => rootRouteImport,
 } as any)
-const LuisRoute = LuisRouteImport.update({
+const ConsoleLuisRoute = ConsoleLuisRouteImport.update({
   id: '/luis',
   path: '/luis',
-  getParentRoute: () => rootRouteImport,
+  getParentRoute: () => ConsoleRoute,
 } as any)
-const RulesRoute = RulesRouteImport.update({
+const ConsoleRolesRoute = ConsoleRolesRouteImport.update({
+  id: '/roles',
+  path: '/roles',
+  getParentRoute: () => ConsoleRoute,
+} as any)
+const ConsoleRulesRoute = ConsoleRulesRouteImport.update({
   id: '/rules',
   path: '/rules',
-  getParentRoute: () => rootRouteImport,
+  getParentRoute: () => ConsoleRoute,
 } as any)
-const LuisIndexRoute = LuisIndexRouteImport.update({
+const ConsoleLuisIndexRoute = ConsoleLuisIndexRouteImport.update({
   id: '/',
   path: '/',
-  getParentRoute: () => LuisRoute,
+  getParentRoute: () => ConsoleLuisRoute,
 } as any)
-const LuisCasesCaseIdRoute = LuisCasesCaseIdRouteImport.update({
+const ConsoleLuisCasesCaseIdRoute = ConsoleLuisCasesCaseIdRouteImport.update({
   id: '/cases/$caseId',
   path: '/cases/$caseId',
-  getParentRoute: () => LuisRoute,
+  getParentRoute: () => ConsoleLuisRoute,
 } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/ana': typeof AnaRoute
-  '/luis': typeof LuisRouteWithChildren
-  '/rules': typeof RulesRoute
-  '/luis/': typeof LuisIndexRoute
-  '/luis/cases/$caseId': typeof LuisCasesCaseIdRoute
+  '/luis': typeof ConsoleLuisRouteWithChildren
+  '/roles': typeof ConsoleRolesRoute
+  '/rules': typeof ConsoleRulesRoute
+  '/luis/': typeof ConsoleLuisIndexRoute
+  '/luis/cases/$caseId': typeof ConsoleLuisCasesCaseIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/ana': typeof AnaRoute
-  '/rules': typeof RulesRoute
-  '/luis': typeof LuisIndexRoute
-  '/luis/cases/$caseId': typeof LuisCasesCaseIdRoute
+  '/roles': typeof ConsoleRolesRoute
+  '/rules': typeof ConsoleRulesRoute
+  '/luis': typeof ConsoleLuisIndexRoute
+  '/luis/cases/$caseId': typeof ConsoleLuisCasesCaseIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/_console': typeof ConsoleRouteWithChildren
   '/ana': typeof AnaRoute
-  '/luis': typeof LuisRouteWithChildren
-  '/rules': typeof RulesRoute
-  '/luis/': typeof LuisIndexRoute
-  '/luis/cases/$caseId': typeof LuisCasesCaseIdRoute
+  '/_console/luis': typeof ConsoleLuisRouteWithChildren
+  '/_console/roles': typeof ConsoleRolesRoute
+  '/_console/rules': typeof ConsoleRulesRoute
+  '/_console/luis/': typeof ConsoleLuisIndexRoute
+  '/_console/luis/cases/$caseId': typeof ConsoleLuisCasesCaseIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
-    '/' | '/ana' | '/luis' | '/rules' | '/luis/' | '/luis/cases/$caseId'
-  fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/ana' | '/rules' | '/luis' | '/luis/cases/$caseId'
-  id:
-    | '__root__'
     | '/'
     | '/ana'
     | '/luis'
+    | '/roles'
     | '/rules'
     | '/luis/'
     | '/luis/cases/$caseId'
+  fileRoutesByTo: FileRoutesByTo
+  to: '/' | '/ana' | '/roles' | '/rules' | '/luis' | '/luis/cases/$caseId'
+  id:
+    | '__root__'
+    | '/'
+    | '/_console'
+    | '/ana'
+    | '/_console/luis'
+    | '/_console/roles'
+    | '/_console/rules'
+    | '/_console/luis/'
+    | '/_console/luis/cases/$caseId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  ConsoleRoute: typeof ConsoleRouteWithChildren
   AnaRoute: typeof AnaRoute
-  LuisRoute: typeof LuisRouteWithChildren
-  RulesRoute: typeof RulesRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -103,6 +125,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_console': {
+      id: '/_console'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof ConsoleRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/ana': {
       id: '/ana'
       path: '/ana'
@@ -110,54 +139,77 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AnaRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/luis': {
-      id: '/luis'
+    '/_console/luis': {
+      id: '/_console/luis'
       path: '/luis'
       fullPath: '/luis'
-      preLoaderRoute: typeof LuisRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof ConsoleLuisRouteImport
+      parentRoute: typeof ConsoleRoute
     }
-    '/rules': {
-      id: '/rules'
+    '/_console/roles': {
+      id: '/_console/roles'
+      path: '/roles'
+      fullPath: '/roles'
+      preLoaderRoute: typeof ConsoleRolesRouteImport
+      parentRoute: typeof ConsoleRoute
+    }
+    '/_console/rules': {
+      id: '/_console/rules'
       path: '/rules'
       fullPath: '/rules'
-      preLoaderRoute: typeof RulesRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof ConsoleRulesRouteImport
+      parentRoute: typeof ConsoleRoute
     }
-    '/luis/': {
-      id: '/luis/'
+    '/_console/luis/': {
+      id: '/_console/luis/'
       path: '/'
       fullPath: '/luis/'
-      preLoaderRoute: typeof LuisIndexRouteImport
-      parentRoute: typeof LuisRoute
+      preLoaderRoute: typeof ConsoleLuisIndexRouteImport
+      parentRoute: typeof ConsoleLuisRoute
     }
-    '/luis/cases/$caseId': {
-      id: '/luis/cases/$caseId'
+    '/_console/luis/cases/$caseId': {
+      id: '/_console/luis/cases/$caseId'
       path: '/cases/$caseId'
       fullPath: '/luis/cases/$caseId'
-      preLoaderRoute: typeof LuisCasesCaseIdRouteImport
-      parentRoute: typeof LuisRoute
+      preLoaderRoute: typeof ConsoleLuisCasesCaseIdRouteImport
+      parentRoute: typeof ConsoleLuisRoute
     }
   }
 }
 
-interface LuisRouteChildren {
-  LuisIndexRoute: typeof LuisIndexRoute
-  LuisCasesCaseIdRoute: typeof LuisCasesCaseIdRoute
+interface ConsoleLuisRouteChildren {
+  ConsoleLuisIndexRoute: typeof ConsoleLuisIndexRoute
+  ConsoleLuisCasesCaseIdRoute: typeof ConsoleLuisCasesCaseIdRoute
 }
 
-const LuisRouteChildren: LuisRouteChildren = {
-  LuisIndexRoute: LuisIndexRoute,
-  LuisCasesCaseIdRoute: LuisCasesCaseIdRoute,
+const ConsoleLuisRouteChildren: ConsoleLuisRouteChildren = {
+  ConsoleLuisIndexRoute: ConsoleLuisIndexRoute,
+  ConsoleLuisCasesCaseIdRoute: ConsoleLuisCasesCaseIdRoute,
 }
 
-const LuisRouteWithChildren = LuisRoute._addFileChildren(LuisRouteChildren)
+const ConsoleLuisRouteWithChildren = ConsoleLuisRoute._addFileChildren(
+  ConsoleLuisRouteChildren,
+)
+
+interface ConsoleRouteChildren {
+  ConsoleLuisRoute: typeof ConsoleLuisRouteWithChildren
+  ConsoleRolesRoute: typeof ConsoleRolesRoute
+  ConsoleRulesRoute: typeof ConsoleRulesRoute
+}
+
+const ConsoleRouteChildren: ConsoleRouteChildren = {
+  ConsoleLuisRoute: ConsoleLuisRouteWithChildren,
+  ConsoleRolesRoute: ConsoleRolesRoute,
+  ConsoleRulesRoute: ConsoleRulesRoute,
+}
+
+const ConsoleRouteWithChildren =
+  ConsoleRoute._addFileChildren(ConsoleRouteChildren)
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  ConsoleRoute: ConsoleRouteWithChildren,
   AnaRoute: AnaRoute,
-  LuisRoute: LuisRouteWithChildren,
-  RulesRoute: RulesRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -56,6 +56,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/member/account": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Account */
+        get: operations["get_account_member_account_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/cases": {
         parameters: {
             query?: never;
@@ -195,10 +212,79 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/staff/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Who Am I */
+        get: operations["who_am_i_staff_me_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/staff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Staff */
+        get: operations["list_staff_staff_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/staff/{staff_id}/role": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change Role */
+        put: operations["change_role_staff__staff_id__role_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AccountTransaction */
+        AccountTransaction: {
+            /** Id */
+            id: number;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Description */
+            description: string;
+            /** Amount */
+            amount: string;
+            /** Balance After */
+            balance_after: string;
+            /** Refundable Fee */
+            refundable_fee: boolean;
+        };
         /**
          * ActorRole
          * @enum {string}
@@ -292,6 +378,10 @@ export interface components {
              * Format: date-time
              */
             waiting_since: string;
+        };
+        /** ChangeRole */
+        ChangeRole: {
+            role: components["schemas"]["StaffRole"];
         };
         /** CheckView */
         CheckView: {
@@ -401,6 +491,17 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /** MemberAccount */
+        MemberAccount: {
+            /** Name */
+            name: string;
+            /** Last4 */
+            last4: string;
+            /** Available */
+            available: string;
+            /** Transactions */
+            transactions: components["schemas"]["AccountTransaction"][];
+        };
         /** MemberConversation */
         MemberConversation: {
             /** Id */
@@ -413,6 +514,8 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /** Transaction Id */
+            transaction_id: number | null;
             /** Messages */
             messages: components["schemas"]["MemberMessage"][];
         };
@@ -428,6 +531,8 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /** Transaction Id */
+            transaction_id: number | null;
         };
         /** MemberMessage */
         MemberMessage: {
@@ -455,6 +560,8 @@ export interface components {
             subject: string;
             /** Body */
             body: string;
+            /** Transaction Id */
+            transaction_id?: number | null;
         };
         /** PolicyDocumentView */
         PolicyDocumentView: {
@@ -703,6 +810,24 @@ export interface components {
             /** Personal Data Masked */
             personal_data_masked: string[];
         };
+        /** StaffMember */
+        StaffMember: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            role: components["schemas"]["StaffRole"];
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /**
+         * StaffRole
+         * @enum {string}
+         */
+        StaffRole: "luis" | "supervisor" | "no_access";
         /** StandingView */
         StandingView: {
             /** Has Unpaid Debts */
@@ -875,6 +1000,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MemberConversation"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_account_member_account_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-actor-role"?: string | null;
+                "x-actor-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberAccount"];
                 };
             };
             /** @description Validation Error */
@@ -1258,6 +1415,108 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DecisionResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    who_am_i_staff_me_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-actor-role"?: string | null;
+                "x-actor-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffMember"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_staff_staff_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-actor-role"?: string | null;
+                "x-actor-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffMember"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_role_staff__staff_id__role_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-actor-role"?: string | null;
+                "x-actor-id"?: string | null;
+            };
+            path: {
+                staff_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeRole"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffMember"];
                 };
             };
             /** @description Validation Error */

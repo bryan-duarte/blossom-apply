@@ -39,14 +39,14 @@ export function RejectDialog({ pending, onReject, onClose }: Props) {
     <dialog
       ref={dialog}
       onClose={onClose}
-      className="fade-in m-auto w-full max-w-md rounded-lg p-0 shadow-xl backdrop:bg-navy/30"
+      className="fade-in m-auto w-full max-w-md rounded-3xl p-0 text-navy shadow-md backdrop:bg-navy/35"
     >
-      <form onSubmit={submit} className="space-y-4 p-6">
-        <h2 className="text-lg font-semibold">{t('reject.title')}</h2>
+      <form onSubmit={submit} className="space-y-4 p-6 sm:p-7">
+        <h2 className="text-2xl font-semibold tracking-[-0.03em]">{t('reject.title')}</h2>
         <fieldset className="space-y-2">
-          <legend className="mb-2 text-sm text-navy/70">{t('reject.reasonLabel')}</legend>
+          <legend className="mb-2 text-sm font-medium">{t('reject.reasonLabel')}</legend>
           {REASONS.map((option) => (
-            <label key={option.value} className="flex items-center gap-2 text-sm">
+            <label key={option.value} className="flex min-h-9 items-center gap-2.5 text-[15px]">
               <input
                 type="radio"
                 name="reason"
@@ -66,7 +66,7 @@ export function RejectDialog({ pending, onReject, onClose }: Props) {
             maxLength={NOTE_MAX}
             rows={3}
             onChange={(event) => setNote(event.target.value)}
-            className="w-full rounded-md border border-navy/20 px-3 py-2 focus-visible:outline-2 focus-visible:outline-navy"
+            className="w-full rounded-xl border border-fog px-4 py-3 text-base focus:border-navy focus:outline-none focus-visible:ring-1 focus-visible:ring-navy"
           />
         </label>
         <div className="flex justify-end gap-2">
