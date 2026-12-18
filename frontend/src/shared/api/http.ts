@@ -1,7 +1,60 @@
-const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:8000'
+import { currentActor } from '../actor/store'
+import { t } from '../i18n/t'
 
-export async function getJson<T>(path: string): Promise<T> {
-  const response = await fetch(`${API_URL}${path}`)
-  if (!response.ok) throw new Error(`Request failed with status ${response.status}`)
-  return (await response.json()) as T
+export const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:8000'
+
+export class ApiError extends Error {
+  readonly status: number
+  readonly code: string
+
+  constructor(status: number, code: string, message: string) {
+    super(message)
+    this.status = status
+    this.code = code
+  }
+}
+
+type RequestOptions = { method?: 'GET' | 'POST' | 'PUT'; body?: unknown; idempotencyKey?: string }
+
+type ErrorBody = { code?: string; message?: string }
+
+function actorHeaders(): Record<string, string> {
+  const actor = currentActor()
+  return { 'X-Actor-Role': actor.role, 'X-Actor-Id': actor.id }
+}
+
+async function parse<T>(response: Response): Promise<T> {
+  if (response.ok) return (await response.json()) as T
+  const error = (await response.json().catch(() => null)) as ErrorBody | null
+  throw new ApiError(
+    response.status,
+    error?.code ?? 'unexpected',
+    error?.message ?? t('error.generic'),
+  )
+}
+
+async function send(path: string, init: RequestInit): Promise<Response> {
+  try {
+    return await fetch(`${API_URL}${path}`, init)
+  } catch {
+    throw new ApiError(0, 'network', t('error.network'))
+  }
+}
+
+export async function api<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const headers = actorHeaders()
+  if (options.body !== undefined) headers['Content-Type'] = 'application/json'
+  if (options.idempotencyKey) headers['Idempotency-Key'] = options.idempotencyKey
+  const response = await send(path, {
+    method: options.method ?? 'GET',
+    headers,
+    body: options.body === undefined ? undefined : JSON.stringify(options.body),
+  })
+  return parse<T>(response)
+}
+
+export const getJson = <T>(path: string) => api<T>(path)
+
+export function errorMessage(error: unknown): string {
+  return error instanceof ApiError ? error.message : t('error.generic')
 }
