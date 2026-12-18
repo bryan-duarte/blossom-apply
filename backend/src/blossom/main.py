@@ -16,7 +16,7 @@ from blossom.core.settings import get_settings
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    container = build_container(get_settings())
+    container = await build_container(get_settings())
     app.state.container = container
     try:
         yield
