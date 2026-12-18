@@ -25,6 +25,10 @@
           "value": "INFO"
         },
         {
+          "name": "FORWARDED_ALLOW_IPS",
+          "value": "<ALB_SUBNET_CIDRS>"
+        },
+        {
           "name": "AWS_REGION",
           "value": "<REGION>"
         },

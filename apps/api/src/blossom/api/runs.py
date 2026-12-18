@@ -9,7 +9,7 @@ from fastapi.sse import EventSourceResponse, ServerSentEvent
 from blossom.api.actor import StaffActor, require_staff_stream
 from blossom.api.deps import container_of
 from blossom.api.rate_limit import SENSITIVE_RATE, limiter
-from blossom.api.session import EventsTicket, issue_events_ticket
+from blossom.api.tokens import EventsTicket, issue_events_ticket
 from blossom.container import Container
 from blossom.core.settings import get_demo_settings
 from blossom.modules.investigation.contract import AgentExchange, AgentQuestion, RunAccepted

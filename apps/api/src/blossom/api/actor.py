@@ -6,7 +6,7 @@ from uuid import UUID
 from fastapi import Depends, Header, Query, Request
 
 from blossom.api.deps import container_of
-from blossom.api.session import actor_of_ticket
+from blossom.api.tokens import actor_of_ticket
 from blossom.core.actor import HEADER_ROLES, Actor, ActorRole
 from blossom.core.errors import Forbidden, Unauthorized
 from blossom.core.settings import get_demo_settings
