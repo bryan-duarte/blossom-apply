@@ -215,7 +215,18 @@ Playwright drives the real stack in Chromium. `make e2e` starts the stack, reset
   <br><sub>The last run: 8 passed, 0 failed, 42.9 s.</sub>
 </p>
 
-`make e2e-report` opens the HTML report of the last run, with a screenshot of each step and a Playwright trace of each test.
+<table>
+<tr>
+<td width="50%"><img src="assets/readme/e2e-web-approve.webp" alt="The web app test at its end: Luis's case page after the approval, with the History entry Approved by Reviewer, reply edited, and the decision rail with Refund on its way and the edited reply"></td>
+<td width="50%"><img src="assets/readme/e2e-mcp-inspector.webp" alt="The MCP Inspector test: decide_case without a confirmation returns Cancelled; nothing changed, and get_case shows the case still awaiting a decision"></td>
+</tr>
+<tr>
+<td><sub>The web app test: Luis edited the reply and approved the refund. The History shows the decision and the edit.</sub></td>
+<td><sub>The MCP Inspector test: <code>decide_case</code> without a confirmation cancels and the case stays open.</sub></td>
+</tr>
+</table>
+
+[tests/e2e/RESULTS.md](tests/e2e/RESULTS.md) is the report of this run: what each test checks, its result and its time. `make e2e-report` opens the HTML report of the last run, with a screenshot of each step and a Playwright trace of each test.
 
 ### Bonus points
 
