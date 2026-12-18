@@ -148,13 +148,14 @@ class RefundDispatcher:
 
     async def _send_reply(self, job: ReplyJob) -> None:
         try:
-            await self._conversations.reply(job.conversation_id, job.author_id, job.body)
+            await self._conversations.reply(job.conversation_id, job.author_id, job.body, job.id)
         except Exception:
             logger.exception("reply_failed", extra={"reply_id": str(job.id)})
-            gives_up = job.attempts >= MAX_ATTEMPTS
-            await self._repository.finish_reply(
-                job.id, OutboxStatus.FAILED if gives_up else OutboxStatus.PENDING
-            )
+            if job.attempts >= MAX_ATTEMPTS:
+                await self._repository.finish_reply(job.id, OutboxStatus.FAILED)
+                logger.error("reply_gave_up", extra={"reply_id": str(job.id)})
+            else:
+                await self._repository.retry_reply(job.id, backoff(job.attempts))
             return
         await self._repository.finish_reply(job.id, OutboxStatus.SUCCEEDED)
 

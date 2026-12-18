@@ -157,18 +157,29 @@ class RefundsRepository:
         await self._update_refund(refund_id, status=OutboxStatus.PENDING, lease_expires_at=None)
 
     async def claim_due_replies(self, limit: int) -> list[ReplyJob]:
+        """Claim due replies and replies whose worker stopped before it finished (lease expired)."""
+        lease_expired = (MemberReply.status == OutboxStatus.PROCESSING) & (
+            MemberReply.lease_expires_at < func.now()
+        )
+        due = (MemberReply.status == OutboxStatus.PENDING) & (
+            MemberReply.next_attempt_at <= func.now()
+        )
         async with self._sessions.begin() as session:
             claimable = (
                 select(MemberReply.id)
-                .where(MemberReply.status == OutboxStatus.PENDING)
-                .order_by(MemberReply.created_at)
+                .where(or_(due, lease_expired))
+                .order_by(MemberReply.next_attempt_at)
                 .limit(limit)
                 .with_for_update(skip_locked=True)
             )
             rows = await session.scalars(
                 update(MemberReply)
                 .where(MemberReply.id.in_(claimable.scalar_subquery()))
-                .values(status=OutboxStatus.PROCESSING, attempts=MemberReply.attempts + 1)
+                .values(
+                    status=OutboxStatus.PROCESSING,
+                    attempts=MemberReply.attempts + 1,
+                    lease_expires_at=func.now() + LEASE,
+                )
                 .returning(MemberReply)
             )
             return [_reply_job(row) for row in rows]
@@ -179,7 +190,19 @@ class RefundsRepository:
             await session.execute(
                 update(MemberReply)
                 .where(MemberReply.id == reply_id)
-                .values(status=status, sent_at=sent_at)
+                .values(status=status, sent_at=sent_at, lease_expires_at=None)
+            )
+
+    async def retry_reply(self, reply_id: UUID, delay: timedelta) -> None:
+        async with self._sessions.begin() as session:
+            await session.execute(
+                update(MemberReply)
+                .where(MemberReply.id == reply_id)
+                .values(
+                    status=OutboxStatus.PENDING,
+                    next_attempt_at=func.now() + delay,
+                    lease_expires_at=None,
+                )
             )
 
     async def _update_refund(self, refund_id: UUID, **values: object) -> None:

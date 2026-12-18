@@ -1,4 +1,5 @@
 from datetime import UTC, datetime
+from uuid import UUID
 
 from blossom.modules.conversations.contract import (
     ConversationRecord,
@@ -77,7 +78,7 @@ class ConversationsService:
     async def set_language(self, message_id: int, language: str) -> None:
         await self._repository.set_language(message_id, language)
 
-    async def reply(self, conversation_id: int, author_id: str, body: str) -> None:
+    async def reply(self, conversation_id: int, author_id: str, body: str, reply_id: UUID) -> None:
         await self._repository.post_staff_reply(
-            conversation_id, author_id, body, ConversationStatus.CLOSED
+            conversation_id, author_id, body, reply_id, ConversationStatus.CLOSED
         )

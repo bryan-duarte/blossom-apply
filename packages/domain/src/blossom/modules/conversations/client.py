@@ -1,4 +1,5 @@
 from typing import Protocol
+from uuid import UUID
 
 from blossom.modules.conversations.contract import OpenConversation
 
@@ -12,4 +13,6 @@ class ConversationsClient(Protocol):
 
     async def set_language(self, message_id: int, language: str) -> None: ...
 
-    async def reply(self, conversation_id: int, author_id: str, body: str) -> None: ...
+    async def reply(
+        self, conversation_id: int, author_id: str, body: str, reply_id: UUID
+    ) -> None: ...
