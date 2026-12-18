@@ -31,6 +31,7 @@ class DecisionCommand(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid", str_strip_whitespace=True)
 
     action: DecisionAction
+    request_id: UUID
     expected_version: int = Field(ge=1)
     final_reply: str = Field(min_length=1, max_length=REPLY_MAX_CHARS)
     reason_code: RejectReason | None = None

@@ -147,7 +147,8 @@ class DecisionsService:
 def _check_view_is_current(
     request: LockedRequest, command: DecisionCommand, active_rules_version: int
 ) -> None:
-    if request.version != command.expected_version:
+    is_same_request = request.id == command.request_id
+    if not is_same_request or request.version != command.expected_version:
         raise RequestChanged()
     rules_changed = active_rules_version > request.rules_version
     approves = command.action is DecisionAction.APPROVE
