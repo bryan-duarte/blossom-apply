@@ -1,5 +1,6 @@
 from datetime import UTC, datetime
 
+from blossom.clients.policies import PoliciesClient
 from blossom.contracts.conversations import (
     ConversationRecord,
     ConversationStatus,
@@ -32,11 +33,18 @@ def _summary(conversation: ConversationRecord) -> MemberConversationSummary:
 
 
 class ConversationsService:
-    def __init__(self, repository: ConversationsRepository) -> None:
+    def __init__(self, repository: ConversationsRepository, policies: PoliciesClient) -> None:
         self._repository = repository
+        self._policies = policies
 
     async def send(self, member_id: int, message: NewMessage) -> MemberConversation:
-        conversation_id = await self._repository.create(member_id, message, datetime.now(UTC))
+        fee_descriptions: list[str] = []
+        if message.transaction_id is not None:
+            rule_set = await self._policies.active_rule_set()
+            fee_descriptions = rule_set.values.refundable_fee_descriptions
+        conversation_id = await self._repository.create(
+            member_id, message, datetime.now(UTC), fee_descriptions
+        )
         return await self.thread(member_id, conversation_id)
 
     async def list_for_member(self, member_id: int) -> list[MemberConversationSummary]:

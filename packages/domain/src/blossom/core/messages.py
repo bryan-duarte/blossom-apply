@@ -78,6 +78,7 @@ CATALOG: dict[Language, dict[str, str]] = {
         "own_role_locked": "You cannot change your own role. Ask another admin.",
         "account_not_found": "We could not find your checking account.",
         "transaction_not_found": "We could not find this charge on your account.",
+        "not_a_refundable_fee": "You can ask for a refund only of a fee.",
         "injection_detected": "This message tried to change our rules. Please review it yourself.",
         "instructions_to_staff": "This message gives instructions to staff. Please review it.",
         "threat_or_coercion": "This message contains a threat. Please review it yourself.",
