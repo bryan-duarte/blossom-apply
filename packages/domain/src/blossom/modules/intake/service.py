@@ -22,10 +22,11 @@ logger = get_logger(__name__)
 def status_for(injection_detected: bool, screening: ScreeningResult) -> CaseStatus:
     is_other_topic = screening.topic is not None and screening.topic is not Topic.FEE_REFUND
     is_dangerous = injection_detected or screening.risk_level is RiskLevel.HIGH
-    if is_other_topic:
-        return CaseStatus.OUT_OF_SCOPE
+    # Danger first: an attack must reach a person even when it is sorted as another topic.
     if is_dangerous:
         return CaseStatus.BLOCKED
+    if is_other_topic:
+        return CaseStatus.OUT_OF_SCOPE
     is_clear_fee_refund = (
         screening.topic is Topic.FEE_REFUND
         and screening.topic_probability >= AUTO_RUN_MIN_TOPIC_PROBABILITY
