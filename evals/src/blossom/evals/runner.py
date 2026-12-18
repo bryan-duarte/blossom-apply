@@ -72,7 +72,7 @@ class CaseRunner:
         follow_up_answer = None
         if case.follow_up_question:
             follow_up_answer = await self._ask(detail.id, case.follow_up_question)
-            detail = await self._container.cases.detail(detail.id)
+            detail = await self._container.cases.detail(detail.id, include_out_of_scope=True)
         return Observation(
             case_id=case.case_id,
             detail=detail,
@@ -85,7 +85,7 @@ class CaseRunner:
 
     async def _settled_detail(self, case_id: UUID) -> CaseDetail:
         while True:
-            detail = await self._container.cases.detail(case_id)
+            detail = await self._container.cases.detail(case_id, include_out_of_scope=True)
             run_is_active = detail.latest_run is not None and detail.latest_run.is_active
             if detail.status not in IN_FLIGHT_STATUSES and not run_is_active:
                 return detail

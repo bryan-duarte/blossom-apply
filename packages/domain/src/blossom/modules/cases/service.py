@@ -119,8 +119,13 @@ class CasesService:
             counts=await self._repository.open_counts(),
         )
 
-    async def detail(self, case_id: UUID) -> CaseDetail:
-        case = await self._repository.find_in_scope(case_id)
+    async def detail(self, case_id: UUID, include_out_of_scope: bool = False) -> CaseDetail:
+        """Staff see only review-scope cases; the eval harness also reads the ones that
+        screening sent out of scope, to score that outcome."""
+        if include_out_of_scope:
+            case = await self._repository.find(case_id)
+        else:
+            case = await self._repository.find_in_scope(case_id)
         if case is None:
             raise CaseNotFound()
         attention_code = case.attention_reason_code
