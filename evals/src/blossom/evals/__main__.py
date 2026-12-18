@@ -23,7 +23,7 @@ from blossom.evals.schemas import RunReport
 from blossom.modules.eval_feedback.contract import GoldenCase, GoldenCategory, Verdict
 
 EXIT_FAILED = 1
-DEFAULT_CONCURRENCY = 4
+DEFAULT_CONCURRENCY = 5
 CURRENT_MIX = "mixed"
 RUN_LOG_LEVEL = "WARNING"
 
