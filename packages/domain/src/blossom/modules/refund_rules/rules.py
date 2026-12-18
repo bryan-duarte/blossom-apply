@@ -56,6 +56,8 @@ def r05_no_fraud_flag(facts: RefundFacts, rules: RuleValues) -> RuleResult:
 
 
 def r06_approval_limit(facts: RefundFacts, rules: RuleValues) -> RuleResult:
+    if facts.refund_amount > rules.supervisor_approval_limit:
+        return _review("R06", "over_supervisor_limit")
     over_luis_limit = facts.refund_amount > rules.luis_approval_limit
     return _passed("R06", requires_supervisor=over_luis_limit)
 

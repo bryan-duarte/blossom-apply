@@ -778,6 +778,11 @@ export interface components {
              */
             luis_approval_limit: number | string;
             /**
+             * Supervisor Approval Limit
+             * @default 500
+             */
+            supervisor_approval_limit: number | string;
+            /**
              * Min Agent Confidence
              * @default 0.75
              */
@@ -807,6 +812,11 @@ export interface components {
              * @default 50.00
              */
             luis_approval_limit: string;
+            /**
+             * Supervisor Approval Limit
+             * @default 500
+             */
+            supervisor_approval_limit: string;
             /**
              * Min Agent Confidence
              * @default 0.75

@@ -292,8 +292,11 @@ export const en = {
   'rules.maxRefunds': 'Refunds allowed in 12 months',
   'rules.approvalLimit': 'Reviewer approval limit',
   'rules.minConfidence': 'Assistant confidence needed',
+  'rules.supervisorLimit': 'Admin approval limit',
   'rules.maxRefundsHint': 'How many fee refunds one member can get in 12 months.',
   'rules.approvalLimitHint': 'A reviewer approves up to this amount. An admin approves more.',
+  'rules.supervisorLimitHint':
+    'An admin approves up to this amount. Core banking refunds at most $500.',
   'rules.minConfidenceHint': 'Below this, the case goes to a person. From 0.5 to 1.',
   'rules.nextVersion':
     'Saving makes version {version}. Open requests then ask the reviewer to check the change.',

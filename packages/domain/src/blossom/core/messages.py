@@ -56,6 +56,7 @@ CATALOG: dict[Language, dict[str, str]] = {
         "handoff_other": "The assistant asks you to review this case.",
         "already_decided": "Someone already decided this case.",
         "same_approver": "A different person must give the second approval.",
+        "over_supervisor_limit": "This amount is over the admin approval limit.",
         "fee_already_refunded": "This fee was already paid back in another case.",
         "request_changed": "This request changed. Please review the new version.",
         "rules_changed_acknowledge": "The rules changed after this check. Please confirm to go on.",

@@ -49,3 +49,7 @@ class TypedDecisionsUnavailable(Exception):
 
 class TransientDependencyError(Exception):
     """An outside service failed in a way that a retry can fix (outage, timeout, 5xx)."""
+
+
+class RejectedByDependency(Exception):
+    """An outside service refused the call (4xx). The same call fails again, so do not retry."""

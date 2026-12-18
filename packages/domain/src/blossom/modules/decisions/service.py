@@ -4,7 +4,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from blossom.core.actor import Actor
 from blossom.core.db.engines import UnitOfWork
-from blossom.core.errors import NotFound
+from blossom.core.errors import Forbidden, NotFound
 from blossom.core.messages import message_for
 from blossom.modules.audit.client import AuditClient
 from blossom.modules.audit.contract import AuditEntry
@@ -94,6 +94,11 @@ class DecisionsService:
                 needs_supervisor=request.requires_supervisor or over_limit,
             )
             _check_view_is_current(request, command, active_rules.version)
+            if (
+                step.creates_refund
+                and request.amount > active_rules.values.supervisor_approval_limit
+            ):
+                raise Forbidden("over_supervisor_limit")
             changed = await self._requests.set_status(
                 session,
                 request.id,

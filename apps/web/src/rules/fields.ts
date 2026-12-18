@@ -2,7 +2,10 @@ import type { RuleValues } from '../shared/api/types'
 import { t } from '../shared/i18n/t'
 
 export type EditableRule =
-  'max_refunds_per_12_months' | 'luis_approval_limit' | 'min_agent_confidence'
+  | 'max_refunds_per_12_months'
+  | 'luis_approval_limit'
+  | 'supervisor_approval_limit'
+  | 'min_agent_confidence'
 
 export type RuleField = {
   key: EditableRule
@@ -38,6 +41,16 @@ export const RULE_FIELDS: RuleField[] = [
     format: (values) => `$${Number(values.luis_approval_limit).toFixed(2)}`,
   },
   {
+    key: 'supervisor_approval_limit',
+    label: t('rules.supervisorLimit'),
+    hint: t('rules.supervisorLimitHint'),
+    prefix: '$',
+    min: 0,
+    max: 500,
+    step: 0.01,
+    format: (values) => `$${Number(values.supervisor_approval_limit).toFixed(2)}`,
+  },
+  {
     key: 'min_agent_confidence',
     label: t('rules.minConfidence'),
     hint: t('rules.minConfidenceHint'),
@@ -55,6 +68,7 @@ export function toDraft(values: RuleValues): RuleDraft {
   return {
     max_refunds_per_12_months: String(values.max_refunds_per_12_months),
     luis_approval_limit: String(values.luis_approval_limit),
+    supervisor_approval_limit: String(values.supervisor_approval_limit),
     min_agent_confidence: String(values.min_agent_confidence),
   }
 }
@@ -72,6 +86,7 @@ export function parseDraft(values: RuleValues, draft: RuleDraft): RuleValues | n
     ...values,
     max_refunds_per_12_months: Number(draft.max_refunds_per_12_months),
     luis_approval_limit: draft.luis_approval_limit.trim(),
+    supervisor_approval_limit: draft.supervisor_approval_limit.trim(),
     min_agent_confidence: Number(draft.min_agent_confidence),
   }
 }
