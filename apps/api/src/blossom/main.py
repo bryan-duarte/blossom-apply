@@ -19,6 +19,7 @@ REAPER_INTERVAL_S = 30
 # Every JSON body is small; the document upload sets its own, larger limit.
 MAX_BODY_BYTES = 256 * 1024
 EMBEDDING_BACKFILL_INTERVAL_S = 300
+EVAL_DRAFT_IDLE_INTERVAL_S = 5
 
 logger = get_logger(__name__)
 
@@ -43,6 +44,18 @@ async def backfill_embeddings_forever(container: Container) -> None:
         await asyncio.sleep(EMBEDDING_BACKFILL_INTERVAL_S)
 
 
+async def draft_eval_candidates_forever(container: Container) -> None:
+    """A queued eval candidate gets its golden fields here, so staff never wait on the model."""
+    while True:
+        drafted = False
+        try:
+            drafted = await container.eval_feedback.draft_next()
+        except Exception:
+            logger.exception("eval_draft_cycle_failed")
+        if not drafted:
+            await asyncio.sleep(EVAL_DRAFT_IDLE_INTERVAL_S)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     container = await build_container(get_settings())
@@ -51,6 +64,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         asyncio.create_task(container.intake.process_waiting()),
         asyncio.create_task(reap_stale_runs_forever(container)),
         asyncio.create_task(backfill_embeddings_forever(container)),
+        asyncio.create_task(draft_eval_candidates_forever(container)),
     ]
     try:
         yield

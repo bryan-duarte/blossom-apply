@@ -106,7 +106,8 @@ MEMBERS = {
 }
 
 # Eval profiles 900-912: each golden case gets member <profile> * 1000 + <case number>, and
-# that member has the standing of its profile. Good standing unless the record says otherwise.
+# that member has the standing of its profile. A case from staff feedback uses the profile of
+# the real member in the same way.
 EVAL_MEMBER_BLOCK = 1000
 EVAL_PROFILES = {
     record.member_id: record
@@ -214,10 +215,11 @@ def find_member(member_id: int) -> MemberRecord | None:
     known = MEMBERS.get(member_id)
     if known is not None:
         return known
-    eval_profile = EVAL_PROFILES.get(member_id // EVAL_MEMBER_BLOCK)
-    if eval_profile is None:
+    profile_id = member_id // EVAL_MEMBER_BLOCK
+    profile = EVAL_PROFILES.get(profile_id) or MEMBERS.get(profile_id)
+    if profile is None:
         return EVAL_PROFILES.get(member_id)
-    return eval_profile.model_copy(update={"member_id": member_id})
+    return profile.model_copy(update={"member_id": member_id})
 
 
 def mask_name(name: str) -> str:

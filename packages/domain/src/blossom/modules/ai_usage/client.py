@@ -7,12 +7,18 @@ from uuid import UUID
 from blossom.modules.ai_usage.catalog import GUARDRAIL_MODEL, model_info
 from blossom.modules.ai_usage.contract import AiUsageSummary, NewAiUsage
 from blossom.modules.ai_usage.pricing import TokenCounts, price_call, price_units
-from blossom.modules.ai_usage.usage_rows import embedding_usage, guardrail_usage, jev_usage
+from blossom.modules.ai_usage.usage_rows import (
+    anthropic_usage,
+    embedding_usage,
+    guardrail_usage,
+    jev_usage,
+)
 
 __all__ = [
     "GUARDRAIL_MODEL",
     "AiUsageClient",
     "TokenCounts",
+    "anthropic_usage",
     "embedding_usage",
     "guardrail_usage",
     "jev_usage",

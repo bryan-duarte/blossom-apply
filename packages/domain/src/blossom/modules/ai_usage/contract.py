@@ -19,6 +19,7 @@ class AiStep(StrEnum):
     POLICY_SEARCH = "policy_search"
     EVIDENCE_CHECK = "evidence_check"
     QUESTION_CHECK = "question_check"
+    EVAL_DRAFTING = "eval_drafting"
 
 
 class CostSource(StrEnum):

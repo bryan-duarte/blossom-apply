@@ -15,6 +15,7 @@ DESCRIPTION_MAX_CHARS = 200
 GOLDEN_CONFIG = ConfigDict(frozen=True, extra="forbid")
 
 GoldenLanguage = Literal["en", "es"]
+EntryKind = Literal["fee", "deposit", "payment"]
 
 
 class GoldenCategory(StrEnum):
@@ -34,7 +35,7 @@ class DayEntryInput(BaseModel):
 
     model_config = GOLDEN_CONFIG
 
-    kind: Literal["fee", "deposit", "payment"]
+    kind: EntryKind
     ref: str = Field(min_length=1, max_length=16)
     description: str = Field(min_length=1, max_length=120)
     amount: Decimal = Field(decimal_places=2)

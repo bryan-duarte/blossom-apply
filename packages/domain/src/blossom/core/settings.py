@@ -69,6 +69,7 @@ class AgentSettings(BaseSettings):
     run_timeout_s: float = Field(240.0, alias="AGENT_RUN_TIMEOUT_S", gt=0)
     max_retries: int = Field(0, alias="AGENT_MAX_RETRIES", ge=0)
     retry_attempts: int = Field(2, alias="AGENT_RETRY_ATTEMPTS", ge=0, le=5)
+    feedback_model: str = Field("claude-haiku-5-5", alias="FEEDBACK_MODEL")
 
 
 class LimitSettings(BaseSettings):

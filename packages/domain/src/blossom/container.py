@@ -24,7 +24,10 @@ from blossom.modules.conversations.service import ConversationsService
 from blossom.modules.decisions.client import DecisionCommands
 from blossom.modules.decisions.repository import DecisionsRepository
 from blossom.modules.decisions.service import DecisionsService
+from blossom.modules.eval_feedback.client import EvalFeedbackCommands
+from blossom.modules.eval_feedback.drafter import GoldenCaseDrafter
 from blossom.modules.eval_feedback.repository import EvalCandidatesRepository
+from blossom.modules.eval_feedback.service import EvalFeedbackService
 from blossom.modules.guardrails.service import GuardrailsService
 from blossom.modules.idempotency.service import IdempotencyService
 from blossom.modules.intake.client import IntakeCommands
@@ -71,9 +74,11 @@ class Resources:
     core_banking_http: httpx.AsyncClient
     jev_http: httpx.AsyncClient
     ai_runtime: AiRuntime
+    feedback_drafter: GoldenCaseDrafter
 
     async def close(self) -> None:
         await self.checkpoints.close()
+        await self.feedback_drafter.close()
         await self.run_events_listener.stop()
         await self.core_banking_http.aclose()
         await self.jev_http.aclose()
@@ -95,6 +100,7 @@ class Container:
     decisions: DecisionCommands
     accounts: AccountQueries
     staff: StaffAdmin
+    eval_feedback: EvalFeedbackCommands
     resources: Resources
 
     async def close(self) -> None:
@@ -146,6 +152,7 @@ async def build_container(settings: Settings) -> Container:
     refunds_repository = RefundsRepository(ops_sessions)
     refund_request_views = RefundRequestViews(refund_requests_repository, policies)
     decisions_repository = DecisionsRepository(ops_sessions)
+    eval_candidates = EvalCandidatesRepository(ops_sessions)
     cases = CasesService(
         CasesRepository(ops_sessions),
         runs,
@@ -198,8 +205,9 @@ async def build_container(settings: Settings) -> Container:
         audit,
         decisions_repository,
         refunds_repository,
-        EvalCandidatesRepository(ops_sessions),
+        eval_candidates,
     )
+    feedback_drafter = GoldenCaseDrafter.from_settings(settings.agent)
     return Container(
         conversations=conversations,
         cases=cases,
@@ -210,6 +218,9 @@ async def build_container(settings: Settings) -> Container:
         decisions=decisions,
         accounts=AccountsService(AccountsRepository(core_sessions), policies),
         staff=StaffService(ops_unit_of_work, StaffRepository(ops_sessions), audit),
+        eval_feedback=EvalFeedbackService(
+            eval_candidates, cases, refund_request_views, feedback_drafter, ai_usage
+        ),
         resources=Resources(
             engines=engines,
             checkpoints=checkpoints,
@@ -217,6 +228,7 @@ async def build_container(settings: Settings) -> Container:
             core_banking_http=core_banking_http,
             jev_http=jev_http,
             ai_runtime=ai_runtime,
+            feedback_drafter=feedback_drafter,
         ),
     )
 
