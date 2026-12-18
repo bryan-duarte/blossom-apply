@@ -11,14 +11,26 @@ from blossom.contracts.conversations import (
     OpenConversation,
 )
 from blossom.core.db.core_schema import Account, Conversation, Message, SubAccount, Transaction
-from blossom.modules.conversations.errors import TransactionNotFound
+from blossom.modules.conversations.errors import NotARefundableFee, TransactionNotFound
 
 ACCOUNT_HINT_DIGITS = 4
+REFUND_MARKER = "fee refund"
 
 
-async def _check_own_charge(session: AsyncSession, member_id: int, transaction_id: int) -> None:
-    charge = await session.scalar(
-        select(Transaction.id)
+def _is_refundable_fee(description: str, fee_descriptions: list[str]) -> bool:
+    text = description.lower()
+    if REFUND_MARKER in text:
+        return False
+    return any(fee.lower() in text for fee in fee_descriptions)
+
+
+async def _check_own_fee(
+    session: AsyncSession, member_id: int, transaction_id: int, fee_descriptions: list[str]
+) -> None:
+    # Intake trusts this link to mean "a fee refund request", so only a refundable fee may be
+    # linked, judged with the same fee descriptions as the refund rules.
+    description = await session.scalar(
+        select(Transaction.description)
         .join(SubAccount, SubAccount.id == Transaction.sub_account_id)
         .join(Account, Account.id == SubAccount.account_id)
         .where(
@@ -27,18 +39,26 @@ async def _check_own_charge(session: AsyncSession, member_id: int, transaction_i
             Transaction.amount < 0,
         )
     )
-    if charge is None:
+    if description is None:
         raise TransactionNotFound()
+    if not _is_refundable_fee(description, fee_descriptions):
+        raise NotARefundableFee()
 
 
 class ConversationsRepository:
     def __init__(self, sessions: async_sessionmaker[AsyncSession]) -> None:
         self._sessions = sessions
 
-    async def create(self, member_id: int, message: NewMessage, sent_at: datetime) -> int:
+    async def create(
+        self,
+        member_id: int,
+        message: NewMessage,
+        sent_at: datetime,
+        fee_descriptions: list[str],
+    ) -> int:
         async with self._sessions.begin() as session:
             if message.transaction_id is not None:
-                await _check_own_charge(session, member_id, message.transaction_id)
+                await _check_own_fee(session, member_id, message.transaction_id, fee_descriptions)
             created = await session.execute(
                 insert(Conversation)
                 .values(

@@ -36,8 +36,9 @@ def status_for(injection_detected: bool, screening: ScreeningResult) -> CaseStat
 
 
 def asked_about_a_fee(screening: ScreeningResult) -> ScreeningResult:
-    # The member sent the message from a fee's refund button, so the topic is known.
-    # The risk reasons stay, so a dangerous message is still blocked.
+    # The member sent the message from a refundable fee's refund button, and the member API
+    # accepts only a refundable fee as the link, so the topic is known. The risk reasons stay,
+    # so a dangerous message is still blocked.
     return screening.model_copy(update={"topic": Topic.FEE_REFUND, "topic_probability": 1.0})
 
 
