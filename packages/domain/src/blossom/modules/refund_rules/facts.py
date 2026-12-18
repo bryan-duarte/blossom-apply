@@ -58,7 +58,10 @@ class RefundFactsBuilder:
             )
             fee_day = candidates[-1].date if candidates else None
             fees = [fee for fee in candidates if fee.date == fee_day]
-            fee_sub_account = fees[0].sub_account_id if fees else None
+            # The fee the member chose sets the sub-account; other sub-accounts' fees are not it.
+            fee_sub_account = (
+                chosen.sub_account_id if chosen else (fees[0].sub_account_id if fees else None)
+            )
             fees = [fee for fee in fees if fee.sub_account_id == fee_sub_account]
             timeline: list[TransactionView] = []
             deposits = Decimal("0")
