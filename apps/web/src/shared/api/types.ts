@@ -10,6 +10,7 @@ export type MemberConversation = Schema<'MemberConversation'>
 export type CaseStatus = Schema<'CaseStatus'>
 export type RiskLevel = Schema<'RiskLevel'>
 export type CaseSummary = Schema<'CaseSummary'>
+export type CasePage = Schema<'CasePage'>
 export type ReasonView = Schema<'ReasonView'>
 export type ScreeningView = Schema<'ScreeningView'>
 

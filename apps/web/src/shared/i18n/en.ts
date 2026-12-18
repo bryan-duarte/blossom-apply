@@ -98,6 +98,8 @@ export const en = {
   'queue.pick': 'Choose a case to see the evidence and the decision.',
   'queue.pickTitle': 'No case open',
   'queue.count': '{count} in this view',
+  'queue.loadMore': 'Show more cases',
+  'queue.showResolved': 'Show resolved cases',
   'risk.all': 'All',
   'risk.low': 'Low risk',
   'risk.review': 'Needs review',

@@ -40,7 +40,7 @@ export function RuleSetForm({ ruleSet, history, save }: Props) {
   )
   const [showHistory, setShowHistory] = useState(false)
   const editable = isAdmin(me.data)
-  const amounts = openAmounts(queue.data ?? [])
+  const amounts = openAmounts(queue.data?.items ?? [])
 
   const submit = (event: FormEvent) => {
     event.preventDefault()

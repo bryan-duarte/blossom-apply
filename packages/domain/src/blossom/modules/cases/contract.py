@@ -3,7 +3,7 @@ from decimal import Decimal
 from enum import StrEnum
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from blossom.modules.guardrails.contract import PiiFinding
 from blossom.modules.screening.contract import RiskLevel, RiskReason, Topic
@@ -92,3 +92,25 @@ class CaseSummary(BaseModel):
     risk_level: RiskLevel
     amount_in_question: Decimal | None = None
     waiting_since: datetime
+
+
+class QueueCursor(BaseModel):
+    """Where the last page ended, in queue order: priority, then age, then id."""
+
+    model_config = ConfigDict(frozen=True)
+
+    rank: int
+    created_at: datetime
+    id: UUID
+
+
+class CasePage(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    items: list[CaseSummary]
+    next_cursor: str | None = Field(
+        description="Pass it as ?cursor= for the next page. Null on the last page."
+    )
+    counts: dict[CaseStatus, int] = Field(
+        description="How many cases each status has, resolved cases left out."
+    )

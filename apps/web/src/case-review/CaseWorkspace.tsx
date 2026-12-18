@@ -1,15 +1,19 @@
-import { useQuery } from '@tanstack/react-query'
+import { useInfiniteQuery } from '@tanstack/react-query'
 import { Link, Outlet, useParams } from '@tanstack/react-router'
+import { useState } from 'react'
 import type { CaseSummary } from '../shared/api/types'
 import { t } from '../shared/i18n/t'
 import { Badge } from '../shared/ui/Badge'
+import { Button } from '../shared/ui/Button'
 import { ErrorNotice } from '../shared/ui/ErrorNotice'
 import { Icon } from '../shared/ui/Icon'
-import { queueQuery } from './api'
+import { queueListQuery } from './api'
 import { money, STATUS_LABELS, STATUS_TONES, waitingFor } from './labels'
 import { filterCases, RISK_FILTERS, VIEWS, type QueueSearch } from './search'
 
 type Props = { search: QueueSearch; onSearch: (next: Partial<QueueSearch>) => void }
+
+const NO_CASES: CaseSummary[] = []
 
 export function CaseWorkspace({ search, onSearch }: Props) {
   return (
@@ -23,10 +27,12 @@ export function CaseWorkspace({ search, onSearch }: Props) {
 }
 
 function CaseList({ search, onSearch: update }: Props) {
-  const queue = useQuery(queueQuery)
+  const [includeResolved, setIncludeResolved] = useState(false)
+  const queue = useInfiniteQuery(queueListQuery(includeResolved))
   const params = useParams({ strict: false }) as { caseId?: string }
   const title = VIEWS.find((entry) => entry.view === (search.view ?? 'open'))?.label
-  const cases = queue.data ? filterCases(queue.data, search) : []
+  const loaded = queue.data?.pages.flatMap((page) => page.items) ?? NO_CASES
+  const cases = filterCases(loaded, search)
 
   return (
     <section
@@ -82,6 +88,15 @@ function CaseList({ search, onSearch: update }: Props) {
             )
           })}
         </div>
+        <label className="flex min-h-8 items-center gap-2 px-1 text-[13px] font-medium text-steel">
+          <input
+            type="checkbox"
+            checked={includeResolved}
+            onChange={(event) => setIncludeResolved(event.target.checked)}
+            className="size-4 accent-navy"
+          />
+          {t('queue.showResolved')}
+        </label>
       </div>
       <div className="space-y-2 px-4 pb-4">
         {queue.isPending &&
@@ -98,6 +113,15 @@ function CaseList({ search, onSearch: update }: Props) {
         {cases.map((summary) => (
           <CaseRow key={summary.id} summary={summary} selected={summary.id === params.caseId} />
         ))}
+        {queue.hasNextPage && (
+          <Button
+            className="w-full"
+            pending={queue.isFetchingNextPage}
+            onClick={() => void queue.fetchNextPage()}
+          >
+            {t('queue.loadMore')}
+          </Button>
+        )}
       </div>
     </section>
   )

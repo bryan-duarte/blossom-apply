@@ -453,6 +453,23 @@ export interface components {
             decisions: components["schemas"]["DecisionView"][];
             ai_usage: components["schemas"]["AiUsageSummary"];
         };
+        /** CasePage */
+        CasePage: {
+            /** Items */
+            items: components["schemas"]["CaseSummary"][];
+            /**
+             * Next Cursor
+             * @description Pass it as ?cursor= for the next page. Null on the last page.
+             */
+            next_cursor: string | null;
+            /**
+             * Counts
+             * @description How many cases each status has, resolved cases left out.
+             */
+            counts: {
+                [key: string]: number;
+            };
+        };
         /**
          * CaseStatus
          * @enum {string}
@@ -1261,7 +1278,11 @@ export interface operations {
     };
     list_cases_cases_get: {
         parameters: {
-            query?: never;
+            query?: {
+                include_resolved?: boolean;
+                cursor?: string | null;
+                limit?: number;
+            };
             header?: {
                 "x-actor-role"?: string | null;
                 "x-actor-id"?: string | null;
@@ -1277,7 +1298,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CaseSummary"][];
+                    "application/json": components["schemas"]["CasePage"];
                 };
             };
             /** @description Validation Error */

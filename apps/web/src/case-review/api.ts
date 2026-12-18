@@ -1,9 +1,14 @@
-import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query'
+import {
+  infiniteQueryOptions,
+  queryOptions,
+  useMutation,
+  useQueryClient,
+} from '@tanstack/react-query'
 import { api } from '../shared/api/http'
 import type {
   AgentExchange,
   CaseDetail,
-  CaseSummary,
+  CasePage,
   DecisionCommand,
   DecisionResult,
   RunAccepted,
@@ -14,16 +19,33 @@ const QUEUE_POLL_MS = 10_000
 
 export const caseKeys = {
   queue: () => ['cases'] as const,
+  queueList: (includeResolved: boolean) => ['cases', 'list', { includeResolved }] as const,
   detail: (caseId: string) => ['cases', caseId] as const,
   runEvents: (runId: string) => ['runs', runId, 'events'] as const,
   agentMessages: (caseId: string) => ['cases', caseId, 'agent-messages'] as const,
 }
 
+// The first page of open cases, with the count of every status: enough for the sidebar and
+// the rules preview.
 export const queueQuery = queryOptions({
-  queryKey: caseKeys.queue(),
-  queryFn: () => api<CaseSummary[]>('/cases'),
+  queryKey: [...caseKeys.queue(), 'first'] as const,
+  queryFn: () => api<CasePage>('/cases'),
   refetchInterval: QUEUE_POLL_MS,
 })
+
+// The case list loads 50 cases at a time; resolved cases only when asked.
+export const queueListQuery = (includeResolved: boolean) =>
+  infiniteQueryOptions({
+    queryKey: caseKeys.queueList(includeResolved),
+    queryFn: ({ pageParam }) => {
+      const params = new URLSearchParams({ include_resolved: String(includeResolved) })
+      if (pageParam) params.set('cursor', pageParam)
+      return api<CasePage>(`/cases?${params.toString()}`)
+    },
+    initialPageParam: null as string | null,
+    getNextPageParam: (lastPage) => lastPage.next_cursor,
+    refetchInterval: QUEUE_POLL_MS,
+  })
 
 export const caseQuery = (caseId: string) =>
   queryOptions({

@@ -1,10 +1,10 @@
 from uuid import UUID
 
-from sqlalchemy import case, func, or_, select, text, update
+from sqlalchemy import case, func, or_, select, text, tuple_, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from blossom.modules.cases.contract import CaseRecord, CaseStatus, NewCase
+from blossom.modules.cases.contract import CaseRecord, CaseStatus, NewCase, QueueCursor
 from blossom.modules.cases.models import Case
 from blossom.modules.screening.contract import Topic
 
@@ -80,12 +80,32 @@ class CasesRepository:
             row = await session.get(Case, case_id)
             return _record(row) if row else None
 
-    async def queue(self) -> list[CaseRecord]:
-        async with self._sessions() as session:
-            rows = await session.scalars(
-                select(Case).where(is_in_review_scope).order_by(queue_rank, Case.created_at)
+    async def queue(
+        self, include_resolved: bool, after: QueueCursor | None, limit: int
+    ) -> list[tuple[CaseRecord, int]]:
+        """One page of the queue in priority order, each case with its rank (for the cursor)."""
+        query = select(Case, queue_rank).where(is_in_review_scope)
+        if not include_resolved:
+            query = query.where(Case.status != CaseStatus.RESOLVED)
+        if after is not None:
+            query = query.where(
+                tuple_(queue_rank, Case.created_at, Case.id)
+                > tuple_(after.rank, after.created_at, after.id)
             )
-            return [_record(row) for row in rows]
+        async with self._sessions() as session:
+            rows = await session.execute(
+                query.order_by(queue_rank, Case.created_at, Case.id).limit(limit)
+            )
+            return [(_record(row[0]), row[1]) for row in rows]
+
+    async def open_counts(self) -> dict[CaseStatus, int]:
+        async with self._sessions() as session:
+            rows = await session.execute(
+                select(Case.status, func.count())
+                .where(is_in_review_scope, Case.status != CaseStatus.RESOLVED)
+                .group_by(Case.status)
+            )
+            return {CaseStatus(status): count for status, count in rows}
 
     async def find_in_scope(self, case_id: UUID) -> CaseRecord | None:
         async with self._sessions() as session:
