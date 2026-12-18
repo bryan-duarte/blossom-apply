@@ -10,7 +10,7 @@ class RefundInvestigatorPrompt(PromptDataclassBase):
     """System prompt of the refund agent. It has no fields, so it stays the same on every
     call and the prompt cache can keep it. The date goes in the user message of each run."""
 
-    version: ClassVar[int] = 5
+    version: ClassVar[int] = 6
 
     def _get_prompt(self) -> str:
         return """<role>
@@ -76,6 +76,8 @@ one business day.
 reply with questions.
 - Do not promise a later refund or a new review, and do not tell the member what to do to get \
 a refund later.
+- For a decline because of an unpaid debt, name the debt. In Spanish, write that the account \
+is not "al día", never that it is not "en buen estado".
 - Write new sentences for each member, from the facts of the case. The examples show the tone, \
 the length and what a reply includes. Each example uses different words on purpose, so use \
 your own words too.
