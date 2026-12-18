@@ -1,13 +1,14 @@
 import asyncio
-import time
 from typing import Any
 
 from anthropic import APIError
 from langchain.agents.middleware.model_call_limit import ModelCallLimitExceededError
 from langchain.agents.middleware.tool_call_limit import ToolCallLimitExceededError
 
+from blossom.clients.ai_usage import AiUsageClient
 from blossom.clients.cases import CasesClient
 from blossom.clients.run_events import RunEventsClient
+from blossom.contracts.ai_usage import AiProvider, CostSource, NewAiUsage
 from blossom.contracts.cases import CaseStatus
 from blossom.contracts.runs import (
     NewRunEvent,
@@ -21,13 +22,14 @@ from blossom.core.db.engines import UnitOfWork
 from blossom.core.errors import Conflict
 from blossom.core.logging import get_logger
 from blossom.core.messages import message_for
-from blossom.core.observability import bind_run
+from blossom.core.observability import bind_run, emit_metric
 from blossom.modules.investigation.events import to_events
 from blossom.modules.investigation.outcomes import RunOutcomes
 from blossom.modules.investigation.resilience import is_busy
 from blossom.modules.investigation.runs import RunsRepository
+from blossom.modules.investigation.schemas import ModelCallPayload, ToolCallPayload
 
-MILLISECONDS = 1000
+MICRO_DOLLARS_PER_DOLLAR = 1_000_000
 FINISHED_TITLES = {
     RunStatus.SUCCEEDED: "Request ready for your decision",
     RunStatus.HANDED_OFF: "Needs a person",
@@ -62,6 +64,8 @@ class AgentRunner:
         unit_of_work: UnitOfWork,
         outcomes: RunOutcomes,
         run_timeout_s: float,
+        usage: AiUsageClient,
+        primary_model: str,
     ) -> None:
         self._agent = agent
         self._runs = runs
@@ -70,6 +74,8 @@ class AgentRunner:
         self._unit_of_work = unit_of_work
         self._outcomes = outcomes
         self._run_timeout_s = run_timeout_s
+        self._usage = usage
+        self._primary_model = primary_model
 
     async def run(self, run: RunRecord, prompt: str) -> None:
         bind_run(run.id, run.case_id)
@@ -83,7 +89,9 @@ class AgentRunner:
         finally:
             heartbeat.cancel()
             self._outcomes.take(run.id)
-        if not await self._finish(run, outcome):
+        finished = await self._finish(run, outcome)
+        _emit_run_outcome(run, outcome)
+        if not finished:
             return
         await self._events.append(run.id, self._finished_event(run, outcome))
 
@@ -113,7 +121,6 @@ class AgentRunner:
                 "run_id": str(run.id),
             }
         }
-        previous_chunk_at = time.monotonic()
         async for chunk in self._agent.astream(
             {"messages": [{"role": "user", "content": prompt}]},
             config,
@@ -121,11 +128,17 @@ class AgentRunner:
             subgraphs=True,
             version="v2",
         ):
-            now = time.monotonic()
-            latency_ms = int((now - previous_chunk_at) * MILLISECONDS)
-            previous_chunk_at = now
-            for event in to_events(chunk, latency_ms):
+            for event in to_events(chunk, self._primary_model):
                 await self._events.append(run.id, event)
+                await self._record_usage(run, event)
+
+    async def _record_usage(self, run: RunRecord, event: NewRunEvent) -> None:
+        if event.type is RunEventType.MODEL_CALLED:
+            model_call = ModelCallPayload.model_validate(event.payload)
+            await self._usage.record(_ledger_row(run, model_call))
+            _emit_model_call(model_call)
+        elif event.type is RunEventType.TOOL_FINISHED:
+            _emit_tool_call(ToolCallPayload.model_validate(event.payload))
 
     def _finished_event(self, run: RunRecord, outcome: RunOutcome) -> NewRunEvent:
         is_plain_answer = run.kind is RunKind.FOLLOW_UP and outcome.refund_request_id is None
@@ -167,3 +180,58 @@ def _case_targets(run: RunRecord, outcome: RunOutcome) -> list[CaseStatus]:
     if is_follow_up:
         return []
     return [CaseStatus.MANUAL_REVIEW]
+
+
+def _ledger_row(run: RunRecord, model_call: ModelCallPayload) -> NewAiUsage:
+    return NewAiUsage(
+        case_id=run.case_id,
+        run_id=run.id,
+        step=model_call.step,
+        provider=AiProvider.ANTHROPIC,
+        model=model_call.model,
+        input_tokens=model_call.uncached_input_tokens,
+        output_tokens=model_call.output_tokens,
+        cache_read_tokens=model_call.cache_read_tokens,
+        cache_write_tokens=model_call.cache_write_tokens,
+        latency_ms=model_call.latency_ms,
+        cost_usd=model_call.cost_usd,
+        cost_source=CostSource.UNKNOWN if model_call.cost_usd is None else CostSource.PRICE_TABLE,
+        fallback_used=model_call.fallback_used,
+    )
+
+
+def _emit_model_call(model_call: ModelCallPayload) -> None:
+    cost_micro_usd = int((model_call.cost_usd or 0) * MICRO_DOLLARS_PER_DOLLAR)
+    emit_metric(
+        "model_call",
+        {"model": model_call.model, "step": model_call.step},
+        {
+            "latency_ms": (model_call.latency_ms, "Milliseconds"),
+            "input_tokens": (model_call.uncached_input_tokens, "Count"),
+            "output_tokens": (model_call.output_tokens, "Count"),
+            "cache_read_tokens": (model_call.cache_read_tokens, "Count"),
+            "cache_write_tokens": (model_call.cache_write_tokens, "Count"),
+            "cost_micro_usd": (cost_micro_usd, "None"),
+            "fallback_calls": (int(model_call.fallback_used), "Count"),
+        },
+    )
+
+
+def _emit_tool_call(tool_call: ToolCallPayload) -> None:
+    emit_metric(
+        "tool_call",
+        {"tool": tool_call.tool, "status": tool_call.status},
+        {"latency_ms": (tool_call.latency_ms, "Milliseconds"), "calls": (1, "Count")},
+    )
+
+
+def _emit_run_outcome(run: RunRecord, outcome: RunOutcome) -> None:
+    emit_metric(
+        "run_outcome",
+        {
+            "kind": run.kind,
+            "status": outcome.status,
+            "reason": outcome.reason_code or "none",
+        },
+        {"runs": (1, "Count")},
+    )

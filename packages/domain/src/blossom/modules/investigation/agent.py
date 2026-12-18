@@ -18,6 +18,7 @@ from langgraph.checkpoint.base import BaseCheckpointSaver
 from blossom.core.settings import AgentSettings
 from blossom.modules.investigation.prompts import MAIN_PROMPT, POLICY_RESEARCHER_PROMPT
 from blossom.modules.investigation.resilience import model_layers, tool_layers
+from blossom.modules.investigation.timing import CallTimingMiddleware
 from blossom.modules.investigation.tools import InvestigationTools
 
 FILESYSTEM_TOOLS = frozenset(
@@ -50,10 +51,19 @@ def build_agent(
                 "description": "Finds the credit union rule that applies and returns exact quotes.",
                 "system_prompt": POLICY_RESEARCHER_PROMPT,
                 "tools": tools.policy_tools(),
-                "middleware": [*model_layers(settings, fallback), *tool_layers()],
+                "middleware": [
+                    *model_layers(settings, fallback),
+                    *tool_layers(),
+                    CallTimingMiddleware(),
+                ],
             }
         ],
-        middleware=[*model_layers(settings, fallback), *tool_layers(), *limits],
+        middleware=[
+            *model_layers(settings, fallback),
+            *tool_layers(),
+            CallTimingMiddleware(),
+            *limits,
+        ],
         checkpointer=checkpointer,
         name="refund-investigator",
     )
