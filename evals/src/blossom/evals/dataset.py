@@ -4,10 +4,12 @@ from pathlib import Path
 from pydantic import ValidationError
 
 from blossom.evals.errors import DatasetError
-from blossom.modules.eval_feedback.contract import GoldenCase, GoldenCategory
+from blossom.modules.eval_feedback.contract import AUTHORED_CATEGORIES, GoldenCase, GoldenCategory
 
 GOLDEN_DIRECTORY = Path(__file__).resolve().parents[3] / "golden"
 FEEDBACK_FILE = GOLDEN_DIRECTORY / "feedback.jsonl"
+MIN_CASES_PER_AUTHORED_CATEGORY = 6
+MIN_SPANISH_SHARE = 0.3
 
 
 def load_dataset(directory: Path = GOLDEN_DIRECTORY) -> list[GoldenCase]:
@@ -36,3 +38,20 @@ def _load_file(path: Path) -> list[GoldenCase]:
 
 def count_by_category(cases: list[GoldenCase]) -> dict[GoldenCategory, int]:
     return dict(sorted(Counter(case.category for case in cases).items()))
+
+
+def balance_problems(cases: list[GoldenCase]) -> list[str]:
+    counts = count_by_category(cases)
+    problems = [
+        f"{category} has {counts.get(category, 0)} cases; it needs "
+        f"{MIN_CASES_PER_AUTHORED_CATEGORY} or more"
+        for category in sorted(AUTHORED_CATEGORIES)
+        if counts.get(category, 0) < MIN_CASES_PER_AUTHORED_CATEGORY
+    ]
+    spanish_share = sum(case.language == "es" for case in cases) / len(cases) if cases else 0.0
+    if spanish_share < MIN_SPANISH_SHARE:
+        problems.append(
+            f"{spanish_share:.0%} of the cases are in Spanish; the set needs "
+            f"{MIN_SPANISH_SHARE:.0%} or more"
+        )
+    return problems

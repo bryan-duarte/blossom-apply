@@ -4,7 +4,7 @@ import sys
 
 from blossom.core.logging import configure_logging
 from blossom.core.settings import EvalSettings, eval_settings
-from blossom.evals.dataset import count_by_category, load_dataset
+from blossom.evals.dataset import balance_problems, count_by_category, load_dataset
 from blossom.evals.errors import DatasetError
 from blossom.evals.eval_database import reset_eval_databases
 from blossom.evals.evaluate import run_dataset
@@ -27,7 +27,10 @@ def validate(_: argparse.Namespace) -> int:
     for category, count in count_by_category(cases).items():
         print(f"{category:<18} {count:>3}")
     print(f"{'total':<18} {len(cases):>3}")
-    return 0
+    problems = balance_problems(cases)
+    for problem in problems:
+        print(f"unbalanced: {problem}", file=sys.stderr)
+    return EXIT_FAILED if problems else 0
 
 
 def selected_cases(arguments: argparse.Namespace) -> list[GoldenCase]:
