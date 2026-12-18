@@ -15,6 +15,8 @@ from blossom.modules.conversations.service import ConversationsService
 from blossom.modules.guardrails.service import GuardrailsService
 from blossom.modules.idempotency.service import IdempotencyService
 from blossom.modules.intake.service import IntakeService
+from blossom.modules.policies.rule_sets import RuleSetsRepository
+from blossom.modules.policies.service import PoliciesService
 from blossom.modules.screening.jev_client import JevClient
 from blossom.modules.screening.service import ScreeningService
 
@@ -35,6 +37,7 @@ class Container:
     conversations: ConversationsService
     cases: CasesService
     intake: IntakeService
+    policies: PoliciesService
 
     async def close(self) -> None:
         await self.jev_http.aclose()
@@ -56,14 +59,17 @@ async def build_container(settings: Settings) -> Container:
     screening = ScreeningService(jev)
     conversations = ConversationsService(ConversationsRepository(session_factory(engines.core_app)))
     cases = CasesService(CasesRepository(ops_sessions))
+    ops_unit_of_work = UnitOfWork(ops_sessions)
+    audit = AuditService()
+    policies = PoliciesService(ops_unit_of_work, RuleSetsRepository(ops_sessions), audit)
     return Container(
         settings=settings,
         engines=engines,
         core_sessions=session_factory(engines.core_app),
         ops_sessions=ops_sessions,
-        ops_unit_of_work=UnitOfWork(ops_sessions),
+        ops_unit_of_work=ops_unit_of_work,
         idempotency=IdempotencyService(),
-        audit=AuditService(),
+        audit=audit,
         ai_runtime=ai_runtime,
         guardrails=guardrails,
         jev_http=jev_http,
@@ -71,4 +77,5 @@ async def build_container(settings: Settings) -> Container:
         conversations=conversations,
         cases=cases,
         intake=IntakeService(conversations, guardrails, screening, cases, InvestigationNotReady()),
+        policies=policies,
     )

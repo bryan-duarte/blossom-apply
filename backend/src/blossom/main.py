@@ -7,7 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
 
-from blossom.api import cases, health, member
+from blossom.api import cases, health, member, policies
 from blossom.api.errors import install_error_handlers
 from blossom.api.rate_limit import limiter, too_many_requests
 from blossom.container import build_container
@@ -44,6 +44,7 @@ def create_app() -> FastAPI:
     app.include_router(health.router)
     app.include_router(member.router)
     app.include_router(cases.router)
+    app.include_router(policies.router)
     return app
 
 

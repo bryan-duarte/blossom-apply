@@ -12,6 +12,8 @@ CATALOG: dict[Language, dict[str, str]] = {
         "not_found": "We could not find what you asked for.",
         "conversation_not_found": "We could not find this conversation.",
         "case_not_found": "We could not find this case.",
+        "rules_changed": "Someone changed the rules. Please review the new version.",
+        "rules_not_ready": "The refund rules are not set up yet. Please try again later.",
         "too_many_requests": "Too many requests. Please wait a moment and try again.",
         "unknown_actor": "Please choose who you are in the header and try again.",
         "member_only": "Only members can do this.",
