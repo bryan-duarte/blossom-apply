@@ -78,7 +78,8 @@ class DecisionsService:
             request = await self._requests.lock_latest(session, case_id)
             if request is None:
                 raise NotFound("refund_request_not_found")
-            step = next_step(request, actor, command)
+            prior_approvers = await self._repository.approvers(session, request.id)
+            step = next_step(request, actor, command, prior_approvers)
             _check_view_is_current(request, command, active_rules_version)
             changed = await self._requests.set_status(
                 session,
