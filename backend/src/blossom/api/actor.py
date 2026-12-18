@@ -3,7 +3,7 @@ from typing import Annotated
 
 from fastapi import Depends, Header, Query, Request
 
-from blossom.contracts.actor import Actor, ActorRole
+from blossom.contracts.actor import HEADER_ROLES, Actor, ActorRole
 from blossom.core.errors import Forbidden, Unauthorized
 
 MEMBER_ID_PATTERN = re.compile(r"^\d{1,9}$")
@@ -11,7 +11,7 @@ STAFF_ID_PATTERN = re.compile(r"^S\d{1,6}$")
 
 
 def parse_actor(role: str | None, actor_id: str | None) -> Actor:
-    known_roles = {member.value for member in ActorRole}
+    known_roles = {role.value for role in HEADER_ROLES}
     if role is None or role not in known_roles or actor_id is None:
         raise Unauthorized("unknown_actor")
     actor_role = ActorRole(role)

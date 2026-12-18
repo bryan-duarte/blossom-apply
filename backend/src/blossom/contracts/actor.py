@@ -7,9 +7,11 @@ class ActorRole(StrEnum):
     MEMBER = "member"
     LUIS = "luis"
     SUPERVISOR = "supervisor"
+    SYSTEM = "system"
 
 
 STAFF_ROLES = frozenset({ActorRole.LUIS, ActorRole.SUPERVISOR})
+HEADER_ROLES = frozenset({ActorRole.MEMBER, ActorRole.LUIS, ActorRole.SUPERVISOR})
 
 
 class Actor(BaseModel):
@@ -25,3 +27,6 @@ class Actor(BaseModel):
     @property
     def principal(self) -> str:
         return f"{self.role}:{self.id}"
+
+
+SYSTEM_ACTOR = Actor(role=ActorRole.SYSTEM, id="system")

@@ -7,6 +7,7 @@ from blossom.clients.cases import CasesClient
 from blossom.clients.idempotency import IdempotencyClient
 from blossom.clients.policies import PoliciesClient
 from blossom.clients.refund_requests import RefundRequestDecisions
+from blossom.clients.refunds import RefundOutboxClient
 from blossom.contracts.actor import Actor
 from blossom.contracts.audit import AuditEntry
 from blossom.contracts.decisions_api import (
@@ -18,6 +19,7 @@ from blossom.contracts.decisions_api import (
 )
 from blossom.contracts.idempotency import StoredResponse
 from blossom.contracts.refund_requests import LockedRequest
+from blossom.contracts.refunds import RefundOrder, ReplyOrder
 from blossom.core.db.engines import UnitOfWork
 from blossom.core.errors import NotFound
 from blossom.core.messages import message_for
@@ -49,6 +51,7 @@ class DecisionsService:
         cases: CasesClient,
         audit: AuditClient,
         repository: DecisionsRepository,
+        outbox: RefundOutboxClient,
     ) -> None:
         self._unit_of_work = unit_of_work
         self._idempotency = idempotency
@@ -57,6 +60,7 @@ class DecisionsService:
         self._cases = cases
         self._audit = audit
         self._repository = repository
+        self._outbox = outbox
 
     async def decide(
         self, actor: Actor, case_id: UUID, key: str, command: DecisionCommand
@@ -117,15 +121,26 @@ class DecisionsService:
     ) -> None:
         attention = REJECTED_BY_STAFF if command.action is DecisionAction.REJECT else None
         case = await self._cases.move(session, request.case_id, step.case_status, attention)
-        if step.creates_refund:
-            await self._repository.insert_refund(session, request, command.final_reply)
-        if step.sends_reply:
-            await self._repository.insert_reply(
+        if step.creates_refund and request.sub_account_id is not None:
+            await self._outbox.enqueue_refund(
                 session,
-                request.case_id,
-                case.conversation_id,
-                actor,
-                command.final_reply,
+                RefundOrder(
+                    case_id=request.case_id,
+                    refund_request_id=request.id,
+                    sub_account_id=request.sub_account_id,
+                    amount=request.amount,
+                    final_reply=command.final_reply,
+                ),
+            )
+        if step.sends_reply:
+            await self._outbox.enqueue_reply(
+                session,
+                ReplyOrder(
+                    case_id=request.case_id,
+                    conversation_id=case.conversation_id,
+                    author_id=actor.id,
+                    body=command.final_reply,
+                ),
             )
 
 

@@ -37,6 +37,7 @@ from blossom.modules.refund_requests.service import RefundRequestsService
 from blossom.modules.refund_requests.views import RefundRequestViews
 from blossom.modules.refund_rules.facts import RefundFactsBuilder
 from blossom.modules.refund_rules.service import RefundRulesService
+from blossom.modules.refunds.repository import RefundsRepository
 from blossom.modules.run_events.listener import RunEventsListener
 from blossom.modules.run_events.service import RunEventsService
 from blossom.modules.run_events.store import RunEventsStore
@@ -164,6 +165,7 @@ async def build_container(settings: Settings) -> Container:
         cases,
         audit,
         decisions_repository,
+        RefundsRepository(ops_sessions),
     )
     return Container(
         settings=settings,

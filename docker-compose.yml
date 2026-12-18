@@ -22,6 +22,14 @@ services:
       postgres: { condition: service_healthy }
     restart: "no"
 
+  worker:
+    build: ./backend
+    env_file: .env
+    command: ["python", "-m", "blossom.workers.refund_dispatcher"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      core-banking-mock: { condition: service_healthy }
+
   core-banking-mock:
     build: ./core-banking-mock
     env_file: .env

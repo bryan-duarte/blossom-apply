@@ -66,6 +66,7 @@ CATALOG: dict[Language, dict[str, str]] = {
         "decision_sent_to_supervisor": "Sent to a supervisor for the second approval.",
         "decision_rejected": "Request rejected. The case is back in your list.",
         "case_not_open_for_request": "This case cannot get a new request right now.",
+        "refund_could_not_be_sent": "The refund could not be sent. Please review this case.",
         "rules_not_ready": "The refund rules are not set up yet. Please try again later.",
         "too_many_requests": "Too many requests. Please wait a moment and try again.",
         "unknown_actor": "Please choose who you are in the header and try again.",
