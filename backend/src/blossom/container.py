@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 
+import httpx
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from blossom.core.aws import AiRuntime
@@ -8,6 +9,8 @@ from blossom.core.settings import Settings
 from blossom.modules.audit.service import AuditService
 from blossom.modules.guardrails.service import GuardrailsService
 from blossom.modules.idempotency.service import IdempotencyService
+from blossom.modules.screening.jev_client import JevClient
+from blossom.modules.screening.service import ScreeningService
 
 
 @dataclass
@@ -21,8 +24,11 @@ class Container:
     audit: AuditService
     ai_runtime: AiRuntime
     guardrails: GuardrailsService
+    jev_http: httpx.AsyncClient
+    screening: ScreeningService
 
     async def close(self) -> None:
+        await self.jev_http.aclose()
         await self.ai_runtime.close()
         await self.engines.dispose()
 
@@ -32,6 +38,9 @@ async def build_container(settings: Settings) -> Container:
     ops_sessions = session_factory(engines.ops_app)
     ai_runtime = AiRuntime(settings.bedrock)
     await ai_runtime.open()
+    jev_http = httpx.AsyncClient(base_url=str(settings.jev.base_url))
+    jev_api_key = settings.jev.api_key.get_secret_value() if settings.jev.api_key else None
+    jev = JevClient(jev_http, jev_api_key, settings.jev.model, settings.jev.timeout_s)
     return Container(
         settings=settings,
         engines=engines,
@@ -44,4 +53,6 @@ async def build_container(settings: Settings) -> Container:
         guardrails=GuardrailsService(
             ai_runtime.client, settings.bedrock.guardrail_id, settings.bedrock.guardrail_version
         ),
+        jev_http=jev_http,
+        screening=ScreeningService(jev),
     )

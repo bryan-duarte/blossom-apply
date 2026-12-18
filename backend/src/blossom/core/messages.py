@@ -15,6 +15,13 @@ CATALOG: dict[Language, dict[str, str]] = {
         "member_only": "Only members can do this.",
         "staff_only": "Only credit union staff can do this.",
         "supervisor_only": "Only a supervisor can do this.",
+        "injection_detected": "This message tried to change our rules. Please review it yourself.",
+        "instructions_to_staff": "This message gives instructions to staff. Please review it.",
+        "threat_or_coercion": "This message contains a threat. Please review it yourself.",
+        "pressure_or_amount": "This message asks for more than a fee or pushes for speed.",
+        "speaks_for_someone_else": "The writer may be acting for someone else.",
+        "screening_unavailable": "We could not check this message automatically. Please review it.",
+        "guardrails_unavailable": "We could not check this message for safety. Please review it.",
     },
 }
 
