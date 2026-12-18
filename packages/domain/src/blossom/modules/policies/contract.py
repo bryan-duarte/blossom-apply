@@ -58,6 +58,8 @@ class SaveRuleSet(BaseModel):
 
 class DocumentStatus(StrEnum):
     PROCESSING = "processing"
+    # Text is saved, but the agent cannot search it until a different supervisor approves it.
+    PENDING_REVIEW = "pending_review"
     READY = "ready"
     # Searchable, but some chunks have no vector yet. The backfill completes them.
     READY_PARTIAL = "ready_partial"
@@ -81,6 +83,8 @@ class PolicyDocumentView(BaseModel):
     chunk_count: int
     created_by: str
     created_at: datetime
+    approved_by: str | None = None
+    approved_at: datetime | None = None
 
 
 class DocumentSection(BaseModel):

@@ -68,6 +68,9 @@ async def _seed_documents(engine: AsyncEngine) -> None:
             file_type = document_type(path.name)
             document_id = await documents.create(title, file_type, SEED_AUTHOR)
             await policies.ingest(document_id, path.read_bytes(), file_type)
+            # The seed documents ship with the app, so they skip the second review.
+            async with sessions.begin() as session:
+                await documents.publish(session, document_id, SEED_AUTHOR)
     finally:
         await runtime.close()
 

@@ -37,6 +37,15 @@ export const documentsQuery = queryOptions({
       : false,
 })
 
+export function useApproveDocument() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (documentId: string) =>
+      api<PolicyDocumentView>(`/policies/documents/${documentId}/approve`, { method: 'PUT' }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: rulesKeys.documents }),
+  })
+}
+
 export function useUploadDocument() {
   const queryClient = useQueryClient()
   return useMutation({

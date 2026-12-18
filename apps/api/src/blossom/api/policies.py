@@ -1,4 +1,5 @@
 from typing import Annotated
+from uuid import UUID
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Request, UploadFile
 
@@ -38,7 +39,7 @@ async def list_documents(_: StaffActor, container: AppContainer) -> list[PolicyD
 async def add_document(
     request: Request,
     file: UploadFile,
-    actor: StaffActor,
+    actor: SupervisorActor,
     container: AppContainer,
     background_tasks: BackgroundTasks,
 ) -> PolicyDocumentView:
@@ -46,3 +47,11 @@ async def add_document(
     document = await container.policies.add_document(actor, file.filename or "", content)
     background_tasks.add_task(container.policies.ingest, document.id, content, document.file_type)
     return document
+
+
+@router.put("/documents/{document_id}/approve")
+@limiter.limit(SENSITIVE_RATE)
+async def approve_document(
+    request: Request, document_id: UUID, actor: SupervisorActor, container: AppContainer
+) -> PolicyDocumentView:
+    return await container.policies.approve_document(actor, document_id)

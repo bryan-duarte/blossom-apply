@@ -2,13 +2,14 @@ import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import type { PolicyDocumentView } from '../shared/api/types'
 import { t } from '../shared/i18n/t'
-import { staffQuery } from '../shared/staff/api'
+import { isAdmin, meQuery, staffQuery } from '../shared/staff/api'
 import { Badge, type BadgeTone } from '../shared/ui/Badge'
+import { Button } from '../shared/ui/Button'
 import { ErrorNotice } from '../shared/ui/ErrorNotice'
 import { Icon, type IconName } from '../shared/ui/Icon'
 import { Illustration } from '../shared/ui/Illustration'
 import { PageHeader } from '../shared/ui/PageHeader'
-import { documentsQuery } from './api'
+import { documentsQuery, useApproveDocument } from './api'
 import { DocumentDrop, DocumentUpload } from './DocumentUpload'
 
 const STATUS: Record<
@@ -19,6 +20,12 @@ const STATUS: Record<
     label: t('documents.processing'),
     tone: 'working',
     note: t('documents.processingNote'),
+  },
+  pending_review: {
+    label: t('documents.pendingReview'),
+    tone: 'accent',
+    icon: 'info',
+    note: t('documents.pendingReviewNote'),
   },
   ready: {
     label: t('documents.ready'),
@@ -50,6 +57,7 @@ const ADDED = new Intl.DateTimeFormat('en-US', {
 
 export function DocumentsPage() {
   const documents = useQuery(documentsQuery)
+  const canUpload = isAdmin(useQuery(meQuery).data)
   const [chosenId, setChosenId] = useState<string | null>(null)
   const list = documents.data ?? []
   const selected = list.find((document) => document.id === chosenId) ?? list[0]
@@ -63,7 +71,7 @@ export function DocumentsPage() {
         icon="book"
         title={t('nav.documents')}
         lead={t('documents.lead')}
-        actions={<DocumentUpload />}
+        actions={canUpload ? <DocumentUpload /> : undefined}
       />
       {documents.isPending && (
         <div aria-hidden className="grid gap-4 lg:grid-cols-[400px_minmax(0,1fr)]">
@@ -76,9 +84,11 @@ export function DocumentsPage() {
         <div className="grid justify-items-center gap-4 rounded-3xl border border-dashed border-fog bg-white/50 px-6 py-10 text-center">
           <Illustration name="policy-search" size="lg" />
           <p className="max-w-sm text-sm text-steel">{t('documents.empty')}</p>
-          <div className="w-full max-w-md">
-            <DocumentDrop />
-          </div>
+          {canUpload && (
+            <div className="w-full max-w-md">
+              <DocumentDrop />
+            </div>
+          )}
         </div>
       )}
       {selected && (
@@ -132,7 +142,7 @@ export function DocumentsPage() {
                 })}
               </ul>
             </section>
-            <DocumentDrop />
+            {canUpload && <DocumentDrop />}
           </div>
           <DocumentDetail document={selected} />
         </div>
@@ -143,6 +153,11 @@ export function DocumentsPage() {
 
 function DocumentDetail({ document }: { document: PolicyDocumentView }) {
   const staff = useQuery(staffQuery)
+  const me = useQuery(meQuery).data
+  const approve = useApproveDocument()
+  // A different admin approves: the person who added the document cannot.
+  const mayApprove =
+    document.status === 'pending_review' && isAdmin(me) && me?.id !== document.created_by
   const status = STATUS[document.status]
   const author =
     staff.data?.find((member) => member.id === document.created_by)?.name ?? document.created_by
@@ -178,6 +193,19 @@ function DocumentDetail({ document }: { document: PolicyDocumentView }) {
         />
         {document.status === 'failed' && document.error ? document.error : status.note}
       </p>
+      {mayApprove && (
+        <div className="flex flex-wrap items-center gap-3">
+          <Button
+            variant="primary"
+            pending={approve.isPending}
+            onClick={() => approve.mutate(document.id)}
+          >
+            <Icon name="check" size={16} strokeWidth={2.2} />
+            {t('documents.approve')}
+          </Button>
+          {approve.error && <ErrorNotice error={approve.error} />}
+        </div>
+      )}
       <dl className="grid gap-px overflow-hidden rounded-2xl border border-sand bg-sand text-sm sm:grid-cols-2">
         {[
           { label: t('documents.type'), value: document.file_type.toUpperCase() },

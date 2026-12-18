@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from sqlalchemy import Integer, Select, exists, func, insert, select, type_coerce, update
+from sqlalchemy import Integer, Select, case, exists, func, insert, select, type_coerce, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from blossom.modules.policies.contract import (
@@ -57,12 +57,31 @@ class DocumentsRepository:
                     for ordinal, section in enumerate(sections)
                 ],
             )
-            complete = all(section.embedding is not None for section in sections)
             await session.execute(
                 update(PolicyDocument)
                 .where(PolicyDocument.id == document_id)
-                .values(status=DocumentStatus.READY if complete else DocumentStatus.READY_PARTIAL)
+                .values(status=DocumentStatus.PENDING_REVIEW)
             )
+
+    async def publish(self, session: AsyncSession, document_id: UUID, approved_by: str) -> bool:
+        """Make a document that waits for review searchable. False when it does not wait."""
+        missing = exists().where(
+            PolicyChunk.document_id == document_id, PolicyChunk.embedding.is_(None)
+        )
+        published = await session.scalar(
+            update(PolicyDocument)
+            .where(
+                PolicyDocument.id == document_id,
+                PolicyDocument.status == DocumentStatus.PENDING_REVIEW,
+            )
+            .values(
+                status=case((missing, DocumentStatus.READY_PARTIAL), else_=DocumentStatus.READY),
+                approved_by=approved_by,
+                approved_at=func.now(),
+            )
+            .returning(PolicyDocument.id)
+        )
+        return published is not None
 
     async def chunks_without_embedding(self) -> list[tuple[int, str]]:
         async with self._sessions() as session:
@@ -133,4 +152,6 @@ def _view(document: PolicyDocument, chunk_count: int) -> PolicyDocumentView:
         chunk_count=chunk_count,
         created_by=document.created_by,
         created_at=document.created_at,
+        approved_by=document.approved_by,
+        approved_at=document.approved_at,
     )

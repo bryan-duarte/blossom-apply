@@ -331,6 +331,8 @@ export const en = {
     'The assistant searches this document by its words now. Some sections wait for meaning search, which finishes by itself.',
   'documents.processingNote':
     'The document is being split into sections. The assistant can search it when it is ready.',
+  'documents.pendingReviewNote':
+    'A different admin must read and approve this document before the assistant can search it.',
   'documents.failedNote':
     'The assistant cannot search this document. Add it again or try another file.',
   'documents.type': 'File type',
@@ -339,6 +341,8 @@ export const en = {
   'documents.addedOn': 'Added on',
   'documents.empty': 'No documents yet. Add a Markdown, text or PDF file.',
   'documents.processing': 'Processing',
+  'documents.pendingReview': 'Waiting for review',
+  'documents.approve': 'Approve for the assistant',
   'documents.ready': 'Ready',
   'documents.failed': 'Could not read',
   'documents.wrongType': 'Please add a Markdown, text or PDF file.',

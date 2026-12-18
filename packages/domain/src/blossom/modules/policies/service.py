@@ -21,7 +21,13 @@ from blossom.modules.policies.contract import (
 )
 from blossom.modules.policies.documents import DocumentsRepository
 from blossom.modules.policies.embeddings import EmbeddingsService
-from blossom.modules.policies.errors import DocumentUnreadable, EmbeddingsUnavailable
+from blossom.modules.policies.errors import (
+    DocumentNotFound,
+    DocumentNotPendingReview,
+    DocumentSelfApproval,
+    DocumentUnreadable,
+    EmbeddingsUnavailable,
+)
 from blossom.modules.policies.extract import (
     check_content,
     document_title,
@@ -85,6 +91,29 @@ class PoliciesService:
         document = await self._documents.find(document_id)
         assert document is not None
         return document
+
+    async def approve_document(self, actor: Actor, document_id: UUID) -> PolicyDocumentView:
+        """A second supervisor checks the text before the agent can search and quote it."""
+        document = await self._documents.find(document_id)
+        if document is None:
+            raise DocumentNotFound()
+        if document.created_by == actor.id:
+            raise DocumentSelfApproval()
+        async with self._unit_of_work.transaction() as session:
+            if not await self._documents.publish(session, document_id, actor.id):
+                raise DocumentNotPendingReview()
+            await self._audit.record(
+                session,
+                AuditEntry(
+                    actor=actor,
+                    action="document.approved",
+                    entity_type="policy_document",
+                    entity_id=str(document_id),
+                ),
+            )
+        approved = await self._documents.find(document_id)
+        assert approved is not None
+        return approved
 
     async def ingest(self, document_id: UUID, content: bytes, file_type: DocumentType) -> None:
         try:
