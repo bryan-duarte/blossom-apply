@@ -12,7 +12,7 @@ from blossom.core.settings import get_settings
 async def main() -> None:
     settings = get_settings()
     async with AsyncConnectionPool(
-        str(settings.agents_database_url),
+        str(settings.db.agents_url),
         open=False,
         kwargs={"autocommit": True, "prepare_threshold": 0, "row_factory": dict_row},
     ) as pool:

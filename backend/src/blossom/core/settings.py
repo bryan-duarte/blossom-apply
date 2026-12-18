@@ -1,18 +1,80 @@
 from functools import lru_cache
+from typing import Annotated
 
-from pydantic import PostgresDsn, SecretStr
+from pydantic import BeforeValidator, Field, HttpUrl, PostgresDsn, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ENV_CONFIG = SettingsConfigDict(env_file=".env", extra="ignore", frozen=True)
 
 
+def _blank_to_none(raw: object) -> object:
+    return None if raw == "" else raw
+
+
+OptionalSecret = Annotated[SecretStr | None, BeforeValidator(_blank_to_none)]
+OptionalText = Annotated[str | None, BeforeValidator(_blank_to_none)]
+
+
+class DatabaseSettings(BaseSettings):
+    model_config = ENV_CONFIG
+
+    core_url: PostgresDsn = Field(alias="CORE_DATABASE_URL")
+    ops_url: PostgresDsn = Field(alias="OPS_DATABASE_URL")
+    agent_core_url: PostgresDsn = Field(alias="AGENT_CORE_DATABASE_URL")
+    agent_ops_url: PostgresDsn = Field(alias="AGENT_OPS_DATABASE_URL")
+    agents_url: PostgresDsn = Field(alias="AGENTS_DATABASE_URL")
+    statement_timeout_ms: int = Field(5000, alias="DB_STATEMENT_TIMEOUT_MS", gt=0)
+
+
+class BedrockSettings(BaseSettings):
+    model_config = ENV_CONFIG
+
+    region: str = Field("us-east-1", alias="AWS_REGION")
+    access_key_id: OptionalSecret = Field(None, alias="AWS_ACCESS_KEY_ID")
+    secret_access_key: OptionalSecret = Field(None, alias="AWS_SECRET_ACCESS_KEY")
+    guardrail_id: OptionalText = Field(None, alias="BEDROCK_GUARDRAIL_ID")
+    guardrail_version: OptionalText = Field(None, alias="BEDROCK_GUARDRAIL_VERSION")
+    embedding_model: str = Field("amazon.titan-embed-text-v2:0", alias="EMBEDDING_MODEL")
+
+
+class JevSettings(BaseSettings):
+    model_config = ENV_CONFIG
+
+    api_key: OptionalSecret = Field(None, alias="OPENROUTER_API_KEY")
+    model: str = Field("typesafe/jev-1.16", alias="JEV_MODEL")
+    base_url: HttpUrl = Field(HttpUrl("https://openrouter.ai"), alias="OPENROUTER_BASE_URL")
+    timeout_s: float = Field(10.0, alias="JEV_TIMEOUT_S", gt=0)
+
+
+class AgentSettings(BaseSettings):
+    model_config = ENV_CONFIG
+
+    api_key: OptionalSecret = Field(None, alias="ANTHROPIC_API_KEY")
+    model: str = Field("claude-haiku-5-5", alias="AGENT_MODEL")
+    call_timeout_s: float = Field(45.0, alias="AGENT_CALL_TIMEOUT_S", gt=0)
+    run_timeout_s: float = Field(120.0, alias="AGENT_RUN_TIMEOUT_S", gt=0)
+    max_retries: int = Field(2, alias="AGENT_MAX_RETRIES", ge=0)
+
+
+class LimitSettings(BaseSettings):
+    model_config = ENV_CONFIG
+
+    default_rate: str = Field("60/minute", alias="RATE_LIMIT_DEFAULT")
+    sensitive_rate: str = Field("10/minute", alias="RATE_LIMIT_SENSITIVE")
+
+
 class Settings(BaseSettings):
     model_config = ENV_CONFIG
 
-    core_database_url: PostgresDsn
-    ops_database_url: PostgresDsn
-    agents_database_url: PostgresDsn
+    db: DatabaseSettings = Field(default_factory=DatabaseSettings)
+    bedrock: BedrockSettings = Field(default_factory=BedrockSettings)
+    jev: JevSettings = Field(default_factory=JevSettings)
+    agent: AgentSettings = Field(default_factory=AgentSettings)
+    limits: LimitSettings = Field(default_factory=LimitSettings)
+    core_banking_url: HttpUrl = HttpUrl("http://core-banking-mock:8100")
+    core_banking_timeout_s: float = Field(5.0, gt=0)
     cors_origins: list[str] = ["http://localhost:5173"]
+    log_level: str = "INFO"
 
 
 class MigrationSettings(BaseSettings):
