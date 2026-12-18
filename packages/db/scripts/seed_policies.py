@@ -12,6 +12,8 @@ from blossom.contracts.policies import RuleValues
 from blossom.core.aws import AiRuntime
 from blossom.core.db.engines import UnitOfWork, session_factory
 from blossom.core.settings import BedrockSettings, MigrationSettings
+from blossom.modules.ai_usage.repository import AiUsageRepository
+from blossom.modules.ai_usage.service import AiUsageService
 from blossom.modules.audit.service import AuditService
 from blossom.modules.policies.documents import DocumentsRepository
 from blossom.modules.policies.embeddings import EmbeddingsService
@@ -52,7 +54,11 @@ async def _seed_documents(engine: AsyncEngine) -> None:
             sessions,
             RuleSetsRepository(sessions),
             documents,
-            EmbeddingsService(runtime.client, BedrockSettings().embedding_model),
+            EmbeddingsService(
+                runtime.client,
+                BedrockSettings().embedding_model,
+                AiUsageService(AiUsageRepository(sessions)),
+            ),
             AuditService(),
         )
         for path in sorted(SEED_DOCUMENTS.glob("*.md")):
