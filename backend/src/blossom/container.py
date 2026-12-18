@@ -21,6 +21,7 @@ from blossom.modules.policies.embeddings import EmbeddingsService
 from blossom.modules.policies.rule_sets import RuleSetsRepository
 from blossom.modules.policies.service import PoliciesService
 from blossom.modules.refund_rules.facts import RefundFactsBuilder
+from blossom.modules.refund_rules.service import RefundRulesService
 from blossom.modules.screening.jev_client import JevClient
 from blossom.modules.screening.service import ScreeningService
 
@@ -44,7 +45,7 @@ class Container:
     policies: PoliciesService
     core_banking_http: httpx.AsyncClient
     members: CoreBankingClient
-    refund_facts: RefundFactsBuilder
+    refund_rules: RefundRulesService
 
     async def close(self) -> None:
         await self.core_banking_http.aclose()
@@ -99,5 +100,7 @@ async def build_container(settings: Settings) -> Container:
         policies=policies,
         core_banking_http=core_banking_http,
         members=members,
-        refund_facts=RefundFactsBuilder(session_factory(engines.core_agent), cases, members),
+        refund_rules=RefundRulesService(
+            RefundFactsBuilder(session_factory(engines.core_agent), cases, members)
+        ),
     )
