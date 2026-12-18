@@ -14,6 +14,7 @@ logger = get_logger(__name__)
 
 
 async def run_until_stopped(dispatcher: RefundDispatcher, stop: asyncio.Event) -> None:
+    await dispatcher.reconcile()
     while not stop.is_set():
         try:
             await dispatcher.cycle()

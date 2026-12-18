@@ -66,6 +66,16 @@ class RefundsRepository:
             )
             return [_refund_job(row) for row in rows]
 
+    async def expired_refund_leases(self) -> list[RefundJob]:
+        async with self._sessions() as session:
+            rows = await session.scalars(
+                select(RefundOutbox).where(
+                    RefundOutbox.status == OutboxStatus.PROCESSING,
+                    RefundOutbox.lease_expires_at < func.now(),
+                )
+            )
+            return [_refund_job(row) for row in rows]
+
     async def mark_refund_succeeded(
         self, session: AsyncSession, refund_id: UUID, transaction_id: int
     ) -> bool:
@@ -110,6 +120,9 @@ class RefundsRepository:
             .returning(RefundOutbox.id)
         )
         return updated_id is not None
+
+    async def release_refund(self, refund_id: UUID) -> None:
+        await self._update_refund(refund_id, status=OutboxStatus.PENDING, lease_expires_at=None)
 
     async def claim_due_replies(self, limit: int) -> list[ReplyJob]:
         async with self._sessions.begin() as session:

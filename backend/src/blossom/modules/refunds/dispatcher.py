@@ -11,6 +11,7 @@ from blossom.contracts.cases import CaseStatus
 from blossom.contracts.members import RefundCommand, RefundReceipt
 from blossom.contracts.refunds import OutboxStatus, RefundJob, ReplyJob, ReplyOrder
 from blossom.core.db.engines import UnitOfWork
+from blossom.core.errors import Conflict
 from blossom.core.logging import get_logger
 from blossom.modules.refunds.repository import RefundsRepository
 
@@ -128,3 +129,19 @@ class RefundDispatcher:
             await self._repository.finish_reply(job.id, OutboxStatus.PENDING)
             return
         await self._repository.finish_reply(job.id, OutboxStatus.SUCCEEDED)
+
+    async def reconcile(self) -> None:
+        for job in await self._repository.expired_refund_leases():
+            try:
+                receipt = await self._members.find_refund(job.idem_key)
+            except Exception:
+                logger.exception("reconcile_lookup_failed", extra={"refund_id": str(job.id)})
+                continue
+            if receipt is None:
+                await self._repository.release_refund(job.id)
+                continue
+            try:
+                await self._record_success(job, receipt)
+            except Conflict:
+                logger.warning("reconcile_case_not_moved", extra={"refund_id": str(job.id)})
+        logger.info("refunds_reconciled")
