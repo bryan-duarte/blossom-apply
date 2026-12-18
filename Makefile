@@ -1,5 +1,5 @@
 # Common tasks. Run `make help` to list them.
-PY_TYPED := packages/domain/src apps/api/src apps/worker/src
+PY_TYPED := packages/domain/src apps/api/src apps/worker/src evals/src
 
 .PHONY: help install up down lint typecheck format-check build api-client check-api-client check \
 	eval-db

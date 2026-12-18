@@ -7,6 +7,7 @@ dependencies = [
     "blossom-api",
     "blossom-worker",
     "blossom-db",
+    "blossom-evals",
     "core-banking-mock",
 ]
 
@@ -23,13 +24,21 @@ dev = [
 package = false
 
 [tool.uv.workspace]
-members = ["apps/api", "apps/worker", "apps/core-banking-mock", "packages/domain", "packages/db"]
+members = [
+    "apps/api",
+    "apps/worker",
+    "apps/core-banking-mock",
+    "packages/domain",
+    "packages/db",
+    "evals",
+]
 
 [tool.uv.sources]
 blossom-domain = { workspace = true }
 blossom-api = { workspace = true }
 blossom-worker = { workspace = true }
 blossom-db = { workspace = true }
+blossom-evals = { workspace = true }
 core-banking-mock = { workspace = true }
 
 [tool.ruff]
@@ -48,7 +57,13 @@ python_version = "3.12"
 strict = true
 plugins = ["pydantic.mypy"]
 explicit_package_bases = true
-mypy_path = ["packages/domain/src", "apps/api/src", "apps/worker/src", "apps/core-banking-mock"]
+mypy_path = [
+    "packages/domain/src",
+    "apps/api/src",
+    "apps/worker/src",
+    "apps/core-banking-mock",
+    "evals/src",
+]
 
 [[tool.mypy.overrides]]
 module = ["asyncpg", "asyncpg.*", "aiobotocore.*", "botocore.*", "boto3", "boto3.*", "pypdf.*"]
@@ -78,6 +93,7 @@ forbidden_modules = [
     "blossom.workers",
     "blossom.container",
     "blossom.prompts",
+    "blossom.evals",
     "blossom.modules.*.client",
     "blossom.modules.*.service",
     "blossom.modules.*.repository",
@@ -137,4 +153,11 @@ ignored_imports = [
 name = "Shared packages never import the apps"
 type = "forbidden"
 source_modules = ["blossom.core", "blossom.modules", "blossom.prompts", "blossom.container"]
-forbidden_modules = ["blossom.api", "blossom.main", "blossom.workers"]
+forbidden_modules = ["blossom.api", "blossom.main", "blossom.workers", "blossom.evals"]
+
+# Evals drive the app as a caller does: through the container and the module contracts.
+[[tool.importlinter.contracts]]
+name = "Evals never touch module internals"
+type = "forbidden"
+source_modules = ["blossom.evals"]
+forbidden_modules = ["blossom.modules", "blossom.api", "blossom.main", "blossom.workers"]
