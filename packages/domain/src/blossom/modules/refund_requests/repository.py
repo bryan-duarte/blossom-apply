@@ -175,6 +175,8 @@ class RefundRequestsRepository:
             .where(
                 RefundRequest.case_id == case_id,
                 RefundRequest.status == RequestStatus.APPROVED,
+                # An approved decline must not block a re-investigation of the case.
+                RefundRequest.recommendation == Recommendation.REFUND,
             )
             .limit(1)
         )
