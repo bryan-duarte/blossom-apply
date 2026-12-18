@@ -41,6 +41,9 @@ from blossom.modules.investigation.runs import RunsRepository
 from blossom.modules.investigation.service import InvestigationService
 from blossom.modules.investigation.tools import InvestigationTools
 from blossom.modules.members.core_banking import CoreBankingClient
+from blossom.modules.model_comparisons.client import ModelComparisonsAdmin
+from blossom.modules.model_comparisons.repository import ModelComparisonsRepository
+from blossom.modules.model_comparisons.service import ModelComparisonsService
 from blossom.modules.policies.client import PolicyAdmin
 from blossom.modules.policies.documents import DocumentsRepository
 from blossom.modules.policies.embeddings import EmbeddingsService
@@ -101,6 +104,7 @@ class Container:
     accounts: AccountQueries
     staff: StaffAdmin
     eval_feedback: EvalFeedbackCommands
+    model_comparisons: ModelComparisonsAdmin
     resources: Resources
 
     async def close(self) -> None:
@@ -221,6 +225,7 @@ async def build_container(settings: Settings) -> Container:
         eval_feedback=EvalFeedbackService(
             eval_candidates, cases, refund_request_views, feedback_drafter, ai_usage
         ),
+        model_comparisons=ModelComparisonsService(ModelComparisonsRepository(ops_sessions)),
         resources=Resources(
             engines=engines,
             checkpoints=checkpoints,
