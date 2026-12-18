@@ -1,9 +1,13 @@
 import { createFileRoute } from '@tanstack/react-router'
+import { caseQuery } from '../case-review/api'
+import { CasePage } from '../case-review/CasePage'
 
 export const Route = createFileRoute('/luis/cases/$caseId')({
-  component: CasePlaceholder,
+  loader: ({ context, params }) => context.queryClient.prefetchQuery(caseQuery(params.caseId)),
+  component: CaseRoute,
 })
 
-function CasePlaceholder() {
-  return null
+function CaseRoute() {
+  const { caseId } = Route.useParams()
+  return <CasePage caseId={caseId} />
 }

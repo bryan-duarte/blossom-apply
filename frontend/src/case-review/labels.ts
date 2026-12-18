@@ -1,4 +1,4 @@
-import type { CaseStatus } from '../shared/api/types'
+import type { CaseStatus, TransactionView } from '../shared/api/types'
 import { t } from '../shared/i18n/t'
 
 export type QueueGroup = 'decide' | 'supervisor' | 'person' | 'working' | 'done'
@@ -51,6 +51,14 @@ export function waitingFor(since: string, now: number = Date.now()): string {
   return `${Math.round(hours / DAY_HOURS)} d`
 }
 
+const DOLLARS = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' })
+
 export function money(amount: string): string {
-  return `$${Number(amount).toFixed(2)}`
+  return DOLLARS.format(Number(amount))
+}
+
+export function postedBeforeDeposit(timeline: TransactionView[]): boolean {
+  const lastFee = timeline.findLastIndex((entry) => entry.kind === 'fee')
+  const firstDeposit = timeline.findIndex((entry) => entry.kind === 'deposit')
+  return lastFee >= 0 && firstDeposit > lastFee
 }

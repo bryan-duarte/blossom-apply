@@ -1,6 +1,6 @@
-import { queryOptions } from '@tanstack/react-query'
+import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '../shared/api/http'
-import type { CaseSummary } from '../shared/api/types'
+import type { CaseDetail, CaseSummary, RunAccepted, RunEvent } from '../shared/api/types'
 
 const QUEUE_POLL_MS = 10_000
 
@@ -16,3 +16,24 @@ export const queueQuery = queryOptions({
   queryFn: () => api<CaseSummary[]>('/cases'),
   refetchInterval: QUEUE_POLL_MS,
 })
+
+export const caseQuery = (caseId: string) =>
+  queryOptions({
+    queryKey: caseKeys.detail(caseId),
+    queryFn: () => api<CaseDetail>(`/cases/${caseId}`),
+  })
+
+export const runEventsQuery = (runId: string) =>
+  queryOptions({
+    queryKey: caseKeys.runEvents(runId),
+    queryFn: () => Promise.resolve<RunEvent[]>([]),
+    staleTime: Infinity,
+  })
+
+export function useRunAgain(caseId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => api<RunAccepted>(`/cases/${caseId}/run`, { method: 'POST' }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: caseKeys.detail(caseId) }),
+  })
+}
