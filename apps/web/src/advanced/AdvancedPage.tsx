@@ -3,10 +3,11 @@ import type { ModelComparison } from '../shared/api/types'
 import { aiCost, duration } from '../shared/format'
 import { t } from '../shared/i18n/t'
 import { Badge } from '../shared/ui/Badge'
-import { Card } from '../shared/ui/Card'
 import { ErrorNotice } from '../shared/ui/ErrorNotice'
 import { Illustration } from '../shared/ui/Illustration'
 import { PageHeader } from '../shared/ui/PageHeader'
+import { Section } from '../shared/ui/Section'
+import { WorkRail } from '../console/WorkRail'
 import { modelComparisonsQuery } from './api'
 import { passRatePoints, percent, savingShare, stepRows, variantOf } from './comparison'
 
@@ -36,24 +37,34 @@ export function AdvancedPage() {
   const comparisons = useQuery(modelComparisonsQuery)
   const [latest, ...earlier] = comparisons.data ?? []
   return (
-    <div className="grid max-w-[1200px] gap-6 p-4 sm:p-6 lg:p-8">
-      <PageHeader icon="spark" title={t('advanced.title')} lead={t('advanced.lead')} />
+    <WorkRail
+      railLabel={t('advanced.historyTitle')}
+      rail={
+        <Section title={t('advanced.historyTitle')}>
+          {earlier.length > 0 ? (
+            <EarlierRuns comparisons={earlier} />
+          ) : (
+            <p className="text-sm text-steel">{t('advanced.noEarlier')}</p>
+          )}
+        </Section>
+      }
+    >
+      <PageHeader title={t('advanced.title')} lead={t('advanced.lead')} />
       {comparisons.isPending && (
         <div aria-hidden className="grid gap-4">
-          <div className="h-56 animate-pulse rounded-3xl bg-white/70" />
-          <div className="h-72 animate-pulse rounded-3xl bg-white/70" />
+          <div className="h-56 animate-pulse rounded-3xl bg-clay/60" />
+          <div className="h-72 animate-pulse rounded-3xl bg-clay/60" />
         </div>
       )}
       {comparisons.isError && <ErrorNotice error={comparisons.error} />}
       {comparisons.data && !latest && (
-        <div className="grid justify-items-center gap-4 rounded-3xl border border-dashed border-fog bg-white/50 px-6 py-10 text-center">
+        <div className="grid justify-items-center gap-4 px-6 py-10 text-center">
           <Illustration name="empty-tray" size="lg" />
           <p className="max-w-sm text-sm text-steel">{t('advanced.empty')}</p>
         </div>
       )}
       {latest && <LatestRun comparison={latest} />}
-      {earlier.length > 0 && <EarlierRuns comparisons={earlier} />}
-    </div>
+    </WorkRail>
   )
 }
 
@@ -66,9 +77,8 @@ function LatestRun({ comparison }: { comparison: ModelComparison }) {
   const steps = stepRows(mixed, strong)
   return (
     <>
-      <Card
+      <Section
         title={t('advanced.latestTitle')}
-        icon="history"
         aside={<Badge tone="outline">{runLabel(comparison)}</Badge>}
       >
         <div className="overflow-x-auto">
@@ -122,8 +132,8 @@ function LatestRun({ comparison }: { comparison: ModelComparison }) {
             </tbody>
           </table>
         </div>
-      </Card>
-      <Card title={t('advanced.stepsTitle')} icon="receipt" description={t('advanced.stepsLead')}>
+      </Section>
+      <Section title={t('advanced.stepsTitle')} description={t('advanced.stepsLead')}>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[620px] text-sm">
             <caption className="sr-only">{t('advanced.stepsTitle')}</caption>
@@ -170,36 +180,31 @@ function LatestRun({ comparison }: { comparison: ModelComparison }) {
             </tbody>
           </table>
         </div>
-      </Card>
+      </Section>
     </>
   )
 }
 
 function EarlierRuns({ comparisons }: { comparisons: ModelComparison[] }) {
   return (
-    <Card title={t('advanced.historyTitle')} icon="list">
-      <ul className="grid gap-2 text-sm">
-        {comparisons.map((comparison) => {
-          const mixed = variantOf(comparison, 'mixed')
-          const strong = variantOf(comparison, 'sonnet_only')
-          return (
-            <li
-              key={comparison.id}
-              className="flex flex-wrap items-center justify-between gap-2 border-b border-sand py-2 last:border-b-0"
-            >
-              <span>{runLabel(comparison)}</span>
-              {mixed && strong && (
-                <span className="text-steel tabular-nums">
-                  {t('advanced.mixed')} {percent(mixed.pass_rate)} · {aiCost(mixed.total_cost_usd)}
-                  {'  ·  '}
-                  {t('advanced.sonnetOnly')} {percent(strong.pass_rate)} ·{' '}
-                  {aiCost(strong.total_cost_usd)}
-                </span>
-              )}
-            </li>
-          )
-        })}
-      </ul>
-    </Card>
+    <ul className="grid border-y border-sand text-sm">
+      {comparisons.map((comparison) => {
+        const mixed = variantOf(comparison, 'mixed')
+        const strong = variantOf(comparison, 'sonnet_only')
+        return (
+          <li key={comparison.id} className="grid gap-1 border-b border-sand py-3 last:border-b-0">
+            <span>{runLabel(comparison)}</span>
+            {mixed && strong && (
+              <span className="text-steel tabular-nums">
+                {t('advanced.mixed')} {percent(mixed.pass_rate)} · {aiCost(mixed.total_cost_usd)}
+                {'  ·  '}
+                {t('advanced.sonnetOnly')} {percent(strong.pass_rate)} ·{' '}
+                {aiCost(strong.total_cost_usd)}
+              </span>
+            )}
+          </li>
+        )
+      })}
+    </ul>
   )
 }

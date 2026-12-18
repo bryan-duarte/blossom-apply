@@ -9,6 +9,7 @@ import { ErrorNotice } from '../shared/ui/ErrorNotice'
 import { Icon, type IconName } from '../shared/ui/Icon'
 import { Illustration } from '../shared/ui/Illustration'
 import { PageHeader } from '../shared/ui/PageHeader'
+import { WorkRail } from '../console/WorkRail'
 import { documentsQuery, useApproveDocument } from './api'
 import { DocumentDrop, DocumentUpload } from './DocumentUpload'
 
@@ -66,22 +67,25 @@ export function DocumentsPage() {
   ).length
 
   return (
-    <div className="grid max-w-[1200px] gap-6 p-4 sm:p-6 lg:p-8">
+    <WorkRail
+      railLabel={t('documents.library')}
+      rail={selected ? <DocumentDetail key={selected.id} document={selected} /> : null}
+    >
       <PageHeader
-        icon="book"
         title={t('nav.documents')}
         lead={t('documents.lead')}
         actions={canUpload ? <DocumentUpload /> : undefined}
       />
       {documents.isPending && (
-        <div aria-hidden className="grid gap-4 lg:grid-cols-[400px_minmax(0,1fr)]">
-          <div className="h-72 animate-pulse rounded-3xl bg-white/70" />
-          <div className="h-72 animate-pulse rounded-3xl bg-white/70" />
+        <div aria-hidden className="grid gap-3">
+          {[0, 1, 2].map((row) => (
+            <div key={row} className="h-12 animate-pulse rounded-2xl bg-clay" />
+          ))}
         </div>
       )}
       {documents.isError && <ErrorNotice error={documents.error} />}
       {documents.data && list.length === 0 && (
-        <div className="grid justify-items-center gap-4 rounded-3xl border border-dashed border-fog bg-white/50 px-6 py-10 text-center">
+        <div className="grid justify-items-center gap-4 px-6 py-10 text-center">
           <Illustration name="policy-search" size="lg" />
           <p className="max-w-sm text-sm text-steel">{t('documents.empty')}</p>
           {canUpload && (
@@ -92,62 +96,54 @@ export function DocumentsPage() {
         </div>
       )}
       {selected && (
-        <div className="grid items-start gap-6 *:min-w-0 lg:grid-cols-[400px_minmax(0,1fr)]">
-          <div className="grid gap-4">
-            <section
-              aria-labelledby="library-title"
-              className="rounded-3xl border border-sand bg-white p-3"
-            >
-              <div className="flex items-center justify-between gap-3 px-2 pt-1 pb-2">
-                <h2 id="library-title" className="text-[15px] font-semibold">
-                  {t('documents.library')}
-                </h2>
-                <span className="text-[13px] text-steel tabular-nums">
-                  {t('documents.readyCount')
-                    .replace('{ready}', String(ready))
-                    .replace('{total}', String(list.length))}
-                </span>
-              </div>
-              <ul className="grid gap-1" aria-live="polite">
-                {list.map((document) => {
-                  const status = STATUS[document.status]
-                  const isSelected = document.id === selected.id
-                  return (
-                    <li key={document.id}>
-                      <button
-                        type="button"
-                        aria-pressed={isSelected}
-                        onClick={() => setChosenId(document.id)}
-                        className={`press flex min-h-14 w-full items-center gap-3 rounded-2xl px-2.5 text-left focus-visible:outline-2 focus-visible:outline-navy ${
-                          isSelected ? 'bg-clay' : 'hover:bg-clay/50'
-                        }`}
-                      >
-                        <span className="grid size-9 flex-none place-items-center rounded-xl bg-white">
-                          <Icon name="file" size={17} />
+        <div className="grid gap-6">
+          <section aria-labelledby="library-title" className="grid gap-3">
+            <div className="flex items-center justify-between gap-3">
+              <h2 id="library-title" className="text-[15px] font-semibold">
+                {t('documents.library')}
+              </h2>
+              <span className="text-[13px] text-steel tabular-nums">
+                {t('documents.readyCount')
+                  .replace('{ready}', String(ready))
+                  .replace('{total}', String(list.length))}
+              </span>
+            </div>
+            <ul className="divide-y divide-sand border-y border-sand" aria-live="polite">
+              {list.map((document) => {
+                const status = STATUS[document.status]
+                const isSelected = document.id === selected.id
+                return (
+                  <li key={document.id}>
+                    <button
+                      type="button"
+                      aria-pressed={isSelected}
+                      onClick={() => setChosenId(document.id)}
+                      className={`flex min-h-14 w-full items-center gap-3 px-3 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-navy ${
+                        isSelected ? 'bg-clay' : 'hover:bg-clay/50'
+                      }`}
+                    >
+                      <Icon name="file" size={17} className="flex-none text-steel" />
+                      <span className="grid min-w-0 flex-1">
+                        <span className="truncate font-medium">{document.title}</span>
+                        <span className="text-[13px] text-steel">
+                          {t('documents.meta')
+                            .replace('{type}', document.file_type.toUpperCase())
+                            .replace('{count}', String(document.chunk_count))}
                         </span>
-                        <span className="grid min-w-0 flex-1">
-                          <span className="truncate font-medium">{document.title}</span>
-                          <span className="text-[13px] text-steel">
-                            {t('documents.meta')
-                              .replace('{type}', document.file_type.toUpperCase())
-                              .replace('{count}', String(document.chunk_count))}
-                          </span>
-                        </span>
-                        <Badge tone={status.tone} icon={status.icon}>
-                          {status.label}
-                        </Badge>
-                      </button>
-                    </li>
-                  )
-                })}
-              </ul>
-            </section>
-            {canUpload && <DocumentDrop />}
-          </div>
-          <DocumentDetail document={selected} />
+                      </span>
+                      <Badge tone={status.tone} icon={status.icon}>
+                        {status.label}
+                      </Badge>
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+          </section>
+          {canUpload && <DocumentDrop />}
         </div>
       )}
-    </div>
+    </WorkRail>
   )
 }
 
@@ -162,10 +158,7 @@ function DocumentDetail({ document }: { document: PolicyDocumentView }) {
   const author =
     staff.data?.find((member) => member.id === document.created_by)?.name ?? document.created_by
   return (
-    <section
-      aria-labelledby="document-title"
-      className="fade-in grid gap-5 rounded-3xl border border-sand bg-white p-5 sm:p-6"
-    >
+    <section aria-labelledby="document-title" className="fade-in grid gap-5">
       <div className="flex items-start justify-between gap-4">
         <div className="grid min-w-0 gap-2">
           <h2
@@ -178,7 +171,6 @@ function DocumentDetail({ document }: { document: PolicyDocumentView }) {
             {status.label}
           </Badge>
         </div>
-        <Illustration name="policy-search" size="sm" className="hidden sm:block" />
       </div>
       <p
         className={`flex items-start gap-2 rounded-2xl px-4 py-3 text-sm ${
@@ -206,15 +198,15 @@ function DocumentDetail({ document }: { document: PolicyDocumentView }) {
           {approve.error && <ErrorNotice error={approve.error} />}
         </div>
       )}
-      <dl className="grid gap-px overflow-hidden rounded-2xl border border-sand bg-sand text-sm sm:grid-cols-2">
+      <dl className="divide-y divide-sand border-y border-sand text-sm">
         {[
           { label: t('documents.type'), value: document.file_type.toUpperCase() },
           { label: t('documents.sections'), value: String(document.chunk_count) },
           { label: t('documents.addedBy'), value: author },
           { label: t('documents.addedOn'), value: ADDED.format(new Date(document.created_at)) },
         ].map((fact) => (
-          <div key={fact.label} className="grid gap-0.5 bg-white px-4 py-3">
-            <dt className="text-[13px] text-steel">{fact.label}</dt>
+          <div key={fact.label} className="flex items-baseline justify-between gap-3 py-2.5">
+            <dt className="text-steel">{fact.label}</dt>
             <dd className="font-semibold tabular-nums">{fact.value}</dd>
           </div>
         ))}

@@ -15,7 +15,7 @@ import { Composer } from './Composer'
 
 const navItem =
   'press flex min-h-10 flex-none items-center gap-3 rounded-xl px-3 text-[15px] text-navy/80 hover:bg-navy/5 hover:text-navy focus-visible:outline-2 focus-visible:outline-navy'
-const navActive = 'bg-clay font-semibold text-navy hover:bg-clay'
+const navActive = 'bg-clay font-semibold text-navy hover:bg-clay lg:bg-white lg:hover:bg-white'
 
 export function MemberShell() {
   const draft = useDraft()
@@ -32,10 +32,10 @@ export function MemberShell() {
 
   return (
     <AskContext value={ask}>
-      <div className="h-full lg:grid lg:grid-cols-[272px_minmax(0,1fr)]">
+      <div className="h-full lg:grid lg:grid-cols-[248px_minmax(0,1fr)]">
         <MemberNav />
         <main className="min-h-0 lg:h-full lg:overflow-auto">
-          <div className="mx-auto grid max-w-[1200px] gap-6 p-4 sm:p-6 lg:p-8">
+          <div className="mx-auto grid max-w-[880px] gap-4 p-4 sm:p-6 lg:px-8 lg:py-6">
             {notice && <SentNotice text={notice} onDismiss={() => setNotice(null)} />}
             <Outlet />
           </div>
@@ -62,7 +62,7 @@ function MemberNav() {
   return (
     <nav
       aria-label={t('member.nav')}
-      className="flex gap-1 overflow-x-auto border-b border-sand bg-white p-3 lg:m-3 lg:flex-col lg:overflow-y-auto lg:rounded-3xl lg:border"
+      className="flex gap-1 overflow-x-auto border-b border-sand bg-white p-3 lg:flex-col lg:overflow-y-auto lg:border-b-0 lg:bg-transparent lg:px-3 lg:py-6"
     >
       <div className="flex flex-none flex-col justify-center px-2 py-1 lg:pb-5">
         <Logo />
@@ -90,7 +90,7 @@ function MemberNav() {
           )}
         </Link>
       </div>
-      <div className="mt-auto hidden items-center gap-3 rounded-2xl bg-clay/60 p-3 lg:flex">
+      <div className="mt-auto hidden items-center gap-3 p-3 lg:flex">
         <Avatar name={ACTORS.member.name} />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-semibold">{ACTORS.member.name}</span>

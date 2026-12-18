@@ -90,14 +90,14 @@ export function DecisionBar({ caseId, request, reply }: Props) {
   const isConflict = decision.error instanceof ApiError && decision.error.status === HTTP_CONFLICT
 
   return (
-    <div className="grid gap-3 border-t border-white/15 pt-5">
+    <div className="grid gap-3">
       {request.rules_changed_since && (
-        <label className="flex min-h-9 items-center gap-2.5 rounded-xl bg-white/[0.06] px-3 text-sm">
+        <label className="flex min-h-9 items-center gap-2.5 rounded-xl bg-clay px-3 py-2 text-sm">
           <input
             type="checkbox"
             checked={acknowledged}
             onChange={(event) => setAcknowledged(event.target.checked)}
-            className="size-4 accent-white"
+            className="size-4 flex-none accent-navy"
           />
           {t('decision.acknowledgeRules')}
         </label>
@@ -105,36 +105,32 @@ export function DecisionBar({ caseId, request, reply }: Props) {
       {replyEdited && (
         <label className="grid gap-1.5 text-sm">
           <span className="font-semibold">{t('evalNote.label')}</span>
-          <span className="text-white/75">{t('evalNote.hint')}</span>
+          <span className="text-steel">{t('evalNote.hint')}</span>
           <textarea
             value={evalNote}
             maxLength={EVAL_NOTE_MAX}
             rows={2}
             onChange={(event) => setEvalNote(event.target.value)}
-            className="w-full rounded-xl border border-white/25 bg-white/[0.06] px-4 py-3 text-base text-white focus:border-white focus:outline-none focus-visible:ring-1 focus-visible:ring-white"
+            className="w-full rounded-xl border border-fog bg-white px-4 py-3 text-base hover:border-steel focus:border-navy focus:outline-none focus-visible:ring-1 focus-visible:ring-navy"
           />
         </label>
       )}
       {decision.data && (
-        <p role="status" className="flex items-center gap-2 text-sm font-semibold">
+        <p role="status" className="flex items-center gap-2 text-sm font-semibold text-success">
           <Icon name="check" size={16} strokeWidth={2.4} />
           {decision.data.message}
         </p>
       )}
       {isConflict ? (
-        <p role="alert" className="rounded-xl bg-white px-4 py-3 text-sm text-error">
+        <p role="alert" className="rounded-xl bg-error/10 px-4 py-3 text-sm text-error">
           {t('decision.conflict')}
         </p>
       ) : (
-        decision.error && (
-          <div className="rounded-xl bg-white">
-            <ErrorNotice error={decision.error} />
-          </div>
-        )
+        decision.error && <ErrorNotice error={decision.error} />
       )}
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="grid gap-2">
         <Button
-          variant={request.recommendation === 'decline' ? 'inverse' : 'accent'}
+          variant={request.recommendation === 'decline' ? 'primary' : 'accent'}
           pending={decision.isPending}
           disabled={needsAcknowledgement || !hasReply}
           onClick={approve}
@@ -143,14 +139,14 @@ export function DecisionBar({ caseId, request, reply }: Props) {
           {primaryLabel(action, request.amount)}
         </Button>
         <Button
-          variant="outlineInverse"
+          variant="secondary"
           disabled={decision.isPending || !hasReply}
           onClick={() => setRejecting(true)}
         >
           <Icon name="x" size={17} />
           {t('decision.reject')}
         </Button>
-        {!hasReply && <span className="text-sm text-white/75">{t('decision.needsReply')}</span>}
+        {!hasReply && <span className="text-sm text-steel">{t('decision.needsReply')}</span>}
       </div>
       {rejecting && (
         <RejectDialog
