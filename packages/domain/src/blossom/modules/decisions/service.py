@@ -151,7 +151,7 @@ class DecisionsService:
     ) -> None:
         """A reject or an edited reply corrects the agent, so it becomes an eval case."""
         is_reject = command.action is DecisionAction.REJECT
-        reply_edited = command.final_reply.strip() != request.draft_reply.strip()
+        reply_edited = command.final_reply.strip() != request.current_reply.strip()
         if not is_reject and not reply_edited:
             return
         await self._eval_candidates.enqueue(

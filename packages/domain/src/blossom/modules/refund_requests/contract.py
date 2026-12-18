@@ -118,7 +118,13 @@ class LockedRequest(BaseModel):
     requires_supervisor: bool
     rules_version: int
     draft_reply: str
+    final_reply: str | None = None
     version: int
+
+    @property
+    def current_reply(self) -> str:
+        """The reply as the last approver left it, or the draft of the agent."""
+        return self.final_reply or self.draft_reply
 
 
 class ProposalOutcome(BaseModel):

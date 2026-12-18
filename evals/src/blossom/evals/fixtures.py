@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 from sqlalchemy.sql.dml import ReturningInsert
 
 from blossom.core.db.core_schema import Account, Conversation, Message, SubAccount, Transaction
+from blossom.evals.errors import CaseRunError
 from blossom.evals.schemas import InsertedFixture
 from blossom.modules.conversations.contract import ConversationStatus
 from blossom.modules.eval_feedback.contract import CaseInput
@@ -14,9 +15,13 @@ from blossom.modules.eval_feedback.contract import CaseInput
 EVAL_MEMBER_BLOCK = 1000
 CREDIT_UNION_ID = 7
 POSTING_ORDER_STEP = 5
+# Past refunds post after the day entries, so a refund on the fee day keeps its own ref.
+REFUND_HISTORY_FIRST_ORDER = 500
 
 
 def eval_member_id(profile_id: int, case_number: int) -> int:
+    if case_number >= EVAL_MEMBER_BLOCK:
+        raise CaseRunError("too_many_cases_for_one_run")
     return profile_id * EVAL_MEMBER_BLOCK + case_number
 
 
@@ -99,7 +104,7 @@ async def _insert_refund_history(
                 "description": refund.description,
                 "amount": refund.amount,
                 "balance_after": case_input.balance_before,
-                "posting_ref": posting_ref(refund.refunded_on, order),
+                "posting_ref": posting_ref(refund.refunded_on, REFUND_HISTORY_FIRST_ORDER + order),
             }
             for order, refund in enumerate(case_input.refund_history)
         ],

@@ -17,7 +17,7 @@ from blossom.modules.eval_feedback.errors import (
 )
 from blossom.modules.eval_feedback.repository import EvalCandidatesRepository
 from blossom.modules.eval_feedback.schemas import DraftJob, DraftOutcome
-from blossom.modules.eval_feedback.world import golden_case, posting_refs
+from blossom.modules.eval_feedback.world import case_input_or_none, golden_case, posting_refs
 from blossom.modules.refund_requests.client import RefundRequestReader
 from blossom.prompts.eval_feedback.golden_case_drafter_prompt import GoldenCaseDrafterPrompt
 
@@ -51,10 +51,14 @@ class EvalFeedbackService:
         """Drafts one queued candidate. False when there is none to draft, or no model."""
         if not self._drafter.is_configured:
             return False
-        job = await self._repository.lease_next()
+        job = await self._repository.lease_next(MAX_DRAFT_ATTEMPTS)
         if job is None:
             return False
-        await self._draft(job)
+        try:
+            await self._draft(job)
+        except Exception:
+            logger.exception("eval_draft_crashed", extra={"candidate_id": str(job.id)})
+            await self._retry_or_give_up(job, "draft_crashed")
         return True
 
     async def pending(self) -> list[CandidateView]:
@@ -88,6 +92,9 @@ class EvalFeedbackService:
             await self._repository.give_up(job.id, "case_missing")
             return
         refs = posting_refs(request)
+        if case_input_or_none(case, request, refs) is None:
+            await self._repository.give_up(job.id, "world_invalid")
+            return
         prompt = GoldenCaseDrafterPrompt(
             kind=job.kind,
             reason=message_for(job.reason_code) if job.reason_code else None,

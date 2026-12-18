@@ -48,7 +48,7 @@ export function DecisionBar({ caseId, request, reply }: Props) {
   const [rejecting, setRejecting] = useState(false)
   const [acknowledged, setAcknowledged] = useState(false)
   const [evalNote, setEvalNote] = useState('')
-  const replyEdited = reply.trim() !== request.draft_reply.trim()
+  const replyEdited = reply.trim() !== (request.final_reply ?? request.draft_reply).trim()
   const needsAcknowledgement = request.rules_changed_since && !acknowledged
   const hasReply = reply.trim().length > 0
 

@@ -38,9 +38,12 @@ class EvalCandidatesRepository:
             .on_conflict_do_nothing(index_elements=[EvalCandidate.decision_id])
         )
 
-    async def lease_next(self) -> DraftJob | None:
-        is_due = (EvalCandidate.status == CandidateStatus.QUEUED) & (
-            EvalCandidate.next_attempt_at <= func.now()
+    async def lease_next(self, max_attempts: int) -> DraftJob | None:
+        """A candidate that used its attempts is never leased again, also after a crash."""
+        is_due = (
+            (EvalCandidate.status == CandidateStatus.QUEUED)
+            & (EvalCandidate.next_attempt_at <= func.now())
+            & (EvalCandidate.attempts < max_attempts)
         )
         is_free = or_(
             EvalCandidate.lease_expires_at.is_(None), EvalCandidate.lease_expires_at < func.now()

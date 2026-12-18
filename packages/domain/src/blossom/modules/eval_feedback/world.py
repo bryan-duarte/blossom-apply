@@ -60,7 +60,7 @@ def golden_case(
     draft: GoldenDraft,
 ) -> GoldenCase | None:
     """None when the drafted fields do not fit the world, for example an unknown fee ref."""
-    language: GoldenLanguage = "es" if (case.language or "").startswith("es") else "en"
+    language = _language(case)
     try:
         return GoldenCase(
             case_id=f"feedback-{job.id.hex[:CASE_ID_HEX_CHARS]}",
@@ -74,6 +74,20 @@ def golden_case(
         )
     except ValidationError:
         return None
+
+
+def case_input_or_none(
+    case: CaseRecord, request: RefundRequestView, refs: dict[int, str]
+) -> CaseInput | None:
+    """Checked before the drafting call: a world that does not fit never costs a model call."""
+    try:
+        return _case_input(case, request, refs, _language(case))
+    except ValidationError:
+        return None
+
+
+def _language(case: CaseRecord) -> GoldenLanguage:
+    return "es" if (case.language or "").startswith("es") else "en"
 
 
 def _case_input(
@@ -95,6 +109,7 @@ def _case_input(
                 refunded_on=refund.date, amount=refund.amount, description=refund.description
             )
             for refund in request.refund_history
+            if refund.id not in refs
         ],
     )
 

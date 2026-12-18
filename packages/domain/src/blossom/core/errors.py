@@ -43,6 +43,10 @@ class Unavailable(DomainError):
     status = HTTP_UNAVAILABLE
 
 
+class NotAnEvalDatabase(ValueError):
+    """A reset may empty only a database whose name marks it as an eval database."""
+
+
 class TypedDecisionsUnavailable(Exception):
     pass
 

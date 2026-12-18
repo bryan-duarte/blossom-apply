@@ -94,7 +94,9 @@ async def decide_case(
         return confirmation_request(message, preview)
     if not was_confirmed(ctx):
         return CANCELLED
-    confirmed = DecisionPreview.model_validate_json(ctx.request_state or "{}")
+    if ctx.request_state is None:
+        raise ToolError(DECISION_CHANGED)
+    confirmed = DecisionPreview.model_validate_json(ctx.request_state)
     if (confirmed.request_id, confirmed.version) != (request.id, request.version):
         raise ToolError(CASE_CHANGED)
     if confirmed.command_digest != preview.command_digest:
@@ -160,6 +162,11 @@ def confirmation_text(
         )
     elif request.recommendation is Recommendation.DECLINE:
         action = "SEND THE DECLINE to the member. No money moves."
+    elif request.requires_supervisor and request.status is RequestStatus.PENDING_REVIEW:
+        action = (
+            f"APPROVE A ${request.amount} REFUND AND SEND IT TO AN ADMIN. No money moves until "
+            "an admin approves it too."
+        )
     else:
         action = f"APPROVE A ${request.amount} REFUND. This sends money through core banking."
     return (
