@@ -1,11 +1,15 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import type { CaseDetail, CaseStatus } from '../shared/api/types'
+import { useState } from 'react'
+import { useActor } from '../shared/actor/context'
+import type { CaseDetail, CaseStatus, DecisionView, RefundRequestView } from '../shared/api/types'
 import { t } from '../shared/i18n/t'
 import { Button } from '../shared/ui/Button'
 import { ErrorNotice } from '../shared/ui/ErrorNotice'
 import { caseQuery, useRunAgain } from './api'
-import { money, postedBeforeDeposit, STATUS_LABELS, waitingFor } from './labels'
+import { DecisionBar } from './DecisionBar'
+import { canDecide, money, postedBeforeDeposit, STATUS_LABELS, waitingFor } from './labels'
+import { ReplyEditor } from './ReplyEditor'
 import { RuleChecklist } from './RuleChecklist'
 import { RunTimeline } from './RunTimeline'
 import { useRunEvents } from './useRunEvents'
@@ -112,8 +116,58 @@ function CaseView({ detail }: { detail: CaseDetail }) {
               ))}
           </Section>
         )}
+        {request && (
+          <ReplyAndDecision
+            key={`${request.id}-${request.version}`}
+            detail={detail}
+            request={request}
+          />
+        )}
       </div>
     </article>
+  )
+}
+
+const ACTION_LABELS: Record<DecisionView['action'], string> = {
+  approve: t('history.approved'),
+  reject: t('history.rejected'),
+}
+
+const ROLE_LABELS: Record<DecisionView['actor_role'], string> = {
+  luis: t('actor.luis'),
+  supervisor: t('actor.supervisor'),
+}
+
+function ReplyAndDecision({ detail, request }: { detail: CaseDetail; request: RefundRequestView }) {
+  const { actor } = useActor()
+  const [reply, setReply] = useState(request.final_reply ?? request.draft_reply)
+  const mayDecide = canDecide(actor.role, request)
+  return (
+    <>
+      <Section title={t('case.reply')}>
+        <ReplyEditor
+          draft={request.draft_reply}
+          value={reply}
+          onChange={setReply}
+          readOnly={!mayDecide}
+        />
+        {detail.decisions.length > 0 && (
+          <ul className="space-y-1 text-sm text-navy/70">
+            {detail.decisions.map((decision) => (
+              <li key={decision.id}>
+                {ACTION_LABELS[decision.action]} · {ROLE_LABELS[decision.actor_role]}
+                {decision.reply_edited ? ` · ${t('history.edited')}` : ''}
+                {decision.note ? ` · "${decision.note}"` : ''}
+              </li>
+            ))}
+          </ul>
+        )}
+        {!mayDecide && request.status === 'awaiting_supervisor' && (
+          <p className="text-sm text-navy/60">{t('case.waitingSupervisor')}</p>
+        )}
+      </Section>
+      {mayDecide && <DecisionBar caseId={detail.id} request={request} reply={reply} />}
+    </>
   )
 }
 

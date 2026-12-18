@@ -1,4 +1,4 @@
-import type { CaseStatus, TransactionView } from '../shared/api/types'
+import type { CaseStatus, RefundRequestView, TransactionView } from '../shared/api/types'
 import { t } from '../shared/i18n/t'
 
 export type QueueGroup = 'decide' | 'supervisor' | 'person' | 'working' | 'done'
@@ -61,4 +61,9 @@ export function postedBeforeDeposit(timeline: TransactionView[]): boolean {
   const lastFee = timeline.findLastIndex((entry) => entry.kind === 'fee')
   const firstDeposit = timeline.findIndex((entry) => entry.kind === 'deposit')
   return lastFee >= 0 && firstDeposit > lastFee
+}
+
+export function canDecide(role: string, request: RefundRequestView): boolean {
+  if (request.status === 'pending_review') return role === 'luis' || role === 'supervisor'
+  return request.status === 'awaiting_supervisor' && role === 'supervisor'
 }

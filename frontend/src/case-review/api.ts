@@ -1,6 +1,13 @@
 import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '../shared/api/http'
-import type { CaseDetail, CaseSummary, RunAccepted, RunEvent } from '../shared/api/types'
+import type {
+  CaseDetail,
+  CaseSummary,
+  DecisionCommand,
+  DecisionResult,
+  RunAccepted,
+  RunEvent,
+} from '../shared/api/types'
 
 const QUEUE_POLL_MS = 10_000
 
@@ -35,5 +42,24 @@ export function useRunAgain(caseId: string) {
   return useMutation({
     mutationFn: () => api<RunAccepted>(`/cases/${caseId}/run`, { method: 'POST' }),
     onSettled: () => queryClient.invalidateQueries({ queryKey: caseKeys.detail(caseId) }),
+  })
+}
+
+export type DecisionVariables = { idempotencyKey: string; body: DecisionCommand }
+
+export function useDecision(caseId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    scope: { id: `case-${caseId}` },
+    mutationFn: ({ idempotencyKey, body }: DecisionVariables) =>
+      api<DecisionResult>(`/cases/${caseId}/decision`, {
+        method: 'POST',
+        body,
+        idempotencyKey,
+      }),
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: caseKeys.detail(caseId) })
+      void queryClient.invalidateQueries({ queryKey: caseKeys.queue() })
+    },
   })
 }
