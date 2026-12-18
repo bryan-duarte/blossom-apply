@@ -17,6 +17,7 @@ import { canDecide, money, STATUS_LABELS, STATUS_TONES, waitingFor } from './lab
 import { MessageCard } from './MessageCard'
 import { ReplyEditor } from './ReplyEditor'
 import { RuleChecklist } from './RuleChecklist'
+import { RunDetails } from './RunDetails'
 import { RunTimeline } from './RunTimeline'
 import { useRunEvents } from './useRunEvents'
 
@@ -72,6 +73,7 @@ function CaseView({ detail }: { detail: CaseDetail }) {
             aside={run.is_active && <Badge tone="working">{t('case.live')}</Badge>}
           >
             <RunTimeline key={run.id} run={run} />
+            <RunDetails usage={detail.ai_usage} />
           </Card>
         )}
         <Card title={t('chat.title')} icon="message">
