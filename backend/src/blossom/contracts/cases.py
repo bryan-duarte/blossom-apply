@@ -23,6 +23,19 @@ class CaseStatus(StrEnum):
     RESOLVED = "resolved"
 
 
+FOLLOW_UP_STATUSES = frozenset(
+    {
+        CaseStatus.AWAITING_DECISION,
+        CaseStatus.MANUAL_REVIEW,
+        CaseStatus.NEEDS_TRIAGE,
+        CaseStatus.BLOCKED,
+    }
+)
+CLOSED_FOR_NEW_REQUESTS = frozenset(
+    {CaseStatus.AWAITING_SUPERVISOR, CaseStatus.REFUND_PENDING, CaseStatus.RESOLVED}
+)
+
+
 class NewCase(BaseModel):
     model_config = ConfigDict(frozen=True)
 

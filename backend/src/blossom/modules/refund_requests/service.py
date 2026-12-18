@@ -1,7 +1,9 @@
 from uuid import UUID
 
+from blossom.clients.cases import CasesClient
 from blossom.clients.policies import PoliciesClient
 from blossom.clients.refund_rules import RefundRulesClient
+from blossom.contracts.cases import CLOSED_FOR_NEW_REQUESTS
 from blossom.contracts.refund_requests import (
     CheckView,
     Citation,
@@ -11,6 +13,7 @@ from blossom.contracts.refund_requests import (
     RefundProposal,
 )
 from blossom.contracts.refund_rules import RefundFacts, RuleEffect, RuleEvaluation
+from blossom.core.db.engines import UnitOfWork
 from blossom.core.logging import get_logger
 from blossom.modules.refund_requests.errors import ProposalRejected
 from blossom.modules.refund_requests.evidence_check import EvidenceChecker
@@ -56,12 +59,16 @@ def _reject_if_inconsistent(
 class RefundRequestsService:
     def __init__(
         self,
+        unit_of_work: UnitOfWork,
+        cases: CasesClient,
         repository: RefundRequestsRepository,
         views: RefundRequestViews,
         rules: RefundRulesClient,
         policies: PoliciesClient,
         checker: EvidenceChecker,
     ) -> None:
+        self._unit_of_work = unit_of_work
+        self._cases = cases
         self._repository = repository
         self._views = views
         self._rules = rules
@@ -77,9 +84,6 @@ class RefundRequestsService:
                 return ProposalOutcome(rejection_code=rejection.reason_code)
         return ProposalOutcome(request=await self._views.view_by_id(request_id))
 
-    async def supersede_open(self, case_id: UUID) -> None:
-        await self._repository.supersede_open(case_id)
-
     async def _create_new(self, proposal: RefundProposal) -> UUID:
         rule_set = await self._policies.active_rule_set()
         facts = await self._rules.build_facts(proposal.case_id, proposal.agent_confidence, rule_set)
@@ -87,14 +91,21 @@ class RefundRequestsService:
         _reject_if_inconsistent(proposal, facts, evaluation)
         citations, citation_checks = await self._verified_citations(proposal.citations)
         evidence_check = await self._checker.check(facts, proposal)
-        await self._repository.supersede_open(proposal.case_id)
-        request_id = await self._repository.insert(
-            proposal,
-            facts,
-            evaluation,
-            citations,
-            [*_rule_checks(evaluation), evidence_check, *citation_checks],
-        )
+        async with self._unit_of_work.transaction() as session:
+            case = await self._cases.lock(session, proposal.case_id)
+            if case is None or case.status in CLOSED_FOR_NEW_REQUESTS:
+                raise ProposalRejected("case_not_open_for_request")
+            if await self._repository.has_approved(session, proposal.case_id):
+                raise ProposalRejected("already_decided")
+            await self._repository.supersede_open(session, proposal.case_id)
+            request_id = await self._repository.insert_as_agent(
+                session,
+                proposal,
+                facts,
+                evaluation,
+                citations,
+                [*_rule_checks(evaluation), evidence_check, *citation_checks],
+            )
         logger.info(
             "refund_request_created",
             extra={"request_id": str(request_id), "recommendation": proposal.recommendation},

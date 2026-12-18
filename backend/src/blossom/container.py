@@ -121,9 +121,7 @@ async def build_container(settings: Settings) -> Container:
         EmbeddingsService(ai_runtime.client, settings.bedrock.embedding_model),
         audit,
     )
-    refund_requests_repository = RefundRequestsRepository(
-        session_factory(engines.ops_agent), ops_sessions
-    )
+    refund_requests_repository = RefundRequestsRepository(ops_sessions)
     refund_request_views = RefundRequestViews(refund_requests_repository, policies)
     decisions_repository = DecisionsRepository(ops_sessions)
     cases = CasesService(
@@ -134,6 +132,8 @@ async def build_container(settings: Settings) -> Container:
         RefundFactsBuilder(session_factory(engines.core_agent), cases, members)
     )
     refund_requests = RefundRequestsService(
+        ops_unit_of_work,
+        cases,
         refund_requests_repository,
         refund_request_views,
         refund_rules,

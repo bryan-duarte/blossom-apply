@@ -2,7 +2,7 @@ from decimal import Decimal
 from typing import Any
 from uuid import UUID, uuid4
 
-from sqlalchemy import func, insert, select, update
+from sqlalchemy import func, insert, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from blossom.contracts.refund_requests import (
@@ -29,6 +29,8 @@ from blossom.modules.refund_requests.models import (
     RefundRequestCitation,
     RefundRequestEvidence,
 )
+
+AGENT_WRITER_ROLE = "agent_writer"
 
 
 def _check_rows(request_id: UUID, checks: list[CheckView]) -> list[dict[str, Any]]:
@@ -91,16 +93,12 @@ def _transaction(row: RefundRequestEvidence, sub_account_id: int | None) -> Tran
 
 
 class RefundRequestsRepository:
-    def __init__(
-        self,
-        writer_sessions: async_sessionmaker[AsyncSession],
-        reader_sessions: async_sessionmaker[AsyncSession],
-    ) -> None:
-        self._writer_sessions = writer_sessions
+    def __init__(self, reader_sessions: async_sessionmaker[AsyncSession]) -> None:
         self._reader_sessions = reader_sessions
 
-    async def insert(
+    async def insert_as_agent(
         self,
+        session: AsyncSession,
         proposal: RefundProposal,
         facts: RefundFacts,
         evaluation: RuleEvaluation,
@@ -109,39 +107,39 @@ class RefundRequestsRepository:
     ) -> UUID:
         request_id = uuid4()
         is_refund = proposal.recommendation is Recommendation.REFUND
-        async with self._writer_sessions.begin() as session:
-            await session.execute(
-                insert(RefundRequest).values(
-                    id=request_id,
-                    case_id=proposal.case_id,
-                    run_id=proposal.run_id,
-                    status=RequestStatus.PENDING_REVIEW,
-                    recommendation=proposal.recommendation,
-                    amount=facts.refund_amount if is_refund else 0,
-                    sub_account_id=facts.sub_account_id,
-                    rules_version=evaluation.rules_version,
-                    verdict=evaluation.verdict,
-                    requires_supervisor=is_refund and evaluation.requires_supervisor,
-                    agent_confidence=proposal.agent_confidence,
-                    summary=proposal.summary,
-                    draft_reply=proposal.draft_reply,
-                    facts=facts.model_dump(mode="json"),
-                )
+        await session.execute(text(f"SET LOCAL ROLE {AGENT_WRITER_ROLE}"))
+        await session.execute(
+            insert(RefundRequest).values(
+                id=request_id,
+                case_id=proposal.case_id,
+                run_id=proposal.run_id,
+                status=RequestStatus.PENDING_REVIEW,
+                recommendation=proposal.recommendation,
+                amount=facts.refund_amount if is_refund else 0,
+                sub_account_id=facts.sub_account_id,
+                rules_version=evaluation.rules_version,
+                verdict=evaluation.verdict,
+                requires_supervisor=is_refund and evaluation.requires_supervisor,
+                agent_confidence=proposal.agent_confidence,
+                summary=proposal.summary,
+                draft_reply=proposal.draft_reply,
+                facts=facts.model_dump(mode="json"),
             )
-            if facts.day_timeline:
-                await session.execute(
-                    insert(RefundRequestEvidence),
-                    _evidence_rows(request_id, facts.day_timeline),
-                )
-            if citations:
-                await session.execute(
-                    insert(RefundRequestCitation),
-                    [
-                        {"refund_request_id": request_id, **citation.model_dump()}
-                        for citation in citations
-                    ],
-                )
-            await session.execute(insert(RefundRequestCheck), _check_rows(request_id, checks))
+        )
+        if facts.day_timeline:
+            await session.execute(
+                insert(RefundRequestEvidence),
+                _evidence_rows(request_id, facts.day_timeline),
+            )
+        if citations:
+            await session.execute(
+                insert(RefundRequestCitation),
+                [
+                    {"refund_request_id": request_id, **citation.model_dump()}
+                    for citation in citations
+                ],
+            )
+        await session.execute(insert(RefundRequestCheck), _check_rows(request_id, checks))
         return request_id
 
     async def request_id_for_run(self, run_id: UUID) -> UUID | None:
@@ -159,17 +157,27 @@ class RefundRequestsRepository:
                 .limit(1)
             )
 
-    async def supersede_open(self, case_id: UUID) -> None:
-        async with self._reader_sessions.begin() as session:
-            await session.execute(
-                update(RefundRequest)
-                .where(RefundRequest.case_id == case_id, RefundRequest.status.in_(OPEN_STATUSES))
-                .values(
-                    status=RequestStatus.SUPERSEDED,
-                    version=RefundRequest.version + 1,
-                    updated_at=func.now(),
-                )
+    async def supersede_open(self, session: AsyncSession, case_id: UUID) -> None:
+        await session.execute(
+            update(RefundRequest)
+            .where(RefundRequest.case_id == case_id, RefundRequest.status.in_(OPEN_STATUSES))
+            .values(
+                status=RequestStatus.SUPERSEDED,
+                version=RefundRequest.version + 1,
+                updated_at=func.now(),
             )
+        )
+
+    async def has_approved(self, session: AsyncSession, case_id: UUID) -> bool:
+        approved_id = await session.scalar(
+            select(RefundRequest.id)
+            .where(
+                RefundRequest.case_id == case_id,
+                RefundRequest.status == RequestStatus.APPROVED,
+            )
+            .limit(1)
+        )
+        return approved_id is not None
 
     async def view(self, request_id: UUID, active_rules_version: int) -> RefundRequestView | None:
         async with self._reader_sessions() as session:

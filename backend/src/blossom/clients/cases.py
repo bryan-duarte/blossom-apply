@@ -13,6 +13,8 @@ class CasesClient(Protocol):
 
     async def find(self, case_id: UUID) -> CaseRecord | None: ...
 
+    async def lock(self, session: AsyncSession, case_id: UUID) -> CaseRecord | None: ...
+
     async def move(
         self,
         session: AsyncSession,

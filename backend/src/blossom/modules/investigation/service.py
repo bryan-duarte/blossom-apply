@@ -3,7 +3,7 @@ from uuid import UUID
 
 from blossom.clients.cases import CasesClient
 from blossom.clients.run_events import RunEventsClient
-from blossom.contracts.cases import CaseStatus
+from blossom.contracts.cases import FOLLOW_UP_STATUSES, CaseStatus
 from blossom.contracts.runs import (
     AgentExchange,
     RunAccepted,
@@ -14,7 +14,7 @@ from blossom.contracts.runs import (
 from blossom.core.db.engines import UnitOfWork
 from blossom.core.errors import Conflict
 from blossom.core.logging import get_logger
-from blossom.modules.investigation.errors import RunAlreadyActive
+from blossom.modules.investigation.errors import CaseCannotRun, RunAlreadyActive
 from blossom.modules.investigation.prompts import FOLLOW_UP_PREFIX, INVESTIGATION_REQUEST
 from blossom.modules.investigation.runner import AgentRunner
 from blossom.modules.investigation.runs import RunsRepository
@@ -89,6 +89,10 @@ class InvestigationService:
         self, case_id: UUID, kind: RunKind, actor_id: str, question: str | None
     ) -> RunRecord:
         async with self._unit_of_work.transaction() as session:
+            if kind is RunKind.FOLLOW_UP:
+                case = await self._cases.lock(session, case_id)
+                if case is None or case.status not in FOLLOW_UP_STATUSES:
+                    raise CaseCannotRun()
             run = await self._runs.create(session, case_id, kind, actor_id, question)
             if run is None:
                 raise RunAlreadyActive(await self._runs.active_run_id(case_id))
