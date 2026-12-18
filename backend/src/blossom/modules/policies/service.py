@@ -85,6 +85,13 @@ class PoliciesService:
         return document
 
     async def ingest(self, document_id: UUID, content: bytes, file_type: DocumentType) -> None:
+        try:
+            await self._ingest(document_id, content, file_type)
+        except Exception:
+            logger.exception("document_ingest_failed", extra={"document_id": str(document_id)})
+            await self._documents.mark_failed(document_id, "ingest_failed")
+
+    async def _ingest(self, document_id: UUID, content: bytes, file_type: DocumentType) -> None:
         document = await self._documents.find(document_id)
         if document is None:
             return
