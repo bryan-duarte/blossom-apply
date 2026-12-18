@@ -1,6 +1,5 @@
-import { createFileRoute } from '@tanstack/react-router'
-import { CaseReview } from '../case-review/CaseReview'
+import { createFileRoute, Outlet } from '@tanstack/react-router'
 
 export const Route = createFileRoute('/luis')({
-  component: CaseReview,
+  component: Outlet,
 })

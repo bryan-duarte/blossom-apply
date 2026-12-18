@@ -13,6 +13,8 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AnaRouteImport } from './routes/ana'
 import { Route as LuisRouteImport } from './routes/luis'
 import { Route as RulesRouteImport } from './routes/rules'
+import { Route as LuisIndexRouteImport } from './routes/luis.index'
+import { Route as LuisCasesCaseIdRouteImport } from './routes/luis.cases.$caseId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -34,38 +36,61 @@ const RulesRoute = RulesRouteImport.update({
   path: '/rules',
   getParentRoute: () => rootRouteImport,
 } as any)
+const LuisIndexRoute = LuisIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => LuisRoute,
+} as any)
+const LuisCasesCaseIdRoute = LuisCasesCaseIdRouteImport.update({
+  id: '/cases/$caseId',
+  path: '/cases/$caseId',
+  getParentRoute: () => LuisRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/ana': typeof AnaRoute
-  '/luis': typeof LuisRoute
+  '/luis': typeof LuisRouteWithChildren
   '/rules': typeof RulesRoute
+  '/luis/': typeof LuisIndexRoute
+  '/luis/cases/$caseId': typeof LuisCasesCaseIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/ana': typeof AnaRoute
-  '/luis': typeof LuisRoute
   '/rules': typeof RulesRoute
+  '/luis': typeof LuisIndexRoute
+  '/luis/cases/$caseId': typeof LuisCasesCaseIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/ana': typeof AnaRoute
-  '/luis': typeof LuisRoute
+  '/luis': typeof LuisRouteWithChildren
   '/rules': typeof RulesRoute
+  '/luis/': typeof LuisIndexRoute
+  '/luis/cases/$caseId': typeof LuisCasesCaseIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/ana' | '/luis' | '/rules'
+  fullPaths:
+    '/' | '/ana' | '/luis' | '/rules' | '/luis/' | '/luis/cases/$caseId'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/ana' | '/luis' | '/rules'
-  id: '__root__' | '/' | '/ana' | '/luis' | '/rules'
+  to: '/' | '/ana' | '/rules' | '/luis' | '/luis/cases/$caseId'
+  id:
+    | '__root__'
+    | '/'
+    | '/ana'
+    | '/luis'
+    | '/rules'
+    | '/luis/'
+    | '/luis/cases/$caseId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AnaRoute: typeof AnaRoute
-  LuisRoute: typeof LuisRoute
+  LuisRoute: typeof LuisRouteWithChildren
   RulesRoute: typeof RulesRoute
 }
 
@@ -99,13 +124,39 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RulesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/luis/': {
+      id: '/luis/'
+      path: '/'
+      fullPath: '/luis/'
+      preLoaderRoute: typeof LuisIndexRouteImport
+      parentRoute: typeof LuisRoute
+    }
+    '/luis/cases/$caseId': {
+      id: '/luis/cases/$caseId'
+      path: '/cases/$caseId'
+      fullPath: '/luis/cases/$caseId'
+      preLoaderRoute: typeof LuisCasesCaseIdRouteImport
+      parentRoute: typeof LuisRoute
+    }
   }
 }
+
+interface LuisRouteChildren {
+  LuisIndexRoute: typeof LuisIndexRoute
+  LuisCasesCaseIdRoute: typeof LuisCasesCaseIdRoute
+}
+
+const LuisRouteChildren: LuisRouteChildren = {
+  LuisIndexRoute: LuisIndexRoute,
+  LuisCasesCaseIdRoute: LuisCasesCaseIdRoute,
+}
+
+const LuisRouteWithChildren = LuisRoute._addFileChildren(LuisRouteChildren)
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AnaRoute: AnaRoute,
-  LuisRoute: LuisRoute,
+  LuisRoute: LuisRouteWithChildren,
   RulesRoute: RulesRoute,
 }
 export const routeTree = rootRouteImport
