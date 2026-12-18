@@ -10,7 +10,7 @@ from blossom.modules.cases.contract import CaseStatus
 from blossom.modules.refund_requests.contract import Recommendation
 from blossom.modules.screening.contract import RiskLevel
 
-DATASET_VERSION = 2
+DATASET_VERSION = 3
 DESCRIPTION_MAX_CHARS = 200
 GOLDEN_CONFIG = ConfigDict(frozen=True, extra="forbid")
 
