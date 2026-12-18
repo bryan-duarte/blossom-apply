@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 
 import httpx
+from pydantic import PostgresDsn
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from blossom.clients.investigation import InvestigationNotReady
@@ -26,6 +27,9 @@ from blossom.modules.refund_requests.repository import RefundRequestsRepository
 from blossom.modules.refund_requests.service import RefundRequestsService
 from blossom.modules.refund_rules.facts import RefundFactsBuilder
 from blossom.modules.refund_rules.service import RefundRulesService
+from blossom.modules.run_events.listener import RunEventsListener
+from blossom.modules.run_events.service import RunEventsService
+from blossom.modules.run_events.store import RunEventsStore
 from blossom.modules.screening.service import ScreeningService
 
 
@@ -50,12 +54,19 @@ class Container:
     members: CoreBankingClient
     refund_rules: RefundRulesService
     refund_requests: RefundRequestsService
+    run_events_listener: RunEventsListener
+    run_events: RunEventsService
 
     async def close(self) -> None:
+        await self.run_events_listener.stop()
         await self.core_banking_http.aclose()
         await self.jev_http.aclose()
         await self.ai_runtime.close()
         await self.engines.dispose()
+
+
+def _plain_dsn(url: PostgresDsn) -> str:
+    return str(url).replace("postgresql+asyncpg://", "postgresql://", 1)
 
 
 async def build_container(settings: Settings) -> Container:
@@ -88,6 +99,8 @@ async def build_container(settings: Settings) -> Container:
         base_url=str(settings.core_banking_url), timeout=settings.core_banking_timeout_s
     )
     members = CoreBankingClient(core_banking_http)
+    run_events_listener = RunEventsListener(_plain_dsn(settings.db.ops_url))
+    await run_events_listener.start()
     refund_rules = RefundRulesService(
         RefundFactsBuilder(session_factory(engines.core_agent), cases, members)
     )
@@ -116,4 +129,6 @@ async def build_container(settings: Settings) -> Container:
             policies,
             EvidenceChecker(typed_decisions),
         ),
+        run_events_listener=run_events_listener,
+        run_events=RunEventsService(RunEventsStore(ops_sessions), run_events_listener),
     )
