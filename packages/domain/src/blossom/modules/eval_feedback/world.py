@@ -1,4 +1,8 @@
-"""The world of an eval case, copied from the stored case and request: no model writes it."""
+"""The world of an eval case, copied from the stored case and request: no model writes it.
+
+The case goes into a tracked file, so it keeps no real member id and no merchant name: an eval
+profile with the same standing stands in for the member.
+"""
 
 from decimal import Decimal
 
@@ -16,12 +20,19 @@ from blossom.modules.eval_feedback.contract import (
     PastRefundInput,
 )
 from blossom.modules.eval_feedback.schemas import DraftJob
-from blossom.modules.refund_requests.contract import RefundRequestView
+from blossom.modules.refund_requests.contract import RefundRequestView, StandingView
 from blossom.modules.refund_rules.contract import TransactionKind, TransactionView
 
 SUBJECT_MAX_CHARS = 120
 CASE_ID_HEX_CHARS = 8
 REF_PREFIX: dict[TransactionKind, str] = {"fee": "F", "deposit": "D", "payment": "P", "refund": "D"}
+GOOD_STANDING_PROFILE = 900
+UNPAID_DEBTS_PROFILE = 903
+FRAUD_FLAG_PROFILE = 905
+GENERIC_DESCRIPTION: dict[TransactionKind, str] = {
+    "payment": "Withdrawal Debit Card PURCHASE",
+    "deposit": "Deposit ACH PAYROLL",
+}
 ENTRY_KIND: dict[TransactionKind, EntryKind] = {
     "fee": "fee",
     "deposit": "deposit",
@@ -72,7 +83,7 @@ def _case_input(
     language: GoldenLanguage,
 ) -> CaseInput:
     return CaseInput(
-        member_id=case.member_id,
+        member_id=_eval_profile(request.standing),
         subject=case.subject[:SUBJECT_MAX_CHARS],
         body=case.masked_body or case.subject,
         language_hint=language,
@@ -88,6 +99,14 @@ def _case_input(
     )
 
 
+def _eval_profile(standing: StandingView) -> int:
+    if standing.fraud_flag:
+        return FRAUD_FLAG_PROFILE
+    if standing.has_unpaid_debts:
+        return UNPAID_DEBTS_PROFILE
+    return GOOD_STANDING_PROFILE
+
+
 def _balance_before(timeline: list[TransactionView]) -> Decimal:
     if not timeline:
         return Decimal(0)
@@ -99,7 +118,7 @@ def _day_entry(entry: TransactionView, ref: str) -> DayEntryInput:
     return DayEntryInput(
         kind=ENTRY_KIND[entry.kind],
         ref=ref,
-        description=entry.description,
+        description=GENERIC_DESCRIPTION.get(entry.kind, entry.description),
         amount=entry.amount,
         posted_on=entry.date,
     )
