@@ -6,6 +6,7 @@ import type { CaseDetail, CaseStatus, DecisionView, RefundRequestView } from '..
 import { t } from '../shared/i18n/t'
 import { Button } from '../shared/ui/Button'
 import { ErrorNotice } from '../shared/ui/ErrorNotice'
+import { AgentChat } from './AgentChat'
 import { caseQuery, useRunAgain } from './api'
 import { DecisionBar } from './DecisionBar'
 import { canDecide, money, postedBeforeDeposit, STATUS_LABELS, waitingFor } from './labels'
@@ -116,6 +117,9 @@ function CaseView({ detail }: { detail: CaseDetail }) {
               ))}
           </Section>
         )}
+        <Section title={t('chat.title')}>
+          <AgentChat detail={detail} />
+        </Section>
         {request && (
           <ReplyAndDecision
             key={`${request.id}-${request.version}`}

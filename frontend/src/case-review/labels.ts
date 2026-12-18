@@ -67,3 +67,14 @@ export function canDecide(role: string, request: RefundRequestView): boolean {
   if (request.status === 'pending_review') return role === 'luis' || role === 'supervisor'
   return request.status === 'awaiting_supervisor' && role === 'supervisor'
 }
+
+const FOLLOW_UP_STATUSES: CaseStatus[] = [
+  'awaiting_decision',
+  'manual_review',
+  'needs_triage',
+  'blocked',
+]
+
+export function canAskAgent(status: CaseStatus, runIsActive: boolean): boolean {
+  return !runIsActive && FOLLOW_UP_STATUSES.includes(status)
+}

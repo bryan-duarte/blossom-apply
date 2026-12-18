@@ -1,6 +1,7 @@
 import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '../shared/api/http'
 import type {
+  AgentExchange,
   CaseDetail,
   CaseSummary,
   DecisionCommand,
@@ -60,6 +61,24 @@ export function useDecision(caseId: string) {
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: caseKeys.detail(caseId) })
       void queryClient.invalidateQueries({ queryKey: caseKeys.queue() })
+    },
+  })
+}
+
+export const agentMessagesQuery = (caseId: string) =>
+  queryOptions({
+    queryKey: caseKeys.agentMessages(caseId),
+    queryFn: () => api<AgentExchange[]>(`/cases/${caseId}/agent-messages`),
+  })
+
+export function useAskAgent(caseId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (text: string) =>
+      api<RunAccepted>(`/cases/${caseId}/agent-messages`, { method: 'POST', body: { text } }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: caseKeys.detail(caseId) })
+      void queryClient.invalidateQueries({ queryKey: caseKeys.agentMessages(caseId) })
     },
   })
 }
