@@ -1,11 +1,12 @@
 export type ActorRole = 'member' | 'luis' | 'supervisor'
 
-export type Actor = { role: ActorRole; id: string }
+export type Actor = { role: ActorRole; id: string; name: string }
 
+// Test personas. For staff, the API reads the real role from the staff table.
 export const ACTORS: Record<ActorRole, Actor> = {
-  member: { role: 'member', id: '301' },
-  luis: { role: 'luis', id: 'S14' },
-  supervisor: { role: 'supervisor', id: 'S02' },
+  member: { role: 'member', id: '301', name: 'Ana Torres' },
+  luis: { role: 'luis', id: 'S14', name: 'Luis Ramírez' },
+  supervisor: { role: 'supervisor', id: 'S02', name: 'Marta Ruiz' },
 }
 
 const STORAGE_KEY = 'blossom.actor'

@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { t } from '../shared/i18n/t'
+import { Card } from '../shared/ui/Card'
 import { ErrorNotice } from '../shared/ui/ErrorNotice'
 import { rulesQuery, useSaveRules } from './api'
 import { DocumentList } from './DocumentList'
@@ -11,48 +12,49 @@ export function RulesPage() {
   const rules = useQuery(rulesQuery)
   const save = useSaveRules()
   return (
-    <section className="space-y-6">
-      <h1 className="text-2xl font-semibold">{t('rules.title')}</h1>
-      <div className="grid gap-6 md:grid-cols-2">
-        <div className="space-y-4 rounded-lg border border-navy/10 bg-white p-6">
-          <div className="flex items-baseline justify-between">
-            <h2 className="text-xs font-semibold tracking-wide text-navy/50 uppercase">
-              {t('rules.refundRules')}
-            </h2>
-            {rules.data && (
-              <span className="text-xs text-navy/60">
+    <div className="grid gap-5 p-4 sm:p-6 lg:p-8">
+      <header className="grid gap-2">
+        <p className="text-sm font-semibold text-terracotta">{t('console.admin')}</p>
+        <h1 className="text-[32px] leading-tight font-semibold tracking-[-0.04em] sm:text-[40px]">
+          {t('rules.title')}
+        </h1>
+        <p className="max-w-[68ch] text-steel">{t('rules.lead')}</p>
+      </header>
+      <div className="grid gap-4 xl:grid-cols-2">
+        <Card
+          title={t('rules.refundRules')}
+          aside={
+            rules.data && (
+              <span className="text-sm text-steel">
                 {t('rules.activeVersion').replace('{version}', String(rules.data.active.version))}
               </span>
-            )}
-          </div>
-          {rules.isPending && <div aria-hidden className="h-32 animate-pulse rounded bg-navy/5" />}
+            )
+          }
+        >
+          {rules.isPending && (
+            <div aria-hidden className="h-32 animate-pulse rounded-2xl bg-clay" />
+          )}
           {rules.isError && <ErrorNotice error={rules.error} />}
           {rules.data && (
-            <>
+            <div className="space-y-4">
               <RuleSetForm
                 key={rules.data.active.version}
                 ruleSet={rules.data.active}
                 save={save}
               />
               <details className="text-sm">
-                <summary className="cursor-pointer text-navy/70">{t('rules.history')}</summary>
+                <summary className="min-h-8 cursor-pointer">{t('rules.history')}</summary>
                 <div className="pt-3">
                   <RuleHistory history={rules.data.history} />
                 </div>
               </details>
-            </>
+            </div>
           )}
-        </div>
-        <div className="space-y-4 rounded-lg border border-navy/10 bg-white p-6">
-          <div className="flex items-start justify-between gap-3">
-            <h2 className="text-xs font-semibold tracking-wide text-navy/50 uppercase">
-              {t('documents.title')}
-            </h2>
-            <DocumentUpload />
-          </div>
+        </Card>
+        <Card title={t('documents.title')} aside={<DocumentUpload />}>
           <DocumentList />
-        </div>
+        </Card>
       </div>
-    </section>
+    </div>
   )
 }

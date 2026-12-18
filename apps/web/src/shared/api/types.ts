@@ -39,6 +39,13 @@ export type RuleSet = Schema<'RuleSet'>
 export type RuleSetsView = Schema<'RuleSetsView'>
 export type PolicyDocumentView = Schema<'PolicyDocumentView'>
 
+export type MemberAccount = Schema<'MemberAccount'>
+export type AccountTransaction = Schema<'AccountTransaction'>
+export type NewMessage = Schema<'NewMessage'>
+
+export type StaffMember = Schema<'StaffMember'>
+export type StaffRole = Schema<'StaffRole'>
+
 // Run events arrive over SSE, so they are not in the OpenAPI schema.
 export type RunEventType =
   | 'run_started'

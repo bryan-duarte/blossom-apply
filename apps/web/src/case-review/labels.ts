@@ -1,4 +1,7 @@
 import type { CaseStatus, RefundRequestView, TransactionView } from '../shared/api/types'
+import type { BadgeTone } from '../shared/ui/Badge'
+
+export { money } from '../shared/format'
 import { t } from '../shared/i18n/t'
 
 export type QueueGroup = 'decide' | 'supervisor' | 'person' | 'working' | 'done'
@@ -17,14 +20,6 @@ export const GROUP_OF_STATUS: Record<CaseStatus, QueueGroup | null> = {
   out_of_scope: null,
 }
 
-export const GROUP_LABELS: Record<QueueGroup, string> = {
-  decide: t('queue.group.decide'),
-  supervisor: t('queue.group.supervisor'),
-  person: t('queue.group.person'),
-  working: t('queue.group.working'),
-  done: t('queue.group.done'),
-}
-
 export const STATUS_LABELS: Record<CaseStatus, string> = {
   awaiting_decision: t('status.awaitingDecision'),
   awaiting_supervisor: t('status.awaitingSupervisor'),
@@ -39,6 +34,20 @@ export const STATUS_LABELS: Record<CaseStatus, string> = {
   out_of_scope: t('status.outOfScope'),
 }
 
+export const STATUS_TONES: Record<CaseStatus, BadgeTone> = {
+  awaiting_decision: 'neutral',
+  awaiting_supervisor: 'neutral',
+  manual_review: 'error',
+  blocked: 'error',
+  needs_triage: 'neutral',
+  investigating: 'working',
+  ready: 'working',
+  screening: 'working',
+  refund_pending: 'success',
+  resolved: 'success',
+  out_of_scope: 'outline',
+}
+
 const MINUTE_MS = 60_000
 const HOUR_MINUTES = 60
 const DAY_HOURS = 24
@@ -49,12 +58,6 @@ export function waitingFor(since: string, now: number = Date.now()): string {
   const hours = Math.round(minutes / HOUR_MINUTES)
   if (hours < DAY_HOURS) return `${hours} h`
   return `${Math.round(hours / DAY_HOURS)} d`
-}
-
-const DOLLARS = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' })
-
-export function money(amount: string): string {
-  return DOLLARS.format(Number(amount))
 }
 
 export function postedBeforeDeposit(timeline: TransactionView[]): boolean {

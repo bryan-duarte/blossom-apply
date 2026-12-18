@@ -30,7 +30,7 @@ export function AgentChat({ detail }: { detail: CaseDetail }) {
         {exchanges.data?.map((exchange) => (
           <li key={exchange.run_id} className="slide-up space-y-1 text-sm">
             <p className="font-medium">{exchange.question}</p>
-            <p className="text-navy/80">
+            <p className="text-steel">
               {exchange.answer ??
                 (exchange.status === 'failed' ? t('chat.failed') : t('chat.answering'))}
             </p>
@@ -48,7 +48,7 @@ export function AgentChat({ detail }: { detail: CaseDetail }) {
           disabled={!enabled}
           onChange={(event) => setQuestion(event.target.value)}
           placeholder={enabled ? t('chat.placeholder') : t('chat.disabled')}
-          className="min-h-10 flex-1 rounded-md border border-navy/20 px-3 text-sm focus-visible:outline-2 focus-visible:outline-navy disabled:bg-clay/40"
+          className="min-h-11 flex-1 rounded-xl border border-fog bg-white px-4 text-base focus:border-navy focus:outline-none focus-visible:ring-1 focus-visible:ring-navy disabled:border-sand disabled:bg-clay/50"
         />
         <Button type="submit" pending={ask.isPending} disabled={!enabled || !question.trim()}>
           {t('chat.send')}

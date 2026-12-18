@@ -1,8 +1,8 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { RulesPage } from '../rules/RulesPage'
+import { ConsoleShell } from '../console/ConsoleShell'
 import { requireArea } from '../shared/actor/guard'
 
-export const Route = createFileRoute('/rules')({
+export const Route = createFileRoute('/_console')({
   beforeLoad: requireArea('staff'),
-  component: RulesPage,
+  component: ConsoleShell,
 })
