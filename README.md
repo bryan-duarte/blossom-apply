@@ -244,7 +244,37 @@ The model mix costs about 92% less than running Sonnet 5.5 on every step, with t
 
 ## System design
 
-Locally everything runs in Docker Compose. The diagram shows the target AWS setup. [infra/aws/](infra/aws/) has the ECS Fargate task definitions, log groups and IAM roles for the API, worker and MCP server; the network, load balancer and database are not scripted yet.
+Locally everything runs in Docker Compose. The plan originally was to deploy this on AWS, but due to time restrictions I used a managed service, [Railway](https://railway.com), to deploy faster. Each Docker Compose service is one Railway service, built from the same Dockerfile. The live app is at https://web-production-ffa7b5a9.up.railway.app.
+
+```mermaid
+flowchart LR
+    U([Luis and Ana]) --> WEB[Web<br/>React app]
+    U --> API[API<br/>FastAPI]
+    AG([Staff AI agents]) --> MCP[MCP server]
+    API --> PG[(Postgres 17 + pgvector<br/>core, ops, agents<br/>on a Railway volume)]
+    MCP --> PG
+    W[Refund worker] --> PG
+    MG[Migrate<br/>runs once per deploy] --> PG
+    API & W & MCP --> CB[Core banking mock<br/>private network only]
+    API --> BR[Bedrock<br/>Guardrails, Titan embeddings]
+    API --> AN[Anthropic API<br/>Haiku, Sonnet]
+    API --> OR[OpenRouter<br/>Jev]
+    API & W & MCP --> LS[LangSmith<br/>traces]
+    RV[Railway variables] -.-> API & W & MCP & MG
+
+    classDef navy fill:#001D3D,stroke:#001D3D,color:#FFFFFF
+    classDef clay fill:#EFEEED,stroke:#001D3D,color:#001D3D
+    classDef terra fill:#DC634B,stroke:#DC634B,color:#FFFFFF
+    class API,MCP,W,MG navy
+    class PG,WEB,CB,RV clay
+    class BR,AN,OR,LS terra
+```
+
+Railway gives each public service (web, API, MCP server) an HTTPS domain. The other services talk on the Railway private network. Railway cannot mount the Postgres init folder, so [infra/postgres/Dockerfile](infra/postgres/Dockerfile) builds the init scripts into the image.
+
+### The original AWS plan
+
+[infra/aws/](infra/aws/) has the ECS Fargate task definitions, log groups and IAM roles for the API, worker and MCP server; the network, load balancer and database are not scripted yet.
 
 ```mermaid
 flowchart LR
@@ -320,5 +350,5 @@ Install the git hooks once with `uv run pre-commit install`. After you change an
 
 ## What is still missing
 
-- No public URL and no demo video in the repo. The AWS task definitions exist, but the load balancer and database are not scripted.
+- No demo video in the repo. The app runs on Railway; the AWS task definitions exist, but the AWS load balancer and database are not scripted.
 - Traces from `uv run` outside Docker, such as `make evals`, need the `LANGSMITH_*` variables exported in the shell: the app reads `.env` into its settings, not into the process environment.
