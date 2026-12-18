@@ -114,7 +114,7 @@ class AgentRunner:
     async def _stream(self, run: RunRecord, prompt: str) -> None:
         config = {
             "configurable": {
-                "thread_id": str(run.case_id),
+                "thread_id": str(run.thread_id),
                 "case_id": str(run.case_id),
                 "run_id": str(run.id),
             }

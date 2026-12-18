@@ -15,6 +15,7 @@ class AgentRun(OpsBase):
         PostgresUUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()")
     )
     case_id: Mapped[UUID] = mapped_column(PostgresUUID(as_uuid=True), ForeignKey("cases.id"))
+    thread_id: Mapped[UUID] = mapped_column(PostgresUUID(as_uuid=True))
     kind: Mapped[str] = mapped_column(String(16))
     status: Mapped[str] = mapped_column(String(16))
     actor_id: Mapped[str] = mapped_column(String(32))

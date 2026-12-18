@@ -1,6 +1,7 @@
 import asyncio
 from datetime import timedelta
-from uuid import UUID
+from typing import Any
+from uuid import UUID, uuid4
 
 from sqlalchemy import func, select, text, update
 from sqlalchemy.dialects.postgresql import insert
@@ -28,6 +29,21 @@ ACTIVE_STATUS_VALUES = [status.value for status in ACTIVE_RUN_STATUSES]
 ACTIVE_RUN_PREDICATE = text(
     "status IN (" + ", ".join(f"'{value}'" for value in sorted(ACTIVE_STATUS_VALUES)) + ")"
 )
+
+
+def _thread_for(case_id: UUID, kind: RunKind, run_id: UUID) -> Any:
+    """An investigation starts a fresh thread, so a re-run calls the tools again instead of
+    reusing old results. A follow-up continues the thread of the latest investigation."""
+    if kind is RunKind.INVESTIGATION:
+        return run_id
+    latest_investigation_thread = (
+        select(AgentRun.thread_id)
+        .where(AgentRun.case_id == case_id, AgentRun.kind == RunKind.INVESTIGATION)
+        .order_by(AgentRun.created_at.desc())
+        .limit(1)
+        .scalar_subquery()
+    )
+    return func.coalesce(latest_investigation_thread, run_id)
 
 
 def _record(row: AgentRun) -> RunRecord:
@@ -60,10 +76,13 @@ class RunsRepository:
         actor_id: str,
         question: str | None,
     ) -> RunRecord | None:
+        run_id = uuid4()
         row = await session.scalar(
             insert(AgentRun)
             .values(
+                id=run_id,
                 case_id=case_id,
+                thread_id=_thread_for(case_id, kind, run_id),
                 kind=kind,
                 status=RunStatus.QUEUED,
                 actor_id=actor_id,

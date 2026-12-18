@@ -26,6 +26,7 @@ class RunRecord(BaseModel):
 
     id: UUID
     case_id: UUID
+    thread_id: UUID
     kind: RunKind
     status: RunStatus
     actor_id: str
