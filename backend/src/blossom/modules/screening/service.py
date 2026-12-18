@@ -8,9 +8,9 @@ from blossom.contracts.screening import (
     ScreeningResult,
     Topic,
 )
+from blossom.core.errors import TypedDecisionsUnavailable
 from blossom.core.logging import get_logger
-from blossom.modules.screening.errors import ScreeningUnavailable
-from blossom.modules.screening.jev_client import JevClient
+from blossom.core.typed_decisions import TypedDecisionsClient
 from blossom.modules.screening.questions import (
     LANGUAGE,
     SCREENING_QUESTIONS,
@@ -31,15 +31,15 @@ def highest_level(reasons: list[RiskReason]) -> RiskLevel:
 
 
 class ScreeningService:
-    def __init__(self, jev: JevClient) -> None:
-        self._jev = jev
+    def __init__(self, typed_decisions: TypedDecisionsClient) -> None:
+        self._typed_decisions = typed_decisions
 
     async def screen(self, verdict: GuardrailVerdict) -> ScreeningResult:
         if verdict.masked_text is None:
             return _unavailable(verdict)
         try:
-            answers = await self._jev.decide(verdict.masked_text, SCREENING_QUESTIONS)
-        except ScreeningUnavailable as exc:
+            answers = await self._typed_decisions.decide(verdict.masked_text, SCREENING_QUESTIONS)
+        except TypedDecisionsUnavailable as exc:
             logger.warning("screening_unavailable", extra={"cause": str(exc)})
             return _unavailable(verdict)
         screening_input = ScreeningInput(

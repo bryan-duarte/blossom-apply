@@ -40,3 +40,7 @@ class IdempotencyMismatch(DomainError):
 
 class Unavailable(DomainError):
     status = HTTP_UNAVAILABLE
+
+
+class TypedDecisionsUnavailable(Exception):
+    pass

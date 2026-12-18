@@ -11,6 +11,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 from blossom.core.db.ops_base import OpsBase
 
 MONEY = Numeric(12, 2)
+WRITE_ONLY_FOR_AGENT = {"implicit_returning": False}
 
 
 class RefundRequest(OpsBase):
@@ -38,6 +39,7 @@ class RefundRequest(OpsBase):
 
 class RefundRequestEvidence(OpsBase):
     __tablename__ = "refund_request_evidence"
+    __table_args__ = WRITE_ONLY_FOR_AGENT
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
     refund_request_id: Mapped[UUID] = mapped_column(
@@ -55,6 +57,7 @@ class RefundRequestEvidence(OpsBase):
 
 class RefundRequestCitation(OpsBase):
     __tablename__ = "refund_request_citations"
+    __table_args__ = WRITE_ONLY_FOR_AGENT
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
     refund_request_id: Mapped[UUID] = mapped_column(
@@ -68,6 +71,7 @@ class RefundRequestCitation(OpsBase):
 
 class RefundRequestCheck(OpsBase):
     __tablename__ = "refund_request_checks"
+    __table_args__ = WRITE_ONLY_FOR_AGENT
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
     refund_request_id: Mapped[UUID] = mapped_column(

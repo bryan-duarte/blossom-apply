@@ -8,6 +8,7 @@ from blossom.contracts.audit import AuditEntry
 from blossom.contracts.policies import (
     DocumentType,
     EmbeddedSection,
+    PolicyChunkView,
     PolicyDocumentView,
     PolicyHit,
     RuleSet,
@@ -27,7 +28,7 @@ from blossom.modules.policies.extract import (
     extract_text,
 )
 from blossom.modules.policies.rule_sets import RuleSetsRepository
-from blossom.modules.policies.search import search_chunks
+from blossom.modules.policies.search import chunks_by_id, search_chunks
 
 logger = get_logger(__name__)
 
@@ -122,3 +123,7 @@ class PoliciesService:
             query_vector = None
         async with self._search_sessions() as session:
             return await search_chunks(session, query, query_vector, top)
+
+    async def chunks(self, chunk_ids: list[int]) -> dict[int, PolicyChunkView]:
+        async with self._search_sessions() as session:
+            return await chunks_by_id(session, chunk_ids)

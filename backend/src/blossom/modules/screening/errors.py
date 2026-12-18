@@ -1,2 +1,0 @@
-class ScreeningUnavailable(Exception):
-    pass

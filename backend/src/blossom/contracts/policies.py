@@ -89,3 +89,12 @@ class PolicyHit(BaseModel):
     heading: str
     content: str
     score: float
+
+
+class PolicyChunkView(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    chunk_id: int
+    document_title: str
+    heading: str
+    content: str

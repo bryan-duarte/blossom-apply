@@ -17,8 +17,8 @@ from blossom.contracts.decisions import (
     JevPayload,
     Question,
 )
+from blossom.core.errors import TypedDecisionsUnavailable
 from blossom.core.logging import get_logger
-from blossom.modules.screening.errors import ScreeningUnavailable
 
 DECISIONS_PATH = "/api/v1/decisions"
 RETRYABLE_STATUS = frozenset({429, 503, 529})
@@ -42,7 +42,7 @@ def _retry_after_or_backoff(retry_state: RetryCallState) -> float:
     return exponential_backoff(retry_state)
 
 
-class JevClient:
+class TypedDecisionsClient:
     def __init__(
         self, http: httpx.AsyncClient, api_key: str | None, model: str, timeout_s: float
     ) -> None:
@@ -53,7 +53,7 @@ class JevClient:
 
     async def decide(self, state: str, questions: dict[str, Question]) -> DecisionAnswers:
         if self._api_key is None:
-            raise ScreeningUnavailable("jev_not_configured")
+            raise TypedDecisionsUnavailable("jev_not_configured")
         body = {
             "model": self._model,
             "state": state,
@@ -63,7 +63,7 @@ class JevClient:
             async with asyncio.timeout(self._timeout_s):
                 payload = await self._post_with_retries(body)
         except (httpx.HTTPError, TimeoutError) as exc:
-            raise ScreeningUnavailable(type(exc).__name__) from exc
+            raise TypedDecisionsUnavailable(type(exc).__name__) from exc
         answers = _answers_from_wire(payload)
         logger.info(
             "jev_decision", extra={"model": answers.served_model, "cost_usd": answers.cost_usd}

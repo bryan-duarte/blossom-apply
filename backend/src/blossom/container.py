@@ -7,6 +7,7 @@ from blossom.clients.investigation import InvestigationNotReady
 from blossom.core.aws import AiRuntime
 from blossom.core.db.engines import Engines, UnitOfWork, session_factory
 from blossom.core.settings import Settings
+from blossom.core.typed_decisions import TypedDecisionsClient
 from blossom.modules.audit.service import AuditService
 from blossom.modules.cases.repository import CasesRepository
 from blossom.modules.cases.service import CasesService
@@ -20,9 +21,11 @@ from blossom.modules.policies.documents import DocumentsRepository
 from blossom.modules.policies.embeddings import EmbeddingsService
 from blossom.modules.policies.rule_sets import RuleSetsRepository
 from blossom.modules.policies.service import PoliciesService
+from blossom.modules.refund_requests.evidence_check import EvidenceChecker
+from blossom.modules.refund_requests.repository import RefundRequestsRepository
+from blossom.modules.refund_requests.service import RefundRequestsService
 from blossom.modules.refund_rules.facts import RefundFactsBuilder
 from blossom.modules.refund_rules.service import RefundRulesService
-from blossom.modules.screening.jev_client import JevClient
 from blossom.modules.screening.service import ScreeningService
 
 
@@ -46,6 +49,7 @@ class Container:
     core_banking_http: httpx.AsyncClient
     members: CoreBankingClient
     refund_rules: RefundRulesService
+    refund_requests: RefundRequestsService
 
     async def close(self) -> None:
         await self.core_banking_http.aclose()
@@ -61,11 +65,13 @@ async def build_container(settings: Settings) -> Container:
     await ai_runtime.open()
     jev_http = httpx.AsyncClient(base_url=str(settings.jev.base_url))
     jev_api_key = settings.jev.api_key.get_secret_value() if settings.jev.api_key else None
-    jev = JevClient(jev_http, jev_api_key, settings.jev.model, settings.jev.timeout_s)
+    typed_decisions = TypedDecisionsClient(
+        jev_http, jev_api_key, settings.jev.model, settings.jev.timeout_s
+    )
     guardrails = GuardrailsService(
         ai_runtime.client, settings.bedrock.guardrail_id, settings.bedrock.guardrail_version
     )
-    screening = ScreeningService(jev)
+    screening = ScreeningService(typed_decisions)
     conversations = ConversationsService(ConversationsRepository(session_factory(engines.core_app)))
     cases = CasesService(CasesRepository(ops_sessions))
     ops_unit_of_work = UnitOfWork(ops_sessions)
@@ -82,6 +88,9 @@ async def build_container(settings: Settings) -> Container:
         base_url=str(settings.core_banking_url), timeout=settings.core_banking_timeout_s
     )
     members = CoreBankingClient(core_banking_http)
+    refund_rules = RefundRulesService(
+        RefundFactsBuilder(session_factory(engines.core_agent), cases, members)
+    )
     return Container(
         settings=settings,
         engines=engines,
@@ -100,7 +109,11 @@ async def build_container(settings: Settings) -> Container:
         policies=policies,
         core_banking_http=core_banking_http,
         members=members,
-        refund_rules=RefundRulesService(
-            RefundFactsBuilder(session_factory(engines.core_agent), cases, members)
+        refund_rules=refund_rules,
+        refund_requests=RefundRequestsService(
+            RefundRequestsRepository(session_factory(engines.ops_agent), ops_sessions),
+            refund_rules,
+            policies,
+            EvidenceChecker(typed_decisions),
         ),
     )

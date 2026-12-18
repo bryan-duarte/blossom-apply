@@ -1,8 +1,9 @@
-from sqlalchemy import TextClause, text
+from sqlalchemy import TextClause, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from blossom.contracts.policies import PolicyHit
+from blossom.contracts.policies import PolicyChunkView, PolicyHit
 from blossom.modules.policies.documents import TS_CONFIG_BY_LANGUAGE
+from blossom.modules.policies.models import PolicyChunk, PolicyDocument
 
 RECIPROCAL_RANK_SMOOTHING = 60
 CANDIDATES_PER_RANKING = 20
@@ -81,3 +82,17 @@ async def search_chunks(
         )
         for row in rows
     ]
+
+
+async def chunks_by_id(session: AsyncSession, chunk_ids: list[int]) -> dict[int, PolicyChunkView]:
+    rows = await session.execute(
+        select(PolicyChunk.id, PolicyDocument.title, PolicyChunk.heading, PolicyChunk.content)
+        .join(PolicyDocument, PolicyDocument.id == PolicyChunk.document_id)
+        .where(PolicyChunk.id.in_(chunk_ids))
+    )
+    return {
+        row.id: PolicyChunkView(
+            chunk_id=row.id, document_title=row.title, heading=row.heading, content=row.content
+        )
+        for row in rows
+    }
