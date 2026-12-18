@@ -14,6 +14,14 @@ services:
       interval: 5s
       retries: 20
 
+  migrate:
+    build: ./backend
+    env_file: .env
+    command: ["sh", "scripts/migrate.sh"]
+    depends_on:
+      postgres: { condition: service_healthy }
+    restart: "no"
+
   core-banking-mock:
     build: ./core-banking-mock
     env_file: .env
@@ -30,7 +38,7 @@ services:
     env_file: .env
     ports: ["8000:8000"]
     depends_on:
-      postgres: { condition: service_healthy }
+      migrate: { condition: service_completed_successfully }
       core-banking-mock: { condition: service_healthy }
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
