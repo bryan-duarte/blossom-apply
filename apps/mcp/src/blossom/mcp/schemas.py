@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from blossom.modules.cases.contract import CaseStatus, CaseSummary
 from blossom.modules.cases.detail import CaseDetail
+from blossom.modules.eval_feedback.contract import CandidateView
 from blossom.modules.policies.contract import PolicyHit
 from blossom.modules.refund_requests.contract import Recommendation, RequestStatus
 from blossom.modules.refund_rules.contract import RuleEffect
@@ -116,3 +117,9 @@ class AgentRunResult(BaseModel):
     draft_reply: str | None = None
     answer: str | None = None
     message: str
+
+
+class CandidateList(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    items: list[CandidateView]
