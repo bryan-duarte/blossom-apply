@@ -13,10 +13,12 @@ EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")
 SSN = re.compile(
     NOT_A_NUMBER_NEIGHBOUR_BEFORE + r"\d{3}-\d{2}-\d{4}" + NOT_A_NUMBER_NEIGHBOUR_AFTER
 )
-# 13 to 19 digits, in groups split by one space or dash, as people type card numbers.
+# 13 or more digits, in groups split by one space or dash, as people type card numbers.
 CARD_NUMBER = re.compile(
-    NOT_A_NUMBER_NEIGHBOUR_BEFORE + r"(?:\d[ -]?){12,18}\d" + NOT_A_NUMBER_NEIGHBOUR_AFTER
+    NOT_A_NUMBER_NEIGHBOUR_BEFORE + r"(?:\d[ -]?){12,}\d" + NOT_A_NUMBER_NEIGHBOUR_AFTER
 )
+CARD_MIN_DIGITS = 13
+CARD_MAX_DIGITS = 19
 PHONE = re.compile(
     NOT_A_NUMBER_NEIGHBOUR_BEFORE
     + r"(?:\+\d{1,3}[\s.-]?)?(?:\(\d{3}\)\s?|\d{3}[\s.-])\d{3}[\s.-]\d{4}"
@@ -42,9 +44,18 @@ def _passes_luhn(digits: str) -> bool:
     return total % 10 == 0
 
 
+def _holds_card_number(digits: str) -> bool:
+    # Check every card-length window: a card number next to more digits must still hide.
+    return any(
+        _passes_luhn(digits[start : start + length])
+        for length in range(CARD_MIN_DIGITS, min(CARD_MAX_DIGITS, len(digits)) + 1)
+        for start in range(len(digits) - length + 1)
+    )
+
+
 def _hide_card_number(match: re.Match[str]) -> str:
     digits = re.sub(r"\D", "", match.group())
-    return HIDDEN if _passes_luhn(digits) else match.group()
+    return HIDDEN if _holds_card_number(digits) else match.group()
 
 
 REPLACEMENTS: tuple[tuple[re.Pattern[str], str | Callable[[re.Match[str]], str]], ...] = (
