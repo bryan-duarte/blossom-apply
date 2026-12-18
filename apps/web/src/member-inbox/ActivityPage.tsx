@@ -12,8 +12,6 @@ import { Badge } from '../shared/ui/Badge'
 import { Button } from '../shared/ui/Button'
 import { ErrorNotice } from '../shared/ui/ErrorNotice'
 import { Icon, type IconName } from '../shared/ui/Icon'
-import { Illustration } from '../shared/ui/Illustration'
-import { PageHeader } from '../shared/ui/PageHeader'
 import { accountQuery, conversationsQuery } from './api'
 import { useAsk } from './ask'
 
@@ -69,158 +67,159 @@ export function ActivityPage() {
 
   const transactions = account.data?.transactions ?? []
   const shown = transactions.filter((entry) => matches(entry, filter, query))
-  // With nothing chosen yet, the pane opens on the first fee that Ana can still dispute.
+  // One row is always open while rows show. With nothing chosen yet, it is the newest fee that
+  // Ana can still dispute; when the filter hides the chosen row, it is the first row shown.
   const selected =
-    transactions.find((entry) => entry.id === chosenId) ??
-    transactions.find((entry) => entry.refundable_fee && !requestFor.has(entry.id)) ??
-    transactions[0]
-
-  const detail = (entry: AccountTransaction) => (
-    <TransactionDetail
-      entry={entry}
-      day={transactions.filter((other) => other.date === entry.date).reverse()}
-      request={requestFor.get(entry.id)}
-      onAsk={ask}
-    />
-  )
+    shown.find((entry) => entry.id === chosenId) ??
+    (chosenId === null
+      ? (shown.find((entry) => entry.refundable_fee && !requestFor.has(entry.id)) ?? shown[0])
+      : shown[0])
 
   return (
-    <>
-      <PageHeader
-        icon="ledger"
-        title={t('member.navActivity')}
-        lead={
-          account.data &&
-          t('member.accountShort')
-            .replace('{last4}', account.data.last4)
-            .replace('{amount}', money(account.data.available))
-        }
-        actions={
+    <article className="overflow-hidden rounded-3xl bg-white">
+      <header className="grid gap-5 border-b border-sand px-5 pt-7 pb-6 sm:px-10 sm:pt-8">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="grid gap-1">
+            <h1 className="text-[28px] leading-tight font-semibold tracking-[-0.03em] sm:text-[32px]">
+              {t('member.navActivity')}
+            </h1>
+            {account.data && (
+              <p className="text-[15px] text-steel">
+                {t('member.accountLine').replace('{last4}', account.data.last4)}
+              </p>
+            )}
+          </div>
           <Button size="sm" onClick={() => ask(null)}>
             <Icon name="message" size={16} />
             {t('member.writeToUs')}
           </Button>
-        }
-      />
-      <div className="flex flex-wrap items-center gap-3">
-        <div
-          role="radiogroup"
-          aria-label={t('member.filterLabel')}
-          className="flex flex-wrap gap-1 rounded-full border border-sand bg-white p-1"
-        >
-          {FILTERS.map((option) => (
-            <button
-              key={option.id}
-              type="button"
-              role="radio"
-              aria-checked={filter === option.id}
-              onClick={() => setFilter(option.id)}
-              className={`press min-h-9 rounded-full px-4 text-sm font-medium focus-visible:outline-2 focus-visible:outline-navy ${
-                filter === option.id ? 'bg-navy text-white' : 'text-steel hover:text-navy'
-              }`}
-            >
-              {option.label}
-            </button>
-          ))}
         </div>
-        <label className="relative min-w-0 flex-1 sm:max-w-80">
-          <span className="sr-only">{t('member.search')}</span>
-          <Icon
-            name="search"
-            size={16}
-            className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-steel"
-          />
-          <input
-            id="activity-search"
-            type="search"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder={t('member.search')}
-            className="min-h-11 w-full rounded-full border border-fog bg-white pr-4 pl-10 text-base placeholder:text-ash hover:border-steel focus:border-navy focus:outline-none"
-          />
-        </label>
-      </div>
-
-      <div className="grid items-start gap-6 *:min-w-0 xl:grid-cols-[minmax(0,1fr)_400px]">
-        <section
-          aria-label={t('member.activity')}
-          className="rounded-3xl border border-sand bg-white px-4 pt-2 pb-3 sm:px-5"
-        >
-          {account.isPending && (
-            <div aria-hidden className="space-y-3 py-4">
-              {[0, 1, 2, 3, 4].map((row) => (
-                <div key={row} className="h-12 animate-pulse rounded-xl bg-clay" />
-              ))}
-            </div>
-          )}
-          {account.isError && (
-            <div className="py-4">
-              <ErrorNotice error={account.error} />
-            </div>
-          )}
-          {account.data && shown.length === 0 && (
-            <p className="flex items-center gap-2 py-8 text-sm text-steel">
-              <Icon name="search" size={18} />
-              {t('member.noMatch')}
+        {account.isPending && (
+          <div aria-hidden className="h-14 w-56 animate-pulse rounded-xl bg-clay" />
+        )}
+        {account.data && (
+          <div className="grid gap-1">
+            <p className="text-[40px] leading-none font-semibold tracking-[-0.05em] tabular-nums sm:text-[48px] sm:tracking-[-0.06em]">
+              {money(account.data.available)}
             </p>
-          )}
-          {byDay(shown).map(([day, entries]) => (
-            <div key={day}>
-              <h2 className="px-1 pt-4 pb-1.5 text-[13px] font-semibold text-steel">
-                {shortDay(day)}
-              </h2>
-              <ul>
-                {entries.map((entry) => (
-                  <li key={entry.id} className="border-t border-sand first:border-t-0">
+            <p className="text-sm text-steel">{t('member.availableNow')}</p>
+          </div>
+        )}
+        <div className="flex flex-wrap items-center gap-3">
+          <div
+            role="radiogroup"
+            aria-label={t('member.filterLabel')}
+            className="flex flex-wrap gap-1"
+          >
+            {FILTERS.map((option) => (
+              <button
+                key={option.id}
+                type="button"
+                role="radio"
+                aria-checked={filter === option.id}
+                onClick={() => setFilter(option.id)}
+                className={`press min-h-9 rounded-full px-4 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy ${
+                  filter === option.id ? 'bg-navy text-white' : 'bg-clay text-navy hover:bg-sand'
+                }`}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
+          <label className="relative min-w-0 flex-1 basis-56">
+            <span className="sr-only">{t('member.search')}</span>
+            <Icon
+              name="search"
+              size={16}
+              className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-steel"
+            />
+            <input
+              id="activity-search"
+              type="search"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder={t('member.search')}
+              className="min-h-10 w-full rounded-full border border-sand bg-white pr-4 pl-10 text-base placeholder:text-ash hover:border-fog focus:border-navy focus:outline-none"
+            />
+          </label>
+        </div>
+      </header>
+
+      <section aria-label={t('member.activity')} className="pb-4">
+        {account.isPending && (
+          <div aria-hidden className="space-y-3 px-5 py-6 sm:px-10">
+            {[0, 1, 2, 3, 4].map((row) => (
+              <div key={row} className="h-12 animate-pulse rounded-xl bg-clay" />
+            ))}
+          </div>
+        )}
+        {account.isError && (
+          <div className="px-5 py-6 sm:px-10">
+            <ErrorNotice error={account.error} />
+          </div>
+        )}
+        {account.data && shown.length === 0 && (
+          <p className="flex items-center gap-2 px-5 py-8 text-sm text-steel sm:px-10">
+            <Icon name="search" size={18} />
+            {t('member.noMatch')}
+          </p>
+        )}
+        {byDay(shown).map(([day, entries]) => (
+          <div key={day}>
+            <h2 className="px-5 pt-5 pb-1.5 text-[13px] font-semibold text-steel sm:px-10">
+              {shortDay(day)}
+            </h2>
+            <ul>
+              {entries.map((entry) => {
+                const isOpen = entry.id === selected?.id
+                return (
+                  <li
+                    key={entry.id}
+                    className={`border-t border-sand first:border-t-0 ${isOpen ? 'bg-clay/70' : ''}`}
+                  >
                     <Row
                       entry={entry}
-                      isSelected={entry.id === selected?.id}
+                      isOpen={isOpen}
                       request={requestFor.get(entry.id)}
                       onSelect={() => setChosenId(entry.id)}
                       onDispute={() => ask(entry)}
                     />
-                    {chosenId === entry.id && (
-                      <div className="slide-up pb-4 xl:hidden">{detail(entry)}</div>
+                    {isOpen && (
+                      <TransactionDetail
+                        entry={entry}
+                        day={transactions.filter((other) => other.date === entry.date).reverse()}
+                        request={requestFor.get(entry.id)}
+                        onAsk={ask}
+                      />
                     )}
                   </li>
-                ))}
-              </ul>
-            </div>
-          ))}
-        </section>
-        <aside className="hidden xl:sticky xl:top-0 xl:block">
-          {selected ? (
-            detail(selected)
-          ) : (
-            <div className="grid justify-items-center gap-3 rounded-3xl border border-dashed border-fog p-8 text-center">
-              <Illustration name="fee-receipt" size="md" />
-              <p className="text-sm text-steel">{t('member.detail.pick')}</p>
-            </div>
-          )}
-        </aside>
-      </div>
-    </>
+                )
+              })}
+            </ul>
+          </div>
+        ))}
+      </section>
+    </article>
   )
 }
 
 type RowProps = {
   entry: AccountTransaction
-  isSelected: boolean
+  isOpen: boolean
   request: MemberConversationSummary | undefined
   onSelect: () => void
   onDispute: () => void
 }
 
-function Row({ entry, isSelected, request, onSelect, onDispute }: RowProps) {
+function Row({ entry, isOpen, request, onSelect, onDispute }: RowProps) {
   return (
-    <div
-      className={`my-1 flex items-center gap-2 rounded-2xl ${isSelected ? 'xl:bg-clay/70' : ''}`}
-    >
+    <div className="flex items-center gap-2 px-3 sm:px-8">
       <button
         type="button"
         onClick={onSelect}
-        aria-pressed={isSelected}
-        className="press flex min-h-14 min-w-0 flex-1 items-center gap-3.5 rounded-2xl px-2 text-left hover:bg-clay/50 focus-visible:outline-2 focus-visible:outline-navy"
+        aria-expanded={isOpen}
+        aria-controls={`detail-${entry.id}`}
+        className="press flex min-h-16 min-w-0 flex-1 items-center gap-3.5 rounded-2xl px-2 text-left hover:bg-clay/50 focus-visible:outline-2 focus-visible:outline-navy"
       >
         <span
           aria-hidden
@@ -235,10 +234,14 @@ function Row({ entry, isSelected, request, onSelect, onDispute }: RowProps) {
           <Icon name={iconFor(entry)} size={17} />
         </span>
         <span className="grid min-w-0 flex-1">
-          <span className="truncate font-medium">{entry.description}</span>
+          <span className={`truncate ${isOpen ? 'font-semibold' : 'font-medium'}`}>
+            {entry.description}
+          </span>
           <span className="text-[13px] text-steel">
             {entry.refundable_fee
-              ? t('member.fee')
+              ? request
+                ? t('member.fee')
+                : t('member.detail.feeYouCan')
               : isCredit(entry)
                 ? t('member.filter.in')
                 : t('member.filter.out')}
@@ -251,8 +254,8 @@ function Row({ entry, isSelected, request, onSelect, onDispute }: RowProps) {
           {money(entry.amount)}
         </span>
       </button>
-      {entry.refundable_fee && (
-        <span className="hidden flex-none pr-2 sm:block">
+      {entry.refundable_fee && !isOpen && (
+        <span className="hidden flex-none sm:block">
           {request ? (
             <Badge tone={request.step === 'answered' ? 'success' : 'neutral'} icon="clock">
               {STEP_LABELS[request.step]}
@@ -284,61 +287,43 @@ function TransactionDetail({ entry, day, request, onAsk }: DetailProps) {
   const wentNegative = day.some((other) => Number(other.balance_after) < 0)
   return (
     <section
-      aria-labelledby="detail-title"
-      className="fade-in grid gap-5 rounded-3xl border border-sand bg-white p-5 sm:p-6"
+      id={`detail-${entry.id}`}
+      aria-label={entry.description}
+      className="fade-in grid gap-5 px-5 pt-1 pb-6 sm:pr-10 sm:pl-[86px]"
     >
-      <div className="grid gap-2">
-        <h2 id="detail-title" className="flex items-center gap-2.5 font-semibold">
-          <span
-            aria-hidden
-            className={`grid size-8 flex-none place-items-center rounded-full ${
-              entry.refundable_fee ? 'bg-terracotta/10 text-terracotta-deep' : 'bg-clay'
-            }`}
-          >
-            <Icon name={iconFor(entry)} size={16} />
-          </span>
-          <span className="min-w-0 break-words">{entry.description}</span>
-        </h2>
-        <p
-          className={`text-[40px] leading-none font-bold tracking-[-0.05em] tabular-nums ${isCredit(entry) ? 'text-success' : ''}`}
-        >
-          {isCredit(entry) ? '+' : ''}
-          {money(entry.amount)}
-        </p>
-        <div className="flex flex-wrap gap-2 pt-1">
-          {entry.refundable_fee && !request && (
-            <Badge tone="accent" icon="receipt">
-              {t('member.detail.feeYouCan')}
-            </Badge>
-          )}
-          {request && (
-            <Badge tone={request.step === 'answered' ? 'success' : 'neutral'} icon="clock">
-              {STEP_LABELS[request.step]}
-            </Badge>
-          )}
-          <Badge tone="outline">{shortDay(entry.date)}</Badge>
-        </div>
-      </div>
+      {request && (
+        <span className="justify-self-start">
+          <Badge tone={request.step === 'answered' ? 'success' : 'neutral'} icon="clock">
+            {STEP_LABELS[request.step]}
+          </Badge>
+        </span>
+      )}
 
-      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-2 text-sm">
-        <dt className="text-steel">{t('member.detail.order')}</dt>
-        <dd className="text-right font-medium tabular-nums">
-          {t('member.detail.orderValue')
-            .replace('{n}', String(position))
-            .replace('{total}', String(day.length))}
-        </dd>
-        <dt className="text-steel">{t('member.detail.before')}</dt>
-        <dd className={`text-right font-medium tabular-nums ${before < 0 ? 'text-error' : ''}`}>
-          {money(String(before))}
-        </dd>
-        <dt className="text-steel">{t('member.detail.after')}</dt>
-        <dd className={`text-right font-medium tabular-nums ${after < 0 ? 'text-error' : ''}`}>
-          {money(entry.balance_after)}
-        </dd>
+      <dl className="flex flex-wrap gap-x-10 gap-y-3 text-sm">
+        <div className="grid gap-0.5">
+          <dt className="text-steel">{t('member.detail.order')}</dt>
+          <dd className="font-semibold tabular-nums">
+            {t('member.detail.orderValue')
+              .replace('{n}', String(position))
+              .replace('{total}', String(day.length))}
+          </dd>
+        </div>
+        <div className="grid gap-0.5">
+          <dt className="text-steel">{t('member.detail.before')}</dt>
+          <dd className={`font-semibold tabular-nums ${before < 0 ? 'text-error' : ''}`}>
+            {money(String(before))}
+          </dd>
+        </div>
+        <div className="grid gap-0.5">
+          <dt className="text-steel">{t('member.detail.after')}</dt>
+          <dd className={`font-semibold tabular-nums ${after < 0 ? 'text-error' : ''}`}>
+            {money(entry.balance_after)}
+          </dd>
+        </div>
       </dl>
 
       {entry.refundable_fee && wentNegative && (
-        <p className="flex items-start gap-2 rounded-2xl bg-clay/70 px-4 py-3 text-sm">
+        <p className="flex items-start gap-2 text-sm">
           <Icon name="info" size={16} className="mt-0.5 flex-none" />
           {t('member.detail.belowZero')}
         </p>
@@ -346,14 +331,12 @@ function TransactionDetail({ entry, day, request, onAsk }: DetailProps) {
 
       <div className="grid gap-2">
         <h3 className="text-sm font-semibold">{t('member.detail.thatDay')}</h3>
-        <ol className="divide-y divide-sand rounded-2xl border border-sand text-sm">
+        <ol className="divide-y divide-sand border-y border-sand text-sm">
           {day.map((other, index) => (
             <li
               key={other.id}
               aria-current={other.id === entry.id ? 'true' : undefined}
-              className={`grid grid-cols-[20px_minmax(0,1fr)_auto_auto] items-center gap-3 px-3 py-2.5 ${
-                other.id === entry.id ? 'bg-terracotta/[0.06]' : ''
-              }`}
+              className="grid grid-cols-[20px_minmax(0,1fr)_auto_auto] items-center gap-3 py-2.5"
             >
               <span className="text-steel tabular-nums">{index + 1}</span>
               <span className={`truncate ${other.id === entry.id ? 'font-semibold' : ''}`}>
@@ -372,16 +355,16 @@ function TransactionDetail({ entry, day, request, onAsk }: DetailProps) {
         </ol>
       </div>
 
-      <div className="flex flex-wrap items-center justify-end gap-2 border-t border-sand pt-4">
+      <div className="flex flex-wrap items-center gap-2">
         {entry.refundable_fee && !request && (
           <>
-            <Button onClick={() => onAsk(null)}>
-              <Icon name="message" size={16} />
-              {t('member.detail.ask')}
-            </Button>
             <Button variant="accent" onClick={() => onAsk(entry)}>
               <Icon name="undo" size={16} />
               {t('member.detail.dispute')}
+            </Button>
+            <Button onClick={() => onAsk(null)}>
+              <Icon name="message" size={16} />
+              {t('member.detail.ask')}
             </Button>
           </>
         )}

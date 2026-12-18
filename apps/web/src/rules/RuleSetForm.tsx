@@ -8,7 +8,9 @@ import { t } from '../shared/i18n/t'
 import { isAdmin, meQuery } from '../shared/staff/api'
 import { Badge } from '../shared/ui/Badge'
 import { Button } from '../shared/ui/Button'
-import { Card } from '../shared/ui/Card'
+import { PageHeader } from '../shared/ui/PageHeader'
+import { Section } from '../shared/ui/Section'
+import { WorkRail } from '../console/WorkRail'
 import { ErrorNotice } from '../shared/ui/ErrorNotice'
 import { Icon } from '../shared/ui/Icon'
 import { Illustration } from '../shared/ui/Illustration'
@@ -38,7 +40,6 @@ export function RuleSetForm({ ruleSet, history, save }: Props) {
   const unchanged = RULE_FIELDS.every(
     (field) => draft[field.key] === String(ruleSet.values[field.key]),
   )
-  const [showHistory, setShowHistory] = useState(false)
   const editable = isAdmin(me.data)
   const amounts = openAmounts(queue.data?.items ?? [])
 
@@ -49,19 +50,37 @@ export function RuleSetForm({ ruleSet, history, save }: Props) {
   }
 
   return (
-    <div className="grid items-start gap-6 *:min-w-0 lg:grid-cols-[minmax(0,1fr)_360px]">
-      <form onSubmit={submit} className="grid rounded-3xl border border-sand bg-white">
-        <div className="flex items-center justify-between gap-3 px-5 pt-5 sm:px-6">
-          <h2 className="text-[17px] font-semibold tracking-[-0.02em]">{t('rules.refundRules')}</h2>
+    <WorkRail
+      railLabel={t('rules.impactTitle')}
+      rail={
+        <>
+          <Impact
+            active={ruleSet.values}
+            draft={values}
+            amounts={amounts}
+            queueReady={!!queue.data}
+          />
+          <Section title={t('rules.history')}>
+            <RuleHistory history={history} />
+          </Section>
+        </>
+      }
+    >
+      <PageHeader
+        title={t('rules.title')}
+        lead={t('rules.lead')}
+        badge={
           <Badge tone="success" icon="check">
             {t('rules.activeVersion').replace('{version}', String(ruleSet.version))}
           </Badge>
-        </div>
-        <div className="divide-y divide-sand">
+        }
+      />
+      <form onSubmit={submit} aria-label={t('rules.refundRules')} className="grid gap-4">
+        <div className="divide-y divide-sand border-y border-sand">
           {RULE_FIELDS.map((field) => {
             const id = `rule-${field.key}`
             return (
-              <div key={field.key} className="grid gap-4 px-5 py-5 sm:px-6">
+              <div key={field.key} className="grid gap-4 py-5">
                 <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 gap-y-1">
                   <label htmlFor={id} className="grid gap-0.5">
                     <span className="font-semibold">{field.label}</span>
@@ -99,22 +118,18 @@ export function RuleSetForm({ ruleSet, history, save }: Props) {
             )
           })}
         </div>
-        {save.error && (
-          <div className="px-5 sm:px-6">
-            <ErrorNotice error={save.error} />
-          </div>
-        )}
+        {save.error && <ErrorNotice error={save.error} />}
         {save.data && (
           <p
             role="status"
-            className="mx-5 flex items-center gap-2 rounded-xl bg-success/10 px-4 py-3 text-sm font-medium text-success sm:mx-6"
+            className="flex items-center gap-2 rounded-xl bg-success/10 px-4 py-3 text-sm font-medium text-success"
           >
             <Icon name="check" size={16} strokeWidth={2.2} />
             {t('rules.saved').replace('{version}', String(save.data.version))}
           </p>
         )}
         {editable ? (
-          <div className="mt-2 flex flex-wrap items-center justify-between gap-4 rounded-b-3xl border-t border-sand bg-clay/40 px-5 py-4 sm:px-6">
+          <div className="flex flex-wrap items-center justify-between gap-4">
             <p className="max-w-md text-[13px] text-steel">
               {t('rules.nextVersion').replace('{version}', String(ruleSet.version + 1))}
             </p>
@@ -134,36 +149,13 @@ export function RuleSetForm({ ruleSet, history, save }: Props) {
             </span>
           </div>
         ) : (
-          <p className="mt-2 flex items-center gap-2 border-t border-sand px-5 py-4 text-sm text-steel sm:px-6">
+          <p className="flex items-center gap-2 text-sm text-steel">
             <Icon name="lock" size={15} />
             {t('rules.supervisorOnly')}
           </p>
         )}
-        <div className="border-t border-sand">
-          <button
-            type="button"
-            aria-expanded={showHistory}
-            aria-controls="rule-history"
-            onClick={() => setShowHistory(!showHistory)}
-            className="press flex min-h-12 w-full items-center gap-2 rounded-b-3xl px-5 text-sm font-medium hover:bg-clay/50 focus-visible:outline-2 focus-visible:outline-navy sm:px-6"
-          >
-            <Icon name="history" size={16} />
-            {t('rules.history')}
-            <Icon
-              name="chevronDown"
-              size={15}
-              className={`ml-auto transition-transform duration-200 ${showHistory ? 'rotate-180' : ''}`}
-            />
-          </button>
-          {showHistory && (
-            <div id="rule-history" className="slide-up px-5 pb-5 sm:px-6">
-              <RuleHistory history={history} />
-            </div>
-          )}
-        </div>
       </form>
-      <Impact active={ruleSet.values} draft={values} amounts={amounts} queueReady={!!queue.data} />
-    </div>
+    </WorkRail>
   )
 }
 
@@ -221,7 +213,7 @@ function Impact({ active, draft, amounts, queueReady }: ImpactProps) {
   const overNext = amounts.filter((amount) => amount > Number(draft.luis_approval_limit)).length
   const limitChanged = changed.some((field) => field.key === 'luis_approval_limit')
   return (
-    <Card title={t('rules.impactTitle')} icon="info">
+    <Section title={t('rules.impactTitle')}>
       {changed.length === 0 ? (
         <div className="grid justify-items-center gap-3 pb-2 text-center">
           <Illustration name="rules-balance" size="md" />
@@ -256,6 +248,6 @@ function Impact({ active, draft, amounts, queueReady }: ImpactProps) {
           </ul>
         </div>
       )}
-    </Card>
+    </Section>
   )
 }

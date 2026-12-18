@@ -1,7 +1,7 @@
 import type { CaseDetail, ScreeningView } from '../shared/api/types'
 import { t } from '../shared/i18n/t'
-import { Card } from '../shared/ui/Card'
 import { Icon } from '../shared/ui/Icon'
+import { Section } from '../shared/ui/Section'
 import { money } from './labels'
 
 const PERCENT = 100
@@ -100,27 +100,27 @@ export function MessageCard({ detail }: { detail: CaseDetail }) {
   ]
 
   return (
-    <Card title={t('case.asked')} icon="user" description={t('case.checksNote')}>
+    <Section title={t('case.asked')} description={t('case.checksNote')}>
       {screening.injection_detected && (
-        <p className="mb-3 flex items-start gap-2 rounded-xl bg-error/10 px-4 py-3 text-sm text-error">
+        <p className="flex items-start gap-2 rounded-xl bg-error/10 px-4 py-3 text-sm text-error">
           <Icon name="alert" className="mt-0.5" />
           {t('case.injectionWarning')}
         </p>
       )}
-      <blockquote className="rounded-2xl bg-clay px-4 py-3.5 text-[17px] leading-relaxed break-words whitespace-pre-wrap">
+      <blockquote className="max-w-[68ch] text-[17px] leading-relaxed break-words whitespace-pre-wrap">
         {detail.masked_message ? (
           <MaskedText text={detail.masked_message} />
         ) : (
           t('case.messageHidden')
         )}
       </blockquote>
-      <h3 className="mt-5 mb-2 flex items-center gap-1.5 text-sm font-semibold">
+      <h3 className="flex items-center gap-1.5 text-sm font-semibold">
         <Icon name="shieldCheck" size={16} />
         {t('case.checks')}
       </h3>
-      <dl className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] overflow-hidden rounded-2xl border border-sand">
+      <dl className="-mt-2 grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-x-6 gap-y-3 border-y border-sand py-4">
         {fields.map((field) => (
-          <div key={field.label} className="-mr-px -mb-px border-r border-b border-sand px-4 py-3">
+          <div key={field.label}>
             <dt className="text-[13px] text-steel">{field.label}</dt>
             <dd
               className={`mt-0.5 font-semibold ${
@@ -137,7 +137,7 @@ export function MessageCard({ detail }: { detail: CaseDetail }) {
         ))}
       </dl>
       {screening.reasons.length > 0 && (
-        <ul className="mt-3 grid gap-1.5 text-sm">
+        <ul className="grid gap-1.5 text-sm">
           {screening.reasons.map((reason) => (
             <li key={reason.code} className="flex items-start gap-2">
               <Icon name="info" size={16} className="mt-0.5 text-steel" />
@@ -146,6 +146,6 @@ export function MessageCard({ detail }: { detail: CaseDetail }) {
           ))}
         </ul>
       )}
-    </Card>
+    </Section>
   )
 }

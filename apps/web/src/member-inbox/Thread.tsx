@@ -20,7 +20,7 @@ export function Thread({ conversationId }: { conversationId: number }) {
   if (thread.isError) return <ErrorNotice error={thread.error} />
 
   return (
-    <ul className="fade-in grid gap-3 border-t border-sand pt-4" aria-live="polite">
+    <ul className="fade-in grid gap-3" aria-live="polite">
       {thread.data.messages.map((message) => {
         const isMine = message.author === 'member'
         return (

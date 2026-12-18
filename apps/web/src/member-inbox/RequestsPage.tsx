@@ -8,11 +8,9 @@ import type {
 import { money, shortDay } from '../shared/format'
 import { t } from '../shared/i18n/t'
 import { Button } from '../shared/ui/Button'
-import { Card } from '../shared/ui/Card'
 import { ErrorNotice } from '../shared/ui/ErrorNotice'
 import { Icon, type IconName } from '../shared/ui/Icon'
 import { Illustration } from '../shared/ui/Illustration'
-import { PageHeader } from '../shared/ui/PageHeader'
 import { accountQuery, conversationsQuery } from './api'
 import { useAsk } from './ask'
 import { Thread } from './Thread'
@@ -29,15 +27,22 @@ const SENT = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' }
 
 type Tab = 'open' | 'answered'
 
+const newestFirst = (a: MemberConversationSummary, b: MemberConversationSummary) =>
+  b.created_at.localeCompare(a.created_at)
+
 export function RequestsPage() {
   const conversations = useQuery(conversationsQuery)
   const account = useQuery(accountQuery)
+  const ask = useAsk()
   const [tab, setTab] = useState<Tab>('open')
+  const [chosenId, setChosenId] = useState<number | null>(null)
 
-  const all = conversations.data ?? []
+  const all = [...(conversations.data ?? [])].sort(newestFirst)
   const open = all.filter((item) => item.step !== 'answered')
   const answered = all.filter((item) => item.step === 'answered')
   const shown = tab === 'open' ? open : answered
+  // One request is always open while the tab lists any: the chosen one, else the newest.
+  const selected = shown.find((item) => item.id === chosenId) ?? shown[0]
   const transactions = account.data?.transactions ?? []
   const asked = new Set(all.map((item) => item.transaction_id))
   const feesLeft = transactions.filter((entry) => entry.refundable_fee && !asked.has(entry.id))
@@ -48,169 +53,187 @@ export function RequestsPage() {
   ]
 
   return (
-    <>
-      <PageHeader
-        icon="message"
-        title={t('member.requests')}
-        lead={
-          conversations.data &&
-          t('member.requestsLead')
-            .replace('{open}', String(open.length))
-            .replace('{answered}', String(answered.length))
-        }
-      />
-      <div className="grid items-start gap-6 *:min-w-0 lg:grid-cols-[minmax(0,1fr)_360px]">
-        <div className="grid gap-4">
-          <div
-            role="tablist"
-            aria-label={t('member.requests')}
-            className="flex gap-1 justify-self-start rounded-full border border-sand bg-white p-1"
-          >
-            {tabs.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                role="tab"
-                aria-selected={tab === item.id}
-                onClick={() => setTab(item.id)}
-                className={`press flex min-h-9 items-center gap-2 rounded-full px-4 text-sm font-medium focus-visible:outline-2 focus-visible:outline-navy ${
-                  tab === item.id ? 'bg-navy text-white' : 'text-steel hover:text-navy'
-                }`}
-              >
-                {item.label}
-                <span className="tabular-nums">{item.count}</span>
-              </button>
-            ))}
-          </div>
-          {conversations.isPending && (
-            <div aria-hidden className="h-48 animate-pulse rounded-3xl bg-white/70" />
-          )}
-          {conversations.isError && <ErrorNotice error={conversations.error} />}
-          {conversations.data && shown.length === 0 && (
-            <div className="grid justify-items-center gap-3 rounded-3xl border border-dashed border-fog p-8 text-center">
-              <Illustration name="empty-tray" size="md" />
-              <p className="max-w-sm text-sm text-steel">
-                {tab === 'open' ? t('member.noOpen') : t('member.noAnswered')}
+    <article className="overflow-hidden rounded-3xl bg-white">
+      <header className="grid gap-5 px-5 pt-7 pb-5 sm:px-10 sm:pt-8">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="grid gap-1">
+            <h1 className="text-[28px] leading-tight font-semibold tracking-[-0.03em] sm:text-[32px]">
+              {t('member.requests')}
+            </h1>
+            {conversations.data && (
+              <p className="text-[15px] text-steel">
+                {t('member.requestsLead')
+                  .replace('{open}', String(open.length))
+                  .replace('{answered}', String(answered.length))}
+                {' · '}
+                {t('member.answerTime')}
               </p>
-            </div>
-          )}
-          {shown.map((conversation) => (
-            <RequestCard
-              key={conversation.id}
-              conversation={conversation}
-              fee={transactions.find((entry) => entry.id === conversation.transaction_id)}
-            />
+            )}
+          </div>
+          <Button size="sm" onClick={() => ask(null)}>
+            <Icon name="message" size={16} />
+            {t('member.writeToUs')}
+          </Button>
+        </div>
+        <div role="tablist" aria-label={t('member.requests')} className="flex gap-1">
+          {tabs.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              role="tab"
+              aria-selected={tab === item.id}
+              onClick={() => setTab(item.id)}
+              className={`press flex min-h-9 items-center gap-2 rounded-full px-4 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy ${
+                tab === item.id ? 'bg-navy text-white' : 'bg-clay text-navy hover:bg-sand'
+              }`}
+            >
+              {item.label}
+              <span className="tabular-nums">{item.count}</span>
+            </button>
           ))}
         </div>
-        <NewDispute fees={feesLeft} isPending={account.isPending} />
-      </div>
-    </>
+      </header>
+
+      <section aria-label={tab === 'open' ? t('member.tab.open') : t('member.tab.answered')}>
+        {conversations.isPending && (
+          <div aria-hidden className="mx-5 mb-6 h-40 animate-pulse rounded-2xl bg-clay sm:mx-10" />
+        )}
+        {conversations.isError && (
+          <div className="px-5 pb-6 sm:px-10">
+            <ErrorNotice error={conversations.error} />
+          </div>
+        )}
+        {conversations.data && shown.length === 0 && (
+          <div className="grid justify-items-center gap-3 border-t border-sand px-5 py-10 text-center sm:px-10">
+            <Illustration name="empty-tray" size="md" />
+            <p className="max-w-sm text-sm text-steel">
+              {tab === 'open' ? t('member.noOpen') : t('member.noAnswered')}
+            </p>
+          </div>
+        )}
+        <ul>
+          {shown.map((conversation) => (
+            <li key={conversation.id} className="border-t border-sand">
+              <RequestItem
+                conversation={conversation}
+                fee={transactions.find((entry) => entry.id === conversation.transaction_id)}
+                isOpen={conversation.id === selected?.id}
+                onSelect={() => setChosenId(conversation.id)}
+              />
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <NewDispute fees={feesLeft} isPending={account.isPending} />
+    </article>
   )
 }
 
-function RequestCard({
-  conversation,
-  fee,
-}: {
+type ItemProps = {
   conversation: MemberConversationSummary
   fee: AccountTransaction | undefined
-}) {
-  const [showThread, setShowThread] = useState(false)
+  isOpen: boolean
+  onSelect: () => void
+}
+
+function RequestItem({ conversation, fee, isOpen, onSelect }: ItemProps) {
   const reached = STEPS.indexOf(conversation.step)
   const isAnswered = conversation.step === 'answered'
   const step = STEP_TEXT[conversation.step]
-  const threadId = `thread-${conversation.id}`
+  const detailId = `request-${conversation.id}`
   return (
-    <section className="grid gap-5 rounded-3xl border border-sand bg-white p-5 sm:p-6">
-      <div className="flex items-start justify-between gap-4">
-        <div className="flex min-w-0 items-start gap-3">
-          <span
-            aria-hidden
-            className={`grid size-9 flex-none place-items-center rounded-full ${
-              fee ? 'bg-terracotta/10 text-terracotta-deep' : 'bg-clay'
-            }`}
-          >
-            <Icon name={fee ? 'receipt' : 'message'} size={17} />
+    <>
+      <button
+        type="button"
+        onClick={onSelect}
+        aria-expanded={isOpen}
+        aria-controls={detailId}
+        className="press flex min-h-16 w-full items-center gap-3 px-5 py-4 text-left hover:bg-clay/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-navy sm:px-10"
+      >
+        <span
+          aria-hidden
+          className={`grid size-9 flex-none place-items-center rounded-full ${
+            fee ? 'bg-terracotta/10 text-terracotta-deep' : 'bg-clay'
+          }`}
+        >
+          <Icon name={fee ? 'receipt' : 'message'} size={17} />
+        </span>
+        <span className="grid min-w-0 flex-1 gap-0.5">
+          <span className={`break-words ${isOpen ? 'text-[17px] font-semibold' : 'font-medium'}`}>
+            {conversation.subject}
           </span>
-          <div className="grid min-w-0 gap-0.5">
-            <h2 className="text-[17px] font-semibold break-words">{conversation.subject}</h2>
-            <p className="text-[13px] text-steel">
-              {t('member.sentOn').replace('{date}', SENT.format(new Date(conversation.created_at)))}
-            </p>
-          </div>
-        </div>
+          <span className="text-[13px] text-steel">
+            {t('member.sentOn').replace('{date}', SENT.format(new Date(conversation.created_at)))}
+            {!isOpen && ` · ${step.short}`}
+          </span>
+        </span>
         {fee && (
-          <span className="text-2xl font-bold tracking-[-0.03em] whitespace-nowrap tabular-nums">
+          <span
+            className={`font-semibold whitespace-nowrap tabular-nums ${isOpen ? 'text-xl tracking-[-0.03em]' : ''}`}
+          >
             {money(String(Math.abs(Number(fee.amount))))}
           </span>
         )}
-      </div>
-      <ol className="grid grid-cols-3 gap-2">
-        {STEPS.map((name, index) => (
-          <li
-            key={name}
-            aria-current={index === reached ? 'step' : undefined}
-            className="grid gap-1.5"
-          >
-            <span
-              aria-hidden
-              className={`h-1 rounded-full transition-colors duration-300 ${
-                index > reached ? 'bg-sand' : isAnswered ? 'bg-success' : 'bg-navy'
-              }`}
-            />
-            <span
-              className={`text-xs ${index <= reached ? 'font-semibold text-navy' : 'text-steel'}`}
-            >
-              {STEP_TEXT[name].short}
-            </span>
-          </li>
-        ))}
-      </ol>
-      <p className="flex items-start gap-3 rounded-2xl bg-clay/70 px-4 py-3 text-sm">
-        <Icon name={step.icon} size={16} className="mt-0.5 flex-none" />
-        {step.long}
-      </p>
-      <div className="grid gap-3">
-        <Button
-          size="sm"
-          aria-expanded={showThread}
-          aria-controls={threadId}
-          onClick={() => setShowThread(!showThread)}
-          className="justify-self-start"
-        >
-          <Icon name="message" size={15} />
-          {showThread ? t('member.hideMessages') : t('member.showMessages')}
-          <Icon
-            name="chevronDown"
-            size={15}
-            className={`transition-transform duration-200 ${showThread ? 'rotate-180' : ''}`}
-          />
-        </Button>
-        {showThread && (
-          <div id={threadId}>
-            <Thread conversationId={conversation.id} />
-          </div>
-        )}
-      </div>
-    </section>
+      </button>
+      {isOpen && (
+        <div id={detailId} className="fade-in grid gap-5 px-5 pb-7 sm:pr-10 sm:pl-[88px]">
+          <ol className="grid grid-cols-3 gap-2">
+            {STEPS.map((name, index) => (
+              <li
+                key={name}
+                aria-current={index === reached ? 'step' : undefined}
+                className="grid gap-1.5"
+              >
+                <span
+                  aria-hidden
+                  className={`h-1 rounded-full transition-colors duration-300 ${
+                    index > reached ? 'bg-sand' : isAnswered ? 'bg-success' : 'bg-navy'
+                  }`}
+                />
+                <span
+                  className={`text-xs ${index <= reached ? 'font-semibold text-navy' : 'text-steel'}`}
+                >
+                  {STEP_TEXT[name].short}
+                </span>
+              </li>
+            ))}
+          </ol>
+          <p className="flex items-start gap-2.5 text-sm">
+            <Icon name={step.icon} size={16} className="mt-0.5 flex-none" />
+            {step.long}
+          </p>
+          <Thread conversationId={conversation.id} />
+        </div>
+      )}
+    </>
   )
 }
 
 function NewDispute({ fees, isPending }: { fees: AccountTransaction[]; isPending: boolean }) {
   const ask = useAsk()
   return (
-    <Card title={t('member.newDispute')} icon="undo" description={t('member.newDisputeLead')}>
+    <section
+      aria-labelledby="new-dispute"
+      className="grid gap-4 border-t border-sand px-5 pt-7 pb-8 sm:px-10"
+    >
+      <div className="grid gap-1">
+        <h2 id="new-dispute" className="text-[17px] font-semibold tracking-[-0.01em]">
+          {t('member.newDispute')}
+        </h2>
+        <p className="text-sm text-steel">{t('member.newDisputeLead')}</p>
+      </div>
       {isPending && <div aria-hidden className="h-24 animate-pulse rounded-2xl bg-clay" />}
       {!isPending && fees.length === 0 && (
-        <div className="grid justify-items-center gap-2 py-2 text-center">
-          <Illustration name="refund-sent" size="sm" />
+        <div className="flex items-center gap-3">
+          <Illustration name="refund-sent" size="xs" />
           <p className="text-sm text-steel">{t('member.noFeesLeft')}</p>
         </div>
       )}
       {fees.length > 0 && (
-        <ul className="divide-y divide-sand">
+        <ul className="divide-y divide-sand border-y border-sand">
           {fees.map((fee) => (
-            <li key={fee.id} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
+            <li key={fee.id} className="flex items-center gap-3 py-3">
               <span className="grid min-w-0 flex-1">
                 <span className="truncate font-medium">{fee.description}</span>
                 <span className="text-[13px] text-steel tabular-nums">
@@ -225,6 +248,6 @@ function NewDispute({ fees, isPending }: { fees: AccountTransaction[]; isPending
           ))}
         </ul>
       )}
-    </Card>
+    </section>
   )
 }
