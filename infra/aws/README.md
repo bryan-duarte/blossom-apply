@@ -1,0 +1,47 @@
+# CloudWatch logs and metrics on ECS
+
+The API and the worker write JSON log lines and CloudWatch Embedded Metric Format (EMF) lines to stdout. The app has no AWS logging code. The `awslogs` driver of the ECS task sends stdout to CloudWatch Logs. CloudWatch Logs reads each EMF line and makes the metrics in the `blossom-refunds` namespace. There are no metric filters and no CloudWatch agent.
+
+| File | What it holds |
+|---|---|
+| `log-groups.json` | The two log groups, their retention (30 days) and their tag. |
+| `task-definition.json` | The Fargate task: containers `blossom-api` and `blossom-worker`, each with the `awslogs` driver. |
+
+## Before you apply
+
+1. Replace each placeholder: `<ACCOUNT_ID>`, `<REGION>`, `<API_IMAGE_URI>`, `<WORKER_IMAGE_URI>` and `<CORE_BANKING_URL>`.
+2. Make the `blossom-*` secrets in Secrets Manager. The task reads `ANTHROPIC_API_KEY`, `OPENROUTER_API_KEY` and the database URLs from them. Do not put a secret value in these files.
+3. Make the two IAM roles, `blossom-ecs-execution` and `blossom-ecs-task`. Tag them `project=blossom`.
+
+The execution role needs these permissions:
+
+- `logs:CreateLogStream` and `logs:PutLogEvents` on `blossom-api` and `blossom-worker`.
+- `secretsmanager:GetSecretValue` on `arn:aws:secretsmanager:<REGION>:<ACCOUNT_ID>:secret:blossom-*`.
+- The usual image pull permissions (`ecr:GetAuthorizationToken`, `ecr:BatchGetImage`, `ecr:GetDownloadUrlForLayer`).
+
+## Apply
+
+Run the commands from the repository root, in this order.
+
+```bash
+aws logs create-log-group --log-group-name blossom-api --tags project=blossom --region <REGION>
+aws logs put-retention-policy --log-group-name blossom-api --retention-in-days 30 --region <REGION>
+aws logs create-log-group --log-group-name blossom-worker --tags project=blossom --region <REGION>
+aws logs put-retention-policy --log-group-name blossom-worker --retention-in-days 30 --region <REGION>
+aws ecs register-task-definition --cli-input-json file://infra/aws/task-definition.json --region <REGION>
+```
+
+`create-log-group` sets the tag when it makes the group. To tag a group that already exists, use `aws logs tag-resource --resource-arn arn:aws:logs:<REGION>:<ACCOUNT_ID>:log-group:blossom-api --tags project=blossom`.
+
+## What you find in CloudWatch
+
+Each JSON log line carries `request_id`, and the lines of an agent run also carry `run_id` and `case_id`. The API sends `X-Request-ID` back on each response, so a support ticket can point to the log lines of one request.
+
+| EMF event | Dimensions | Metrics |
+|---|---|---|
+| `api_request` | `route`, `method`, `status_class` | `latency_ms`, `requests` |
+| `model_call` | `model`, `step` | `latency_ms`, `input_tokens`, `output_tokens`, `cache_read_tokens`, `cache_write_tokens`, `cost_micro_usd`, `fallback_calls` |
+| `tool_call` | `tool`, `status` | `latency_ms`, `calls` |
+| `run_outcome` | `kind`, `status`, `reason` | `runs` |
+
+The ids are properties of the EMF line, not dimensions. A dimension with one value for each request makes one metric for each request, and CloudWatch bills each metric.
