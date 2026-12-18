@@ -57,7 +57,7 @@ Where to find the parts the brief names:
 
 ```bash
 make install   # uv sync + pnpm install
-make check     # every quality gate; CI runs the same target
+make check     # every quality gate
 make help      # all tasks
 ```
 

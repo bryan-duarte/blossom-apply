@@ -40,4 +40,4 @@ api-client: ## Generate packages/api-client from the API's OpenAPI schema
 check-api-client: api-client ## Fail if the generated API client is out of date
 	git diff --exit-code -- packages/api-client
 
-check: lint typecheck format-check build check-api-client ## Every quality gate (CI runs this)
+check: lint typecheck format-check build check-api-client ## Every quality gate
