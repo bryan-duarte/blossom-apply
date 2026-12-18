@@ -20,6 +20,9 @@ test('Luis edits the reply and approves a refund', async ({ page, request }) => 
   })
   await step(page, 'Luis approves the refund', async () => {
     await page.getByRole('button', { name: 'Approve $35.00 refund' }).click()
+    await expect(page.getByText(/^Decision: Approved/)).toBeVisible()
+    // The decision history is in the Assistant tab of the work area.
+    await page.getByRole('tab', { name: 'Assistant' }).click()
     const history = page.getByRole('region', { name: 'History' })
     await expect(history.getByText('Approved')).toBeVisible()
     await expect(history.getByText(/reply edited/)).toBeVisible()
