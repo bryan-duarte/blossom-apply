@@ -15,6 +15,7 @@ from blossom.modules.conversations.service import ConversationsService
 from blossom.modules.guardrails.service import GuardrailsService
 from blossom.modules.idempotency.service import IdempotencyService
 from blossom.modules.intake.service import IntakeService
+from blossom.modules.members.core_banking import CoreBankingClient
 from blossom.modules.policies.documents import DocumentsRepository
 from blossom.modules.policies.embeddings import EmbeddingsService
 from blossom.modules.policies.rule_sets import RuleSetsRepository
@@ -40,8 +41,11 @@ class Container:
     cases: CasesService
     intake: IntakeService
     policies: PoliciesService
+    core_banking_http: httpx.AsyncClient
+    members: CoreBankingClient
 
     async def close(self) -> None:
+        await self.core_banking_http.aclose()
         await self.jev_http.aclose()
         await self.ai_runtime.close()
         await self.engines.dispose()
@@ -71,6 +75,9 @@ async def build_container(settings: Settings) -> Container:
         EmbeddingsService(ai_runtime.client, settings.bedrock.embedding_model),
         audit,
     )
+    core_banking_http = httpx.AsyncClient(
+        base_url=str(settings.core_banking_url), timeout=settings.core_banking_timeout_s
+    )
     return Container(
         settings=settings,
         engines=engines,
@@ -87,4 +94,6 @@ async def build_container(settings: Settings) -> Container:
         cases=cases,
         intake=IntakeService(conversations, guardrails, screening, cases, InvestigationNotReady()),
         policies=policies,
+        core_banking_http=core_banking_http,
+        members=CoreBankingClient(core_banking_http),
     )
