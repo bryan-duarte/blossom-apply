@@ -2,6 +2,8 @@ import json
 import logging
 from datetime import UTC, datetime
 
+from blossom.core.observability import METRICS_LOGGER, ContextFilter
+
 STANDARD_RECORD_FIELDS = frozenset(vars(logging.makeLogRecord({})))
 
 
@@ -24,7 +26,18 @@ class JsonFormatter(logging.Formatter):
 def configure_logging(level: str) -> None:
     handler = logging.StreamHandler()
     handler.setFormatter(JsonFormatter())
+    handler.addFilter(ContextFilter())
     logging.basicConfig(level=level, handlers=[handler], force=True)
+    _configure_metrics_logger()
+
+
+def _configure_metrics_logger() -> None:
+    metrics_handler = logging.StreamHandler()
+    metrics_handler.setFormatter(logging.Formatter("%(message)s"))
+    metrics_logger = logging.getLogger(METRICS_LOGGER)
+    metrics_logger.handlers = [metrics_handler]
+    metrics_logger.setLevel(logging.INFO)
+    metrics_logger.propagate = False
 
 
 def get_logger(name: str) -> logging.Logger:
