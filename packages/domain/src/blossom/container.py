@@ -3,12 +3,12 @@ from typing import Any
 
 import httpx
 from pydantic import PostgresDsn
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from blossom.core.aws import AiRuntime
 from blossom.core.db.checkpointer import Checkpoints
-from blossom.core.db.engines import Engines, UnitOfWork, session_factory
-from blossom.core.settings import Settings
+from blossom.core.db.engines import Engines, UnitOfWork, make_engine, session_factory
+from blossom.core.settings import Settings, WorkerSettings
 from blossom.core.typed_decisions import TypedDecisionsClient
 from blossom.modules.accounts.repository import AccountsRepository
 from blossom.modules.accounts.service import AccountsService
@@ -42,6 +42,7 @@ from blossom.modules.refund_requests.service import RefundRequestsService
 from blossom.modules.refund_requests.views import RefundRequestViews
 from blossom.modules.refund_rules.facts import RefundFactsBuilder
 from blossom.modules.refund_rules.service import RefundRulesService
+from blossom.modules.refunds.dispatcher import RefundDispatcher
 from blossom.modules.refunds.repository import RefundsRepository
 from blossom.modules.run_events.listener import RunEventsListener
 from blossom.modules.run_events.service import RunEventsService
@@ -149,7 +150,7 @@ async def build_container(settings: Settings) -> Container:
         RefundFactsBuilder(session_factory(engines.core_agent), cases, members)
     )
     refund_requests = RefundRequestsService(
-        ops_unit_of_work,
+        UnitOfWork(session_factory(engines.ops_agent)),
         cases,
         refund_requests_repository,
         refund_request_views,
@@ -220,4 +221,61 @@ async def build_container(settings: Settings) -> Container:
         decisions=decisions,
         accounts=AccountsService(AccountsRepository(core_sessions), policies),
         staff=StaffService(ops_unit_of_work, StaffRepository(ops_sessions), audit),
+    )
+
+
+@dataclass
+class WorkerContainer:
+    """What the refund worker needs: two refund_worker connections and core banking."""
+
+    engines: tuple[AsyncEngine, ...]
+    core_banking_http: httpx.AsyncClient
+    dispatcher: RefundDispatcher
+
+    async def close(self) -> None:
+        await self.core_banking_http.aclose()
+        for engine in self.engines:
+            await engine.dispose()
+
+
+def build_worker_container(settings: WorkerSettings) -> WorkerContainer:
+    core_engine = make_engine(str(settings.core_url), settings.statement_timeout_ms)
+    ops_engine = make_engine(str(settings.ops_url), settings.statement_timeout_ms)
+    core_sessions = session_factory(core_engine)
+    ops_sessions = session_factory(ops_engine)
+    ops_unit_of_work = UnitOfWork(ops_sessions)
+    core_banking_http = httpx.AsyncClient(
+        base_url=str(settings.core_banking_url), timeout=settings.core_banking_timeout_s
+    )
+    audit = AuditService()
+    ai_usage = AiUsageService(AiUsageRepository(ops_sessions))
+    # The worker calls only cases.move and conversations.reply. The other parts exist to build
+    # those services; the worker role cannot use them, so a call to one fails in the database.
+    policies = PoliciesService(
+        ops_unit_of_work,
+        ops_sessions,
+        RuleSetsRepository(ops_sessions),
+        DocumentsRepository(ops_sessions),
+        EmbeddingsService(None, "", ai_usage),
+        audit,
+    )
+    cases = CasesService(
+        CasesRepository(ops_sessions),
+        RunsRepository(ops_sessions),
+        RefundRequestViews(RefundRequestsRepository(ops_sessions), policies),
+        DecisionsRepository(ops_sessions),
+        ai_usage,
+    )
+    dispatcher = RefundDispatcher(
+        RefundsRepository(ops_sessions),
+        ops_unit_of_work,
+        CoreBankingClient(core_banking_http),
+        cases,
+        ConversationsService(ConversationsRepository(core_sessions), policies),
+        audit,
+    )
+    return WorkerContainer(
+        engines=(core_engine, ops_engine),
+        core_banking_http=core_banking_http,
+        dispatcher=dispatcher,
     )

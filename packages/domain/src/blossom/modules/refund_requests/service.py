@@ -61,7 +61,7 @@ def _reject_if_inconsistent(
 class RefundRequestsService:
     def __init__(
         self,
-        unit_of_work: UnitOfWork,
+        agent_unit_of_work: UnitOfWork,
         cases: CasesClient,
         repository: RefundRequestsRepository,
         views: RefundRequestViews,
@@ -70,7 +70,7 @@ class RefundRequestsService:
         checker: EvidenceChecker,
         refunded_fees: RefundedFeesClient,
     ) -> None:
-        self._unit_of_work = unit_of_work
+        self._agent_unit_of_work = agent_unit_of_work
         self._cases = cases
         self._repository = repository
         self._views = views
@@ -106,8 +106,9 @@ class RefundRequestsService:
         _reject_if_inconsistent(proposal, facts, evaluation)
         citations, citation_checks = await self._verified_citations(proposal.citations)
         evidence_check = await self._checker.check(facts, proposal)
-        async with self._unit_of_work.transaction() as session:
-            case = await self._cases.lock(session, proposal.case_id)
+        # The agent role writes the request: app_rw cannot insert one.
+        async with self._agent_unit_of_work.transaction() as session:
+            case = await self._cases.hold(session, proposal.case_id)
             if case is None or case.status in CLOSED_FOR_NEW_REQUESTS:
                 raise ProposalRejected("case_not_open_for_request")
             if await self._repository.has_approved(session, proposal.case_id):

@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import (
 from blossom.core.settings import DatabaseSettings
 
 
-def _engine(url: str, statement_timeout_ms: int) -> AsyncEngine:
+def make_engine(url: str, statement_timeout_ms: int) -> AsyncEngine:
     return create_async_engine(
         url,
         pool_pre_ping=True,
@@ -31,10 +31,10 @@ class Engines:
     @classmethod
     def from_settings(cls, db: DatabaseSettings) -> "Engines":
         return cls(
-            core_app=_engine(str(db.core_url), db.statement_timeout_ms),
-            core_agent=_engine(str(db.agent_core_url), db.statement_timeout_ms),
-            ops_app=_engine(str(db.ops_url), db.statement_timeout_ms),
-            ops_agent=_engine(str(db.agent_ops_url), db.statement_timeout_ms),
+            core_app=make_engine(str(db.core_url), db.statement_timeout_ms),
+            core_agent=make_engine(str(db.agent_core_url), db.statement_timeout_ms),
+            ops_app=make_engine(str(db.ops_url), db.statement_timeout_ms),
+            ops_agent=make_engine(str(db.agent_ops_url), db.statement_timeout_ms),
         )
 
     async def dispose(self) -> None:

@@ -109,6 +109,9 @@ class CasesService:
             ai_usage=await self._usage.summary_for_case(case_id),
         )
 
+    async def hold(self, session: AsyncSession, case_id: UUID) -> CaseRecord | None:
+        return await self._repository.hold(session, case_id)
+
     async def lock(self, session: AsyncSession, case_id: UUID) -> CaseRecord | None:
         return await self._repository.lock(session, case_id)
 

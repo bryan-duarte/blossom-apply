@@ -1,5 +1,5 @@
 {
-  "family": "blossom-refunds",
+  "family": "blossom-api",
   "networkMode": "awsvpc",
   "requiresCompatibilities": [
     "FARGATE"
@@ -8,6 +8,12 @@
   "memory": "1024",
   "executionRoleArn": "arn:aws:iam::<ACCOUNT_ID>:role/blossom-ecs-execution",
   "taskRoleArn": "arn:aws:iam::<ACCOUNT_ID>:role/blossom-ecs-task",
+  "tags": [
+    {
+      "key": "project",
+      "value": "blossom"
+    }
+  ],
   "containerDefinitions": [
     {
       "name": "blossom-api",
@@ -101,63 +107,6 @@
         "retries": 10,
         "startPeriod": 30
       }
-    },
-    {
-      "name": "blossom-worker",
-      "image": "<WORKER_IMAGE_URI>",
-      "essential": true,
-      "environment": [
-        {
-          "name": "LOG_LEVEL",
-          "value": "INFO"
-        },
-        {
-          "name": "AWS_REGION",
-          "value": "<REGION>"
-        },
-        {
-          "name": "CORE_BANKING_URL",
-          "value": "<CORE_BANKING_URL>"
-        }
-      ],
-      "secrets": [
-        {
-          "name": "CORE_DATABASE_URL",
-          "valueFrom": "arn:aws:secretsmanager:<REGION>:<ACCOUNT_ID>:secret:blossom-core-database-url"
-        },
-        {
-          "name": "OPS_DATABASE_URL",
-          "valueFrom": "arn:aws:secretsmanager:<REGION>:<ACCOUNT_ID>:secret:blossom-ops-database-url"
-        },
-        {
-          "name": "AGENT_CORE_DATABASE_URL",
-          "valueFrom": "arn:aws:secretsmanager:<REGION>:<ACCOUNT_ID>:secret:blossom-agent-core-database-url"
-        },
-        {
-          "name": "AGENT_OPS_DATABASE_URL",
-          "valueFrom": "arn:aws:secretsmanager:<REGION>:<ACCOUNT_ID>:secret:blossom-agent-ops-database-url"
-        },
-        {
-          "name": "AGENTS_DATABASE_URL",
-          "valueFrom": "arn:aws:secretsmanager:<REGION>:<ACCOUNT_ID>:secret:blossom-agents-database-url"
-        }
-      ],
-      "logConfiguration": {
-        "logDriver": "awslogs",
-        "options": {
-          "awslogs-group": "blossom-worker",
-          "awslogs-region": "<REGION>",
-          "awslogs-stream-prefix": "worker",
-          "mode": "non-blocking",
-          "max-buffer-size": "25m"
-        }
-      }
-    }
-  ],
-  "tags": [
-    {
-      "key": "project",
-      "value": "blossom"
     }
   ]
 }

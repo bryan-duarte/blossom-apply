@@ -2,7 +2,7 @@ from decimal import Decimal
 from typing import Any
 from uuid import UUID, uuid4
 
-from sqlalchemy import func, insert, select, text, update
+from sqlalchemy import func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from blossom.core.messages import message_for
@@ -29,8 +29,6 @@ from blossom.modules.refund_rules.contract import (
     RuleEvaluation,
     TransactionView,
 )
-
-AGENT_WRITER_ROLE = "agent_writer"
 
 
 def _check_rows(request_id: UUID, checks: list[CheckView]) -> list[dict[str, Any]]:
@@ -107,7 +105,6 @@ class RefundRequestsRepository:
     ) -> UUID:
         request_id = uuid4()
         is_refund = proposal.recommendation is Recommendation.REFUND
-        await session.execute(text(f"SET LOCAL ROLE {AGENT_WRITER_ROLE}"))
         await session.execute(
             insert(RefundRequest).values(
                 id=request_id,

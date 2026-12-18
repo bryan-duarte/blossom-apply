@@ -75,7 +75,9 @@ class DecisionsService:
             claim = await self._idempotency.claim(session, actor.principal, key, body_hash)
             if claim.stored is not None:
                 return DecisionResult.model_validate(claim.stored.body)
-            # Case first, then request: the same lock order as the request creation of the agent.
+            # Case first, then request: the same order as the request creation of the agent,
+            # which holds the same case lock.
+            await self._cases.hold(session, case_id)
             if await self._cases.lock(session, case_id) is None:
                 raise NotFound("case_not_found")
             request = await self._requests.lock_latest(session, case_id)

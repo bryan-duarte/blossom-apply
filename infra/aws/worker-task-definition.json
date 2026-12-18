@@ -1,0 +1,54 @@
+{
+  "family": "blossom-worker",
+  "networkMode": "awsvpc",
+  "requiresCompatibilities": [
+    "FARGATE"
+  ],
+  "cpu": "256",
+  "memory": "512",
+  "executionRoleArn": "arn:aws:iam::<ACCOUNT_ID>:role/blossom-ecs-execution",
+  "taskRoleArn": "arn:aws:iam::<ACCOUNT_ID>:role/blossom-ecs-worker-task",
+  "tags": [
+    {
+      "key": "project",
+      "value": "blossom"
+    }
+  ],
+  "containerDefinitions": [
+    {
+      "name": "blossom-worker",
+      "image": "<WORKER_IMAGE_URI>",
+      "essential": true,
+      "environment": [
+        {
+          "name": "LOG_LEVEL",
+          "value": "INFO"
+        },
+        {
+          "name": "CORE_BANKING_URL",
+          "value": "<CORE_BANKING_URL>"
+        }
+      ],
+      "secrets": [
+        {
+          "name": "WORKER_CORE_DATABASE_URL",
+          "valueFrom": "arn:aws:secretsmanager:<REGION>:<ACCOUNT_ID>:secret:blossom-worker-core-database-url"
+        },
+        {
+          "name": "WORKER_OPS_DATABASE_URL",
+          "valueFrom": "arn:aws:secretsmanager:<REGION>:<ACCOUNT_ID>:secret:blossom-worker-ops-database-url"
+        }
+      ],
+      "logConfiguration": {
+        "logDriver": "awslogs",
+        "options": {
+          "awslogs-group": "blossom-worker",
+          "awslogs-region": "<REGION>",
+          "awslogs-stream-prefix": "worker",
+          "mode": "non-blocking",
+          "max-buffer-size": "25m"
+        }
+      }
+    }
+  ]
+}

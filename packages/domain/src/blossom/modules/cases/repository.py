@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from sqlalchemy import case, func, or_, select, update
+from sqlalchemy import case, func, or_, select, text, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -91,6 +91,16 @@ class CasesRepository:
         async with self._sessions() as session:
             row = await session.scalar(select(Case).where(Case.id == case_id, is_in_review_scope))
             return _record(row) if row else None
+
+    async def hold(self, session: AsyncSession, case_id: UUID) -> CaseRecord | None:
+        """Serialize work on one case until the transaction ends, without a row lock: a row
+        lock needs UPDATE rights, which the agent role does not have."""
+        await session.execute(
+            text("SELECT pg_advisory_xact_lock(hashtextextended(:case_id, 0))"),
+            {"case_id": str(case_id)},
+        )
+        row = await session.scalar(select(Case).where(Case.id == case_id))
+        return _record(row) if row else None
 
     async def lock(self, session: AsyncSession, case_id: UUID) -> CaseRecord | None:
         row = await session.scalar(select(Case).where(Case.id == case_id).with_for_update())

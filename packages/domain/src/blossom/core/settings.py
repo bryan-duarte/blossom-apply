@@ -91,6 +91,19 @@ class DemoSettings(BaseSettings):
     session_hours: int = Field(12, alias="DEMO_SESSION_HOURS", gt=0, le=168)
 
 
+class WorkerSettings(BaseSettings):
+    """The refund worker logs in as refund_worker and needs no other database or key."""
+
+    model_config = ENV_CONFIG
+
+    core_url: PostgresDsn = Field(alias="WORKER_CORE_DATABASE_URL")
+    ops_url: PostgresDsn = Field(alias="WORKER_OPS_DATABASE_URL")
+    statement_timeout_ms: int = Field(5000, alias="DB_STATEMENT_TIMEOUT_MS", gt=0)
+    core_banking_url: HttpUrl = HttpUrl("http://core-banking-mock:8100")
+    core_banking_timeout_s: float = Field(5.0, gt=0)
+    log_level: str = "INFO"
+
+
 class MigrationSettings(BaseSettings):
     model_config = ENV_CONFIG
 
@@ -98,6 +111,7 @@ class MigrationSettings(BaseSettings):
     app_db_password: SecretStr
     agent_ro_db_password: SecretStr
     agent_writer_db_password: SecretStr
+    refund_worker_db_password: SecretStr
     core_mock_db_password: SecretStr
 
 

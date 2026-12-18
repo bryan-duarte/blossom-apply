@@ -12,8 +12,8 @@ OPS_DATABASE = "blossom_ops"
 AGENTS_DATABASE = "blossom_agents"
 
 CONNECT_RIGHTS = {
-    CORE_DATABASE: ("app_rw", "agent_ro", "core_mock"),
-    OPS_DATABASE: ("app_rw", "agent_writer"),
+    CORE_DATABASE: ("app_rw", "agent_ro", "core_mock", "refund_worker"),
+    OPS_DATABASE: ("app_rw", "agent_writer", "refund_worker"),
     AGENTS_DATABASE: ("app_rw",),
 }
 
@@ -23,6 +23,7 @@ def _role_passwords(settings: MigrationSettings) -> dict[str, SecretStr]:
         "app_rw": settings.app_db_password,
         "agent_ro": settings.agent_ro_db_password,
         "agent_writer": settings.agent_writer_db_password,
+        "refund_worker": settings.refund_worker_db_password,
         "core_mock": settings.core_mock_db_password,
     }
 
