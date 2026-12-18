@@ -373,7 +373,7 @@ export interface components {
          * AiStep
          * @enum {string}
          */
-        AiStep: "input_check" | "screening" | "investigation" | "policy_research" | "policy_search" | "evidence_check" | "question_check";
+        AiStep: "input_check" | "screening" | "investigation" | "policy_research" | "policy_search" | "evidence_check" | "question_check" | "eval_drafting";
         /** AiUsageLine */
         AiUsageLine: {
             step: components["schemas"]["AiStep"];
@@ -555,6 +555,11 @@ export interface components {
             reason_code?: components["schemas"]["RejectReason"] | null;
             /** Note */
             note?: string | null;
+            /**
+             * Eval Note
+             * @description What the agent should have done. It turns the decision into an eval case.
+             */
+            eval_note?: string | null;
             /**
              * Acknowledged Rule Change
              * @default false
