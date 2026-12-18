@@ -21,6 +21,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Sign In */
+        post: operations["sign_in_session_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/member/conversations": {
         parameters: {
             query?: never;
@@ -525,6 +542,16 @@ export interface components {
              */
             created_at: string;
         };
+        /** DemoSession */
+        DemoSession: {
+            /** Token */
+            token: string;
+            /**
+             * Expires At
+             * @description When the session ends, in Unix seconds.
+             */
+            expires_at: number;
+        };
         /**
          * DocumentStatus
          * @enum {string}
@@ -859,6 +886,13 @@ export interface components {
             /** Personal Data Masked */
             personal_data_masked: string[];
         };
+        /** SignInCommand */
+        SignInCommand: {
+            /** Email */
+            email: string;
+            /** Password */
+            password: string;
+        };
         /** StaffMember */
         StaffMember: {
             /** Id */
@@ -956,6 +990,39 @@ export interface operations {
                     "application/json": {
                         [key: string]: string;
                     };
+                };
+            };
+        };
+    };
+    sign_in_session_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SignInCommand"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DemoSession"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

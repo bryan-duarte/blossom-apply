@@ -8,6 +8,7 @@ import { useDraft } from '../shared/test-mode/draft-context'
 import { Avatar } from '../shared/ui/Avatar'
 import { Icon } from '../shared/ui/Icon'
 import { Logo } from '../shared/ui/Logo'
+import { SignOutButton } from '../shared/ui/SignOutButton'
 import { accountQuery, conversationsQuery } from './api'
 import { AskContext } from './ask'
 import { Composer } from './Composer'
@@ -91,7 +92,7 @@ function MemberNav() {
       </div>
       <div className="mt-auto hidden items-center gap-3 rounded-2xl bg-clay/60 p-3 lg:flex">
         <Avatar name={ACTORS.member.name} />
-        <span className="min-w-0">
+        <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-semibold">{ACTORS.member.name}</span>
           <span className="flex items-center gap-1 text-[13px] text-steel">
             <Icon name="card" size={13} />
@@ -100,7 +101,9 @@ function MemberNav() {
               : t('actor.member')}
           </span>
         </span>
+        <SignOutButton className="ml-auto" />
       </div>
+      <SignOutButton className="sticky right-0 ml-auto self-center bg-white lg:hidden" />
     </nav>
   )
 }

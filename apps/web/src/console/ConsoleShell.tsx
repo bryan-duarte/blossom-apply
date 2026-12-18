@@ -11,6 +11,7 @@ import { Avatar } from '../shared/ui/Avatar'
 import { ErrorNotice } from '../shared/ui/ErrorNotice'
 import { Icon, type IconName } from '../shared/ui/Icon'
 import { Logo } from '../shared/ui/Logo'
+import { SignOutButton } from '../shared/ui/SignOutButton'
 
 const VIEW_ICONS: Record<QueueView, IconName> = {
   open: 'inbox',
@@ -102,14 +103,16 @@ function Sidebar({ me }: { me: StaffMember }) {
       )}
       <div className="mt-auto hidden items-center gap-3 rounded-2xl bg-clay/60 p-3 lg:flex">
         <Avatar name={me.name} />
-        <span className="min-w-0">
+        <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-semibold">{me.name}</span>
           <span className="flex items-center gap-1 text-[13px] text-steel">
             <Icon name={isAdmin(me) ? 'shieldCheck' : 'userCheck'} size={13} />
             {t(`role.${me.role}`)}
           </span>
         </span>
+        <SignOutButton className="ml-auto" />
       </div>
+      <SignOutButton className="sticky right-0 ml-auto self-center bg-white lg:hidden" />
     </nav>
   )
 }

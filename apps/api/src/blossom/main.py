@@ -2,18 +2,18 @@ import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
 
-from blossom.api import cases, decisions, health, member, policies, runs, staff
+from blossom.api import cases, decisions, health, member, policies, runs, session, staff
 from blossom.api.errors import install_error_handlers
 from blossom.api.rate_limit import limiter, too_many_requests
 from blossom.api.request_context import RequestContextMiddleware
 from blossom.container import Container, build_container
 from blossom.core.logging import configure_logging, get_logger
-from blossom.core.settings import get_settings
+from blossom.core.settings import get_demo_settings, get_settings
 
 REAPER_INTERVAL_S = 30
 
@@ -47,6 +47,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 def create_app() -> FastAPI:
     settings = get_settings()
+    get_demo_settings()  # Stop at start when the demo sign-in is not set up.
     configure_logging(settings.log_level)
     app = FastAPI(title="Blossom refund review", lifespan=lifespan)
     app.state.limiter = limiter
@@ -62,12 +63,17 @@ def create_app() -> FastAPI:
     install_error_handlers(app)
     app.add_exception_handler(RateLimitExceeded, too_many_requests)
     app.include_router(health.router)
-    app.include_router(member.router)
-    app.include_router(cases.router)
-    app.include_router(policies.router)
-    app.include_router(runs.router)
-    app.include_router(decisions.router)
-    app.include_router(staff.router)
+    app.include_router(session.router)
+    signed_in = [Depends(session.require_demo_session)]
+    for router in (
+        member.router,
+        cases.router,
+        policies.router,
+        runs.router,
+        decisions.router,
+        staff.router,
+    ):
+        app.include_router(router, dependencies=signed_in)
     return app
 
 

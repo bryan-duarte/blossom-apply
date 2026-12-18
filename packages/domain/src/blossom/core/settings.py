@@ -79,6 +79,16 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
 
 
+class DemoSettings(BaseSettings):
+    """The one shared sign-in of the demo. Only the API reads it."""
+
+    model_config = ENV_CONFIG
+
+    email: str = Field(alias="DEMO_EMAIL", min_length=3)
+    password: SecretStr = Field(alias="DEMO_PASSWORD")
+    session_hours: int = Field(12, alias="DEMO_SESSION_HOURS", gt=0, le=168)
+
+
 class MigrationSettings(BaseSettings):
     model_config = ENV_CONFIG
 
@@ -92,3 +102,8 @@ class MigrationSettings(BaseSettings):
 @lru_cache
 def get_settings() -> Settings:
     return Settings()
+
+
+@lru_cache
+def get_demo_settings() -> DemoSettings:
+    return DemoSettings()

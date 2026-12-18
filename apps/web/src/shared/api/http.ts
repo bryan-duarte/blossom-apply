@@ -1,4 +1,5 @@
 import { currentActor } from '../actor/store'
+import { clearSession, sessionToken, SIGN_IN_PATH } from '../session/store'
 import { t } from '../i18n/t'
 
 export const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:8000'
@@ -20,12 +21,20 @@ type ErrorBody = { code?: string; message?: string }
 
 function actorHeaders(): Record<string, string> {
   const actor = currentActor()
-  return { 'X-Actor-Role': actor.role, 'X-Actor-Id': actor.id }
+  const headers: Record<string, string> = { 'X-Actor-Role': actor.role, 'X-Actor-Id': actor.id }
+  const token = sessionToken()
+  if (token) headers.Authorization = `Bearer ${token}`
+  return headers
 }
 
 async function parse<T>(response: Response): Promise<T> {
   if (response.ok) return (await response.json()) as T
   const error = (await response.json().catch(() => null)) as ErrorBody | null
+  // The demo session ended: send the person back to the sign-in page.
+  if (error?.code === 'demo_session_required') {
+    clearSession()
+    window.location.assign(SIGN_IN_PATH)
+  }
   throw new ApiError(
     response.status,
     error?.code ?? 'unexpected',

@@ -35,6 +35,14 @@
       ],
       "secrets": [
         {
+          "name": "DEMO_EMAIL",
+          "valueFrom": "arn:aws:secretsmanager:<REGION>:<ACCOUNT_ID>:secret:blossom-demo-email"
+        },
+        {
+          "name": "DEMO_PASSWORD",
+          "valueFrom": "arn:aws:secretsmanager:<REGION>:<ACCOUNT_ID>:secret:blossom-demo-password"
+        },
+        {
           "name": "ANTHROPIC_API_KEY",
           "valueFrom": "arn:aws:secretsmanager:<REGION>:<ACCOUNT_ID>:secret:blossom-anthropic-api-key"
         },
