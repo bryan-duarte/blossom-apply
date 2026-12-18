@@ -21,6 +21,7 @@ from blossom.core.db.engines import UnitOfWork
 from blossom.core.errors import Conflict
 from blossom.core.logging import get_logger
 from blossom.core.messages import message_for
+from blossom.core.observability import bind_run
 from blossom.modules.investigation.events import to_events
 from blossom.modules.investigation.outcomes import RunOutcomes
 from blossom.modules.investigation.runs import RunsRepository
@@ -68,6 +69,7 @@ class AgentRunner:
         self._run_timeout_s = run_timeout_s
 
     async def run(self, run: RunRecord, prompt: str) -> None:
+        bind_run(run.id, run.case_id)
         await self._runs.mark_running(run.id)
         await self._events.append(
             run.id, NewRunEvent(type=RunEventType.RUN_STARTED, title="Started working on the case")

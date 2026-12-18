@@ -19,4 +19,4 @@ RUN uv sync --frozen --no-dev --package blossom-api
 
 USER app
 EXPOSE 8000
-CMD ["uvicorn", "blossom.main:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["uvicorn", "blossom.main:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]
