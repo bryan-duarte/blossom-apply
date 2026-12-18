@@ -43,6 +43,10 @@
           "valueFrom": "arn:aws:secretsmanager:<REGION>:<ACCOUNT_ID>:secret:blossom-demo-password"
         },
         {
+          "name": "SESSION_SECRET",
+          "valueFrom": "arn:aws:secretsmanager:<REGION>:<ACCOUNT_ID>:secret:blossom-session-secret"
+        },
+        {
           "name": "ANTHROPIC_API_KEY",
           "valueFrom": "arn:aws:secretsmanager:<REGION>:<ACCOUNT_ID>:secret:blossom-anthropic-api-key"
         },

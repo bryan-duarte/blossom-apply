@@ -10,7 +10,7 @@ The API and the worker write JSON log lines and CloudWatch Embedded Metric Forma
 ## Before you apply
 
 1. Replace each placeholder: `<ACCOUNT_ID>`, `<REGION>`, `<API_IMAGE_URI>`, `<WORKER_IMAGE_URI>` and `<CORE_BANKING_URL>`.
-2. Make the `blossom-*` secrets in Secrets Manager. The task reads `DEMO_EMAIL`, `DEMO_PASSWORD`, `ANTHROPIC_API_KEY`, `OPENROUTER_API_KEY` and the database URLs from them. The API does not start without the demo email and password. Do not put a secret value in these files.
+2. Make the `blossom-*` secrets in Secrets Manager. The task reads `DEMO_EMAIL`, `DEMO_PASSWORD` (16 or more characters), `SESSION_SECRET` (32 or more random characters), `ANTHROPIC_API_KEY`, `OPENROUTER_API_KEY` and the database URLs from them. The API does not start without the demo email, password and session secret. Do not put a secret value in these files.
 3. Make the two IAM roles, `blossom-ecs-execution` and `blossom-ecs-task`. Tag them `project=blossom`.
 
 The execution role needs these permissions:

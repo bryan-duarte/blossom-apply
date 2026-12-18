@@ -85,7 +85,9 @@ class DemoSettings(BaseSettings):
     model_config = ENV_CONFIG
 
     email: str = Field(alias="DEMO_EMAIL", min_length=3)
-    password: SecretStr = Field(alias="DEMO_PASSWORD")
+    password: SecretStr = Field(alias="DEMO_PASSWORD", min_length=16)
+    # A random key of its own: a leaked token must not let anyone test password guesses.
+    session_secret: SecretStr = Field(alias="SESSION_SECRET", min_length=32)
     session_hours: int = Field(12, alias="DEMO_SESSION_HOURS", gt=0, le=168)
 
 

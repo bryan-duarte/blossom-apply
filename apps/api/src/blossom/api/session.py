@@ -36,9 +36,11 @@ def _same(given: str, expected: str) -> bool:
 
 
 def _signature(expires_at: int, settings: DemoSettings) -> str:
-    # The key comes from the password, so a new password ends every open session.
-    password = settings.password.get_secret_value().encode()
-    key = hashlib.sha256(b"blossom-demo-session:" + password).digest()
+    # The random secret signs; the password digest is mixed in, so a new password still ends
+    # every open session. Without the secret, a token tells nothing about the password.
+    secret = settings.session_secret.get_secret_value().encode()
+    password_digest = hashlib.sha256(settings.password.get_secret_value().encode()).digest()
+    key = hmac.new(secret, b"blossom-demo-session:" + password_digest, hashlib.sha256).digest()
     return hmac.new(key, str(expires_at).encode(), hashlib.sha256).hexdigest()
 
 
