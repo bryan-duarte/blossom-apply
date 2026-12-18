@@ -8,6 +8,8 @@ from blossom.modules.policies.contract import DocumentType
 from blossom.modules.policies.errors import DocumentRejected, DocumentUnreadable
 
 MAX_DOCUMENT_BYTES = 2 * 1024 * 1024
+MAX_PDF_PAGES = 100
+PDF_MAGIC = b"%PDF-"
 MAX_TITLE_CHARS = 200
 TYPE_BY_SUFFIX = {".md": DocumentType.MARKDOWN, ".txt": DocumentType.TEXT, ".pdf": DocumentType.PDF}
 
@@ -19,11 +21,14 @@ def document_type(filename: str) -> DocumentType:
     return file_type
 
 
-def check_size(content: bytes) -> None:
+def check_content(content: bytes, file_type: DocumentType) -> None:
     if not content:
         raise DocumentRejected("document_empty")
     if len(content) > MAX_DOCUMENT_BYTES:
         raise DocumentRejected("document_too_large")
+    # The name says PDF; the bytes must say so too before pypdf reads them.
+    if file_type is DocumentType.PDF and not content.startswith(PDF_MAGIC):
+        raise DocumentRejected("document_not_pdf")
 
 
 def document_title(filename: str) -> str:
@@ -43,6 +48,8 @@ def extract_text(content: bytes, file_type: DocumentType) -> str:
 def _pdf_text(content: bytes) -> str:
     try:
         reader = PdfReader(BytesIO(content))
+        if len(reader.pages) > MAX_PDF_PAGES:
+            raise DocumentUnreadable("pdf_too_many_pages")
         pages = [page.extract_text() or "" for page in reader.pages]
     except PdfReadError as exc:
         raise DocumentUnreadable("pdf_not_readable") from exc

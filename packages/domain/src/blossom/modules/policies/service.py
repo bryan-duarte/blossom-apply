@@ -1,3 +1,4 @@
+import asyncio
 from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -22,7 +23,7 @@ from blossom.modules.policies.documents import DocumentsRepository
 from blossom.modules.policies.embeddings import EmbeddingsService
 from blossom.modules.policies.errors import DocumentUnreadable, EmbeddingsUnavailable
 from blossom.modules.policies.extract import (
-    check_size,
+    check_content,
     document_title,
     document_type,
     extract_text,
@@ -33,6 +34,7 @@ from blossom.modules.policies.search import chunks_by_id, search_chunks
 logger = get_logger(__name__)
 
 DEFAULT_SEARCH_RESULTS = 5
+EXTRACT_TIMEOUT_S = 20
 
 
 class PoliciesService:
@@ -78,7 +80,7 @@ class PoliciesService:
 
     async def add_document(self, actor: Actor, filename: str, content: bytes) -> PolicyDocumentView:
         file_type = document_type(filename)
-        check_size(content)
+        check_content(content, file_type)
         document_id = await self._documents.create(document_title(filename), file_type, actor.id)
         document = await self._documents.find(document_id)
         assert document is not None
@@ -95,10 +97,18 @@ class PoliciesService:
         document = await self._documents.find(document_id)
         if document is None:
             return
+        # pypdf and the chunker are CPU work: run them off the event loop, so a large or
+        # crafted file cannot stop the requests, event streams and run heartbeats.
         try:
-            sections = split_into_sections(extract_text(content, file_type), document.title)
+            text = await asyncio.wait_for(
+                asyncio.to_thread(extract_text, content, file_type), timeout=EXTRACT_TIMEOUT_S
+            )
+            sections = await asyncio.to_thread(split_into_sections, text, document.title)
         except DocumentUnreadable as exc:
             await self._documents.mark_failed(document_id, str(exc))
+            return
+        except TimeoutError:
+            await self._documents.mark_failed(document_id, "document_extract_timed_out")
             return
         if not sections:
             await self._documents.mark_failed(document_id, "document_has_no_text")

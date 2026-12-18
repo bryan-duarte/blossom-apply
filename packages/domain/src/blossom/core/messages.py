@@ -16,6 +16,7 @@ CATALOG: dict[Language, dict[str, str]] = {
         "document_type_not_supported": "Please add a Markdown, text or PDF file.",
         "document_too_large": "This file is too large. Please add a file of 2 MB or less.",
         "document_empty": "This file is empty. Please add a file with text.",
+        "document_not_pdf": "This file is not a PDF. Please add a real PDF file.",
         "fee_not_found": "We could not find a Courtesy Pay fee in the 30 days before the message.",
         "fee_ambiguous": "Fees posted on more than one day. Please check which one is meant.",
         "deposit_did_not_cover": "No deposit arrived that day to cover the payment.",
