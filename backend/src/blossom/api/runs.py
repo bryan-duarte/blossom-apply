@@ -9,9 +9,11 @@ from blossom.api.actor import StaffActor, require_staff_stream
 from blossom.api.deps import container_of
 from blossom.api.rate_limit import SENSITIVE_RATE, limiter
 from blossom.container import Container
-from blossom.contracts.runs import RunAccepted
+from blossom.contracts.runs import AgentExchange, AgentQuestion, RunAccepted
 
 router = APIRouter(tags=["runs"])
+
+FOLLOW_UP_RATE = "20/minute"
 
 AppContainer = Annotated[Container, Depends(container_of)]
 
@@ -36,3 +38,22 @@ async def run_case(
     request: Request, case_id: UUID, actor: StaffActor, container: AppContainer
 ) -> RunAccepted:
     return await container.investigation.start_run(case_id, actor_id=actor.id)
+
+
+@router.post("/cases/{case_id}/agent-messages", status_code=202)
+@limiter.limit(FOLLOW_UP_RATE)
+async def ask_agent(
+    request: Request,
+    case_id: UUID,
+    question: AgentQuestion,
+    actor: StaffActor,
+    container: AppContainer,
+) -> RunAccepted:
+    return await container.investigation.send_message(case_id, question.text, actor_id=actor.id)
+
+
+@router.get("/cases/{case_id}/agent-messages")
+async def list_agent_messages(
+    case_id: UUID, _: StaffActor, container: AppContainer
+) -> list[AgentExchange]:
+    return await container.investigation.exchanges(case_id)

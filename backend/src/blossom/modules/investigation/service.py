@@ -2,13 +2,20 @@ import asyncio
 from uuid import UUID
 
 from blossom.clients.cases import CasesClient
+from blossom.clients.run_events import RunEventsClient
 from blossom.contracts.cases import CaseStatus
-from blossom.contracts.runs import RunAccepted, RunKind, RunRecord
+from blossom.contracts.runs import (
+    AgentExchange,
+    RunAccepted,
+    RunEventType,
+    RunKind,
+    RunRecord,
+)
 from blossom.core.db.engines import UnitOfWork
 from blossom.core.errors import Conflict
 from blossom.core.logging import get_logger
 from blossom.modules.investigation.errors import RunAlreadyActive
-from blossom.modules.investigation.prompts import INVESTIGATION_REQUEST
+from blossom.modules.investigation.prompts import FOLLOW_UP_PREFIX, INVESTIGATION_REQUEST
 from blossom.modules.investigation.runner import AgentRunner
 from blossom.modules.investigation.runs import RunsRepository
 
@@ -24,17 +31,43 @@ class InvestigationService:
         runs: RunsRepository,
         cases: CasesClient,
         runner: AgentRunner,
+        events: RunEventsClient,
     ) -> None:
         self._unit_of_work = unit_of_work
         self._runs = runs
         self._cases = cases
         self._runner = runner
+        self._events = events
         self._active_tasks: set[asyncio.Task[None]] = set()
 
     async def start_run(self, case_id: UUID, actor_id: str) -> RunAccepted:
         run = await self._open_run(case_id, RunKind.INVESTIGATION, actor_id, question=None)
         self._launch(run, INVESTIGATION_REQUEST)
         return RunAccepted(run_id=run.id, status=run.status)
+
+    async def send_message(self, case_id: UUID, question: str, actor_id: str) -> RunAccepted:
+        run = await self._open_run(case_id, RunKind.FOLLOW_UP, actor_id, question=question)
+        self._launch(run, f"{FOLLOW_UP_PREFIX}{question}")
+        return RunAccepted(run_id=run.id, status=run.status)
+
+    async def exchanges(self, case_id: UUID) -> list[AgentExchange]:
+        exchanges: list[AgentExchange] = []
+        for run in await self._runs.follow_ups(case_id):
+            answers = [
+                str(event.payload.get("text", ""))
+                for event in await self._events.history(run.id)
+                if event.type is RunEventType.AGENT_MESSAGE
+            ]
+            exchanges.append(
+                AgentExchange(
+                    run_id=run.id,
+                    question=run.question or "",
+                    answer=answers[-1] if answers else None,
+                    status=run.status,
+                    asked_at=run.created_at,
+                )
+            )
+        return exchanges
 
     def _launch(self, run: RunRecord, prompt: str) -> None:
         task = asyncio.create_task(self._runner.run(run, prompt))
@@ -59,6 +92,7 @@ class InvestigationService:
             run = await self._runs.create(session, case_id, kind, actor_id, question)
             if run is None:
                 raise RunAlreadyActive(await self._runs.active_run_id(case_id))
-            await self._cases.move(session, case_id, CaseStatus.INVESTIGATING)
+            if kind is RunKind.INVESTIGATION:
+                await self._cases.move(session, case_id, CaseStatus.INVESTIGATING)
         logger.info("run_queued", extra={"run_id": str(run.id), "kind": kind})
         return run

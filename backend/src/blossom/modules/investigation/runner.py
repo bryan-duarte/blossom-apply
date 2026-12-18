@@ -139,13 +139,12 @@ class AgentRunner:
         )
 
     async def _finish(self, run: RunRecord, outcome: RunOutcome) -> bool:
-        target = _case_target(run, outcome)
         try:
             async with self._unit_of_work.transaction() as session:
                 finished = await self._runs.finish(
                     session, run.id, outcome.status, outcome.reason_code
                 )
-                if finished and target is not None:
+                for target in _case_targets(run, outcome) if finished else []:
                     await self._cases.move(session, run.case_id, target, outcome.reason_code)
         except Conflict:
             logger.warning("case_not_moved_after_run", extra={"run_id": str(run.id)})
@@ -154,9 +153,12 @@ class AgentRunner:
         return finished
 
 
-def _case_target(run: RunRecord, outcome: RunOutcome) -> CaseStatus | None:
+def _case_targets(run: RunRecord, outcome: RunOutcome) -> list[CaseStatus]:
+    is_follow_up = run.kind is RunKind.FOLLOW_UP
+    if outcome.refund_request_id is not None and is_follow_up:
+        return [CaseStatus.INVESTIGATING, CaseStatus.AWAITING_DECISION]
     if outcome.refund_request_id is not None:
-        return CaseStatus.AWAITING_DECISION
-    if run.kind is RunKind.FOLLOW_UP:
-        return None
-    return CaseStatus.MANUAL_REVIEW
+        return [CaseStatus.AWAITING_DECISION]
+    if is_follow_up:
+        return []
+    return [CaseStatus.MANUAL_REVIEW]

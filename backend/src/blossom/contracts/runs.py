@@ -3,7 +3,7 @@ from enum import StrEnum
 from typing import Any
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class RunEventType(StrEnum):
@@ -86,3 +86,22 @@ class RunOutcome(BaseModel):
     status: RunStatus
     reason_code: str | None = None
     refund_request_id: UUID | None = None
+
+
+QUESTION_MAX_CHARS = 500
+
+
+class AgentQuestion(BaseModel):
+    model_config = ConfigDict(frozen=True, str_strip_whitespace=True)
+
+    text: str = Field(min_length=1, max_length=QUESTION_MAX_CHARS)
+
+
+class AgentExchange(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    run_id: UUID
+    question: str
+    answer: str | None
+    status: RunStatus
+    asked_at: datetime

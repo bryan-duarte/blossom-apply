@@ -18,6 +18,7 @@ from blossom.modules.investigation.models import AgentRun
 
 LEASE = timedelta(seconds=60)
 HEARTBEAT_S = 15
+FOLLOW_UP_HISTORY_LIMIT = 50
 ACTIVE_STATUS_VALUES = [status.value for status in ACTIVE_RUN_STATUSES]
 
 
@@ -134,3 +135,13 @@ class RunsRepository:
                 .where(AgentRun.id == run_id, AgentRun.status.in_(ACTIVE_STATUS_VALUES))
                 .values(**values)
             )
+
+    async def follow_ups(self, case_id: UUID) -> list[RunRecord]:
+        async with self._sessions() as session:
+            rows = await session.scalars(
+                select(AgentRun)
+                .where(AgentRun.case_id == case_id, AgentRun.kind == RunKind.FOLLOW_UP)
+                .order_by(AgentRun.created_at)
+                .limit(FOLLOW_UP_HISTORY_LIMIT)
+            )
+            return [_record(row) for row in rows]

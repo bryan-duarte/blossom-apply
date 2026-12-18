@@ -93,6 +93,7 @@ class RefundRequestsService:
         _reject_if_inconsistent(proposal, facts, evaluation)
         citations, citation_checks = await self._verified_citations(proposal.citations)
         evidence_check = await self._checker.check(facts, proposal)
+        await self._repository.supersede_open(proposal.case_id)
         request_id = await self._repository.insert(
             proposal,
             facts,
