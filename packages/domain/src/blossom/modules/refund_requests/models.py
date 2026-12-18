@@ -4,7 +4,7 @@ from typing import Any
 from uuid import UUID
 
 from sqlalchemy import BigInteger, DateTime, ForeignKey, Identity, Numeric, String, Text, func, text
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.dialects.postgresql import UUID as PostgresUUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -24,6 +24,7 @@ class RefundRequest(OpsBase):
     recommendation: Mapped[str] = mapped_column(String(16))
     amount: Mapped[Decimal] = mapped_column(MONEY)
     sub_account_id: Mapped[int | None]
+    fee_transaction_ids: Mapped[list[int]] = mapped_column(ARRAY(BigInteger))
     rules_version: Mapped[int]
     verdict: Mapped[str] = mapped_column(String(16))
     requires_supervisor: Mapped[bool]

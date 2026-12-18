@@ -55,6 +55,7 @@ CATALOG: dict[Language, dict[str, str]] = {
         "handoff_member_unclear": "The request of the member is not clear. Please review it.",
         "handoff_other": "The assistant asks you to review this case.",
         "already_decided": "Someone already decided this case.",
+        "fee_already_refunded": "This fee was already paid back in another case.",
         "request_changed": "This request changed. Please review the new version.",
         "rules_changed_acknowledge": "The rules changed after this check. Please confirm to go on.",
         "refund_request_not_found": "This case has no request to decide yet.",

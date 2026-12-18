@@ -133,6 +133,7 @@ async def build_container(settings: Settings) -> Container:
     )
     conversations = ConversationsService(ConversationsRepository(core_sessions), policies)
     refund_requests_repository = RefundRequestsRepository(ops_sessions)
+    refunds_repository = RefundsRepository(ops_sessions)
     refund_request_views = RefundRequestViews(refund_requests_repository, policies)
     decisions_repository = DecisionsRepository(ops_sessions)
     cases = CasesService(
@@ -154,6 +155,7 @@ async def build_container(settings: Settings) -> Container:
         refund_rules,
         policies,
         EvidenceChecker(typed_decisions, ai_usage),
+        refunds_repository,
     )
     run_outcomes = RunOutcomes()
     tools = InvestigationTools(
@@ -183,7 +185,7 @@ async def build_container(settings: Settings) -> Container:
         cases,
         audit,
         decisions_repository,
-        RefundsRepository(ops_sessions),
+        refunds_repository,
     )
     return Container(
         settings=settings,

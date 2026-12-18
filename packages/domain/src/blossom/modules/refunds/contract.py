@@ -41,6 +41,7 @@ class RefundOrder(BaseModel):
     case_id: UUID
     refund_request_id: UUID
     sub_account_id: int
+    fee_transaction_ids: list[int]
     amount: Decimal
     final_reply: str
 

@@ -16,7 +16,11 @@ from blossom.modules.decisions.contract import (
     DecisionStep,
     DecisionView,
 )
-from blossom.modules.decisions.errors import RequestChanged, RuleChangeNotAcknowledged
+from blossom.modules.decisions.errors import (
+    FeeAlreadyRefunded,
+    RequestChanged,
+    RuleChangeNotAcknowledged,
+)
 from blossom.modules.decisions.policy import next_step
 from blossom.modules.decisions.repository import DecisionsRepository
 from blossom.modules.idempotency.client import IdempotencyClient
@@ -122,16 +126,19 @@ class DecisionsService:
         attention = REJECTED_BY_STAFF if command.action is DecisionAction.REJECT else None
         case = await self._cases.move(session, request.case_id, step.case_status, attention)
         if step.creates_refund and request.sub_account_id is not None:
-            await self._outbox.enqueue_refund(
+            fees_claimed = await self._outbox.enqueue_refund(
                 session,
                 RefundOrder(
                     case_id=request.case_id,
                     refund_request_id=request.id,
                     sub_account_id=request.sub_account_id,
+                    fee_transaction_ids=request.fee_transaction_ids,
                     amount=request.amount,
                     final_reply=command.final_reply,
                 ),
             )
+            if not fees_claimed:
+                raise FeeAlreadyRefunded()
         if step.sends_reply:
             await self._outbox.enqueue_reply(
                 session,

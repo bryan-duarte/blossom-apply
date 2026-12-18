@@ -19,6 +19,7 @@ from blossom.modules.refund_requests.repository import RefundRequestsRepository
 from blossom.modules.refund_requests.views import RefundRequestViews
 from blossom.modules.refund_rules.client import RefundRulesClient
 from blossom.modules.refund_rules.contract import RefundFacts, RuleEffect, RuleEvaluation
+from blossom.modules.refunds.client import RefundedFeesClient
 
 logger = get_logger(__name__)
 
@@ -66,6 +67,7 @@ class RefundRequestsService:
         rules: RefundRulesClient,
         policies: PoliciesClient,
         checker: EvidenceChecker,
+        refunded_fees: RefundedFeesClient,
     ) -> None:
         self._unit_of_work = unit_of_work
         self._cases = cases
@@ -74,6 +76,7 @@ class RefundRequestsService:
         self._rules = rules
         self._policies = policies
         self._checker = checker
+        self._refunded_fees = refunded_fees
 
     async def create(self, proposal: RefundProposal) -> ProposalOutcome:
         request_id = await self._repository.request_id_for_run(proposal.run_id)
@@ -97,6 +100,10 @@ class RefundRequestsService:
                 raise ProposalRejected("case_not_open_for_request")
             if await self._repository.has_approved(session, proposal.case_id):
                 raise ProposalRejected("already_decided")
+            if await self._refunded_fees.fees_already_refunded(
+                session, proposal.fee_transaction_ids
+            ):
+                raise ProposalRejected("fee_already_refunded")
             await self._repository.supersede_open(session, proposal.case_id)
             request_id = await self._repository.insert_as_agent(
                 session,

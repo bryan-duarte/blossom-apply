@@ -117,6 +117,7 @@ class RefundRequestsRepository:
                 recommendation=proposal.recommendation,
                 amount=facts.refund_amount if is_refund else 0,
                 sub_account_id=facts.sub_account_id,
+                fee_transaction_ids=[fee.id for fee in facts.fees],
                 rules_version=evaluation.rules_version,
                 verdict=evaluation.verdict,
                 requires_supervisor=is_refund and evaluation.requires_supervisor,
