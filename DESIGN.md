@@ -230,6 +230,8 @@ Blossom avoids drop shadows as a default. Elevation is communicated through colo
 
 No photography, no lifestyle imagery, no human faces. Icon style is simple stroked geometric marks in Navy on White or Clay tiles (12-16px radius). The visual language is data-first: the evidence, the numbers and the decision are the hero.
 
+Next to the icons, Blossom has one set of 3D illustrations: art-directed studio objects in matte Navy ceramic and metal, frosted glass, white paper and one glossy Terracotta accent, lit from the upper left. They have a transparent background, so they sit on Clay, White and Navy. They support a state or a section; they never carry information. Rule 13 below says how to use them.
+
 ## Layout
 
 Layout is max-width 1200px centered with generous outer padding. The reviewer screen is one page: the case queue, the case with its evidence, and the decision. Cards are always 24px radius, buttons always pill-shaped. The grid is 12-column with 24px gutters. Navigation is minimal top-bar only — no mega-menu. Density is comfortable: 24px card padding, 8-16px element gaps.
@@ -329,7 +331,7 @@ Use the shared parts before you write new markup. If a part is missing, add it t
 - **Grid items must be able to shrink.** Put `min-w-0` on grid and flex children that hold tables or long text (`*:min-w-0` on the grid). Without it, one wide table makes the whole page wider than a phone.
 - **Rows of facts stack on mobile:** label left and value right in one line under 640px, columns from 640px up.
 - **The console sidebar is 272px.** The active item is bold, so measure the longest label in bold.
-- **Very wide screens (1760px and up)** put the support panels of a case (assistant steps, chat, history) in a second column. Below that, one column.
+- **Wide screens (1360px and up)** put the support panels of a case (assistant steps, chat, history) in a second column, 400px wide, and 440px from 1760px. Below 1360px, one column.
 - **Check every change at 375px, 1440px and 1920px.** Look for horizontal scroll with `scrollWidth > clientWidth`.
 
 ### 10. Browser surfaces
@@ -352,6 +354,49 @@ Use the shared parts before you write new markup. If a part is missing, add it t
 4. Open every dialog and disclosure you touched. Do not submit decisions on data that is not yours.
 5. Run `tsc -b`, ESLint, Prettier and `vite build`.
 
+### 13. Illustrations
+
+The 3D set lives in two places:
+
+| Folder | What | Shipped |
+|--------|------|---------|
+| `apps/web/design/illustrations/` | The originals: full size, lossless WebP. Keep them. Edit or replace only from here. | No |
+| `apps/web/public/illustrations/` | `<name>-<width>.webp` in widths 160, 320, 640 and 1200, made by `apps/web/scripts/illustrations.sh`. Do not edit by hand. | Yes |
+
+| Name | Use it for |
+|------|------------|
+| `dispute-still-life` | The member dispute story: hero or onboarding |
+| `fee-receipt` | A fee the member can dispute; the empty transaction detail |
+| `pipeline-gates` | The assistant pipeline and its checks |
+| `second-approval` | The admin final approval over the reviewer limit |
+| `empty-tray` | An empty list (no requests, no cases) |
+| `refund-sent` | Success: a refund is sent, nothing left to dispute |
+| `guardrail-shield` | A guardrail stopped a message |
+| `assistant-orb` | The assistant is working |
+| `policy-search` | Policy documents and the knowledge base |
+| `rules-balance` | Refund rules and the reviewer limit |
+| `access-lock` | Roles and access |
+| `audit-trail` | History and audit |
+
+- **Always use `Illustration`** (`shared/ui/Illustration.tsx`). Never write an `<img>` to these files. The component sets `srcset`, `sizes`, `width` and `height`, so the browser loads only the file that is sharp at the display size and the layout does not move while it loads.
+- **Pick the size by the place, not by taste:**
+
+| `size` | CSS width | Use |
+|--------|-----------|-----|
+| `xs` | 56px | Inside a status row or a page header, next to text |
+| `sm` | 96px | Inside a card: a success line, a small empty state |
+| `md` | 160px | An empty state or an empty detail pane |
+| `lg` | 280px | A full-page empty state |
+| `xl` | 560px | A hero. At most one on a page |
+
+- **Load cost:** at 2x, `xs` and `sm` load the 160 or 320 file (under 25 KB), `md` the 320 file, `lg` the 640 file and `xl` the 1200 file (about 70 KB). Never load a 1200 file for an image under 320px wide.
+- **Lazy by default.** Set `priority` only when the illustration is in the first screen of a page (a working state, a hero). Everything else loads when it scrolls near.
+- **Decoration only.** `alt` is empty: the text next to the illustration says what it means. Never put a number, a status or an action only in an illustration.
+- **One per view area, and only where it explains a state or a section:** empty, working, stopped, success, or a section header. Never in a table row, a list row, a button or a badge; those use `Icon`.
+- **No effects.** No shadow, rotation, recolor, crop or animation on the image. A drop shadow is allowed only on a hero on a Clay page.
+- **To add an illustration:** generate it in this style with a transparent background (Cenini memory "Blossom project: approved style"), check the cut-out on Navy and on White, save the original in `design/illustrations/`, add the name and its width/height ratio to `Illustration.tsx`, then run `scripts/illustrations.sh`. Glass does not cut out well from a render with a floor: generate it with native transparency instead.
+- **Rejected:** flat paper-cut shapes, abstract particles, gradients, glow. They do not match the set.
+
 ## UI Polish Backlog
 
 Findings from the December 2026 review that are not done yet. Remove an item when it ships.
@@ -366,8 +411,7 @@ Findings from the December 2026 review that are not done yet. Remove an item whe
 | Queue | Subjects such as "Member message" or test titles ("Spanish", "Prompt injection") are not real subjects. | Let the intake step write a short subject from the message topic. |
 | Queue | `amount_in_question` comes back as `0.00` when the amount is not known. | Return `null` from the API for an unknown amount. |
 | Member | Bank descriptions are raw core text ("Fee Withdrawal ; Courtesy Pay fee"). | Map them to clean merchant names and categories in the member account API. |
-| Member | There is no way to see older activity or one transaction in detail. | A transaction detail drawer and paging, when the product needs them. |
-| Admin | The role selector is a native `<select>`. It works, but it does not match the pill and input style. | A styled select with a chevron icon, with the same keyboard behavior. |
+| Member | There is no way to see activity older than the last API page. | Paging in the member account API, when the product needs it. |
 | Admin | Number fields use the browser locale (`50,00` in Spanish). | Format and parse with one fixed product locale. |
 | Admin | Version history shows a role ("Admin", "Reviewer") for two known IDs and a raw staff ID for anyone else. | Show the staff member's name from the staff table. |
 | All | No dark theme. | Decide from where staff use the console. Add it only if they work in low light, for example on night shifts. |

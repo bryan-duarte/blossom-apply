@@ -5,9 +5,10 @@ import { t } from '../shared/i18n/t'
 import { meQuery } from '../shared/staff/api'
 import { Badge } from '../shared/ui/Badge'
 import { Button } from '../shared/ui/Button'
-import { Card, IconTile } from '../shared/ui/Card'
+import { Card } from '../shared/ui/Card'
 import { ErrorNotice } from '../shared/ui/ErrorNotice'
 import { Icon, type IconName } from '../shared/ui/Icon'
+import { Illustration } from '../shared/ui/Illustration'
 import { AgentChat } from './AgentChat'
 import { caseQuery, useRunAgain } from './api'
 import { DecisionBar } from './DecisionBar'
@@ -50,7 +51,7 @@ function CaseView({ detail }: { detail: CaseDetail }) {
   const request = isClosed(detail.refund_request) ? null : detail.refund_request
   const run = detail.latest_run
   return (
-    <article className="fade-in grid gap-4 p-4 *:min-w-0 sm:p-6 min-[1760px]:grid-cols-[minmax(0,1fr)_400px] min-[1760px]:items-start">
+    <article className="fade-in grid gap-4 p-4 *:min-w-0 sm:p-6 min-[1360px]:grid-cols-[minmax(0,1fr)_400px] min-[1360px]:items-start min-[1760px]:grid-cols-[minmax(0,1fr)_440px]">
       <CaseHeader detail={detail} />
       <div className="grid min-w-0 gap-4 *:min-w-0">
         {request ? (
@@ -64,7 +65,12 @@ function CaseView({ detail }: { detail: CaseDetail }) {
       </div>
       <div className="grid min-w-0 gap-4 *:min-w-0">
         {run && (
-          <Card title={t('case.steps')} icon="sparkles" description={t('run.readOnly')}>
+          <Card
+            title={run.is_active ? t('case.stepsLive') : t('case.steps')}
+            icon="sparkles"
+            description={t('run.readOnly')}
+            aside={run.is_active && <Badge tone="working">{t('case.live')}</Badge>}
+          >
             <RunTimeline key={run.id} run={run} />
           </Card>
         )}
@@ -96,7 +102,7 @@ function CaseHeader({ detail }: { detail: CaseDetail }) {
     ...(language ? [{ icon: 'globe' as const, text: language }] : []),
   ]
   return (
-    <header className="flex flex-wrap items-start justify-between gap-3 min-[1760px]:col-span-2">
+    <header className="flex flex-wrap items-start justify-between gap-3 min-[1360px]:col-span-2">
       <div className="grid min-w-0 gap-2">
         <h1 className="text-[26px] leading-tight font-semibold tracking-[-0.03em] sm:text-[30px]">
           {detail.subject}
@@ -128,14 +134,15 @@ function StatusPanel({ detail }: { detail: CaseDetail }) {
   if (isWorking || !NEEDS_ATTENTION.includes(detail.status)) {
     return (
       <section className="rounded-3xl border border-sand bg-white p-5 sm:p-6" role="status">
-        <div className="flex items-start gap-3">
-          <IconTile name="sparkles" />
+        <div className="flex items-center gap-4">
+          <Illustration name="assistant-orb" size="xs" priority />
           <div className="grid gap-0.5">
             <p className="font-semibold">{t('case.working')}</p>
             <p className="text-sm text-steel">{t('case.workingHint')}</p>
           </div>
         </div>
         <div aria-hidden className="mt-5 space-y-2.5">
+          <div className="h-8 w-1/2 animate-pulse rounded-xl bg-clay" />
           {['w-4/5', 'w-3/5', 'w-2/3'].map((width) => (
             <div key={width} className={`h-3 animate-pulse rounded-lg bg-clay ${width}`} />
           ))}
@@ -146,9 +153,13 @@ function StatusPanel({ detail }: { detail: CaseDetail }) {
   return (
     <section className="grid gap-4 rounded-3xl border border-sand bg-white p-5 sm:p-6">
       <div className="flex items-start gap-3">
-        <span className="grid size-8 flex-none place-items-center rounded-xl bg-error/10 text-error">
-          <Icon name="alert" size={17} />
-        </span>
+        {detail.status === 'blocked' ? (
+          <Illustration name="guardrail-shield" size="xs" priority />
+        ) : (
+          <span className="grid size-8 flex-none place-items-center rounded-xl bg-error/10 text-error">
+            <Icon name="alert" size={17} />
+          </span>
+        )}
         <div className="grid gap-1">
           <h2 className="text-sm font-medium text-steel">{t('case.whyPerson')}</h2>
           <p className="text-[19px] leading-snug font-semibold tracking-[-0.02em]">
@@ -156,7 +167,11 @@ function StatusPanel({ detail }: { detail: CaseDetail }) {
           </p>
         </div>
       </div>
-      <div className="flex flex-wrap items-center gap-3 border-t border-sand pt-4 sm:pl-11">
+      <div
+        className={`flex flex-wrap items-center gap-3 border-t border-sand pt-4 ${
+          detail.status === 'blocked' ? 'sm:pl-[68px]' : 'sm:pl-11'
+        }`}
+      >
         <Button variant="primary" pending={runAgain.isPending} onClick={() => runAgain.mutate()}>
           <Icon name="refresh" size={17} />
           {t('case.runAgain')}
