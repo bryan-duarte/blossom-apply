@@ -7,6 +7,8 @@ from blossom.core.aws import AiRuntime
 from blossom.core.db.engines import Engines, UnitOfWork, session_factory
 from blossom.core.settings import Settings
 from blossom.modules.audit.service import AuditService
+from blossom.modules.conversations.repository import ConversationsRepository
+from blossom.modules.conversations.service import ConversationsService
 from blossom.modules.guardrails.service import GuardrailsService
 from blossom.modules.idempotency.service import IdempotencyService
 from blossom.modules.screening.jev_client import JevClient
@@ -26,6 +28,7 @@ class Container:
     guardrails: GuardrailsService
     jev_http: httpx.AsyncClient
     screening: ScreeningService
+    conversations: ConversationsService
 
     async def close(self) -> None:
         await self.jev_http.aclose()
@@ -55,4 +58,7 @@ async def build_container(settings: Settings) -> Container:
         ),
         jev_http=jev_http,
         screening=ScreeningService(jev),
+        conversations=ConversationsService(
+            ConversationsRepository(session_factory(engines.core_app))
+        ),
     )

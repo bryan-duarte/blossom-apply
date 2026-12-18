@@ -10,6 +10,7 @@ CATALOG: dict[Language, dict[str, str]] = {
         "unexpected": "Something went wrong on our side. Please try again in a moment.",
         "invalid_input": "Some fields are missing or not valid. Please check them and try again.",
         "not_found": "We could not find what you asked for.",
+        "conversation_not_found": "We could not find this conversation.",
         "too_many_requests": "Too many requests. Please wait a moment and try again.",
         "unknown_actor": "Please choose who you are in the header and try again.",
         "member_only": "Only members can do this.",
