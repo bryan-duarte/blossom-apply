@@ -1,7 +1,8 @@
 # Common tasks. Run `make help` to list them.
 PY_TYPED := packages/domain/src apps/api/src apps/worker/src
 
-.PHONY: help install up down lint typecheck format-check build api-client check-api-client check
+.PHONY: help install up down lint typecheck format-check build api-client check-api-client check \
+	eval-db
 
 help: ## List the tasks
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-18s %s\n", $$1, $$2}'
@@ -41,3 +42,6 @@ check-api-client: api-client ## Fail if the generated API client is out of date
 	git diff --exit-code -- packages/api-client
 
 check: lint typecheck format-check build check-api-client ## Every quality gate
+
+eval-db: ## Create, migrate and seed the eval databases (needs the stack up)
+	uv run python packages/db/scripts/prepare_eval_db.py

@@ -129,9 +129,42 @@ class MigrationSettings(BaseSettings):
     core_mock_db_password: SecretStr
 
 
+class EvalSettings(BaseSettings):
+    """The eval database set. Evals run from your machine, so every default is on localhost."""
+
+    model_config = ENV_CONFIG
+
+    admin_url: PostgresDsn = Field(alias="EVAL_ADMIN_DATABASE_URL")
+    core_url: PostgresDsn = Field(alias="EVAL_CORE_DATABASE_URL")
+    ops_url: PostgresDsn = Field(alias="EVAL_OPS_DATABASE_URL")
+    agent_core_url: PostgresDsn = Field(alias="EVAL_AGENT_CORE_DATABASE_URL")
+    agent_ops_url: PostgresDsn = Field(alias="EVAL_AGENT_OPS_DATABASE_URL")
+    agents_url: PostgresDsn = Field(alias="EVAL_AGENTS_DATABASE_URL")
+    core_banking_url: HttpUrl = Field(
+        HttpUrl("http://localhost:8100"), alias="EVAL_CORE_BANKING_URL"
+    )
+
+
 @lru_cache
 def get_settings() -> Settings:
     return Settings()
+
+
+def eval_settings() -> Settings:
+    """The app settings with every database pointed at the eval set."""
+    evals = EvalSettings()
+    database = get_settings().db.model_copy(
+        update={
+            "core_url": evals.core_url,
+            "ops_url": evals.ops_url,
+            "agent_core_url": evals.agent_core_url,
+            "agent_ops_url": evals.agent_ops_url,
+            "agents_url": evals.agents_url,
+        }
+    )
+    return get_settings().model_copy(
+        update={"db": database, "core_banking_url": evals.core_banking_url}
+    )
 
 
 @lru_cache
