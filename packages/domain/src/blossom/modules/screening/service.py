@@ -1,3 +1,5 @@
+from langsmith import traceable
+
 from blossom.core.decision_questions import DecisionAnswers
 from blossom.core.errors import TypedDecisionsUnavailable
 from blossom.core.logging import get_logger
@@ -34,6 +36,7 @@ class ScreeningService:
     def __init__(self, typed_decisions: TypedDecisionsClient) -> None:
         self._typed_decisions = typed_decisions
 
+    @traceable(name="screening")
     async def screen(self, verdict: GuardrailVerdict) -> ScreeningResult:
         if verdict.masked_text is None:
             return _unavailable(verdict)

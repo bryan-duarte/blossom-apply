@@ -174,6 +174,49 @@ Secrets come only from environment variables (Secrets Manager in the AWS task de
 
 Prompt injection meets four layers: the safety filter, the Jev injection signal with the screening rules, an untrusted-content policy in the system prompt, and the rule checks in code.
 
+### Tracing with LangSmith
+
+Every AI step sends a trace to [LangSmith](https://docs.langchain.com/langsmith), under the agent `blossom-refunds`. One investigation is one trace: the deep agent, each Claude call with its tokens and cache hits, each tool, the `policy-researcher` subagent, the Titan embeddings behind the policy search, and the Jev evidence check. A follow-up question from Luis is a second turn of the same LangSmith thread, so the whole conversation about a case reads top to bottom.
+
+<p align="center">
+  <img src="assets/readme/langsmith-trace.webp" alt="The LangSmith waterfall of one investigation run: 25 seconds from the first Claude call through get_case, the fee-day transactions, the refund history, the member standing and the rules, the policy-researcher subagent with three policy searches and their Titan embeddings, then create_refund_request with the Jev evidence check. The side panel shows the input prompt, the output with the refund request id and status succeeded, and the metadata: case_id, run_id, run_kind, thread_id and the primary model" width="100%">
+  <br><sub>One investigation in LangSmith: 25 s, 42K tokens, $0.002. The waterfall shows the order of the steps and where the time went.</sub>
+</p>
+
+| Trace | What it records |
+| --- | --- |
+| `member-intake` | A new member message: the two `input-guardrail` checks, then `screening` with its `jev-decision`. Ends with the case status, topic and risk |
+| `investigation-run`, `follow-up-run` | One agent run, with the LangGraph agent, the model calls, the tools and the subagent under it. Ends with the outcome |
+| `evidence-check`, `jev-decision` | The Jev check of a refund request, with the OpenRouter model and its cost |
+| `titan-embedding` | One Bedrock embedding: the token count and the cost, never the vector |
+| `golden-case-drafter` | The Claude call that drafts an eval case from Luis's feedback |
+
+Each step carries the request, case and run ids, so one filter finds everything about a case. Steps that call a model carry their tokens and cost; for Bedrock and Jev the cost is the one the app computes. [core/tracing.py](packages/domain/src/blossom/core/tracing.py) holds the shared helper.
+
+A trace never holds a member message before the safety filter masks it. The intake and guardrail steps keep only ids and the size of the text, and the follow-up trace keeps the masked question, not the original. Where the member typed a phone number, the trace shows `{PHONE}`.
+
+To turn it on, set these in `.env`. The SDK reads them from the environment, and Docker Compose passes them to the API, the worker and the MCP server:
+
+```bash
+LANGSMITH_TRACING=true
+LANGSMITH_API_KEY=lsv2_...
+LANGSMITH_AGENT_ID=blossom-refunds
+LANGSMITH_AGENT_ENVIRONMENT=local   # development, staging or production when deployed
+```
+
+Do not also set `LANGSMITH_PROJECT`: with both a project and an agent id set, the SDK drops every trace.
+
+### End-to-end tests
+
+Playwright drives the real stack in Chromium. `make e2e` starts the stack, resets two seeded cases and runs 8 tests: Luis edits the reply and approves a refund, Luis sees a conflict when an admin decided first, and 6 checks of the MCP server through the MCP Inspector (discovery, authentication and roles, read tools and errors, no decision without a confirmation, resources and prompt, and one paid question to the agent).
+
+<p align="center">
+  <img src="assets/readme/e2e-report.webp" alt="The Playwright HTML report: 8 of 8 tests passed in 42.9 seconds, with the happy path, the six MCP server checks and the stale decision conflict, each with a View Trace link" width="80%">
+  <br><sub>The last run: 8 passed, 0 failed, 42.9 s.</sub>
+</p>
+
+`make e2e-report` opens the HTML report of the last run, with a screenshot of each step and a Playwright trace of each test.
+
 ### Bonus points
 
 | Item | How |
@@ -183,7 +226,7 @@ Prompt injection meets four layers: the safety filter, the Jev injection signal 
 | Prompt injection | The four layers above, with 7 safety eval cases |
 | Policy search | 7 policy documents, Titan embeddings, hybrid vector and keyword search fused with RRF. The agent quotes the rule it applies |
 | Audit | Every decision is stored with who, when, what and why |
-| Observability | JSON logs with a request id, run id and case id. Latency, tokens and cost per model call and per tool call |
+| Observability | JSON logs with a request id, run id and case id. Latency, tokens and cost per model call and per tool call. Every AI step traced in LangSmith |
 | Personal data | Masked in prompts and logs, shown in full only where Luis needs it |
 | Feedback loop | When Luis edits or rejects, the case becomes an eval candidate. An admin accepts it and `make candidates ARGS="export"` adds it to the golden set |
 | Model per step | Jev to sort, Haiku to investigate, Sonnet only as fallback. Savings measured on `/advanced` |
@@ -191,7 +234,7 @@ Prompt injection meets four layers: the safety filter, the Jev injection signal 
 | Streaming | Each agent step shows live over SSE |
 | MCP | The review tools as an MCP server, with a confirmation step before any decision |
 | Cost | Cost per case on the case page, Anthropic prompt caching on the agent |
-| End-to-end tests | Playwright: the happy path, and a stale decision conflict |
+| End-to-end tests | Playwright: the happy path, a stale decision conflict and 6 MCP server checks, [8 of 8 passing](#end-to-end-tests) |
 
 The model mix costs about 92% less than running Sonnet 5.5 on every step, with the same pass rate on the last comparison run (3 cases, so treat it as a first signal):
 
@@ -308,4 +351,4 @@ Install the git hooks once with `uv run pre-commit install`. After you change an
 ## What is still missing
 
 - No demo video in the repo. The app runs on Railway; the AWS task definitions exist, but the AWS load balancer and database are not scripted.
-- LangSmith keys are in `.env.example` but tracing is not wired in.
+- Traces from `uv run` outside Docker, such as `make evals`, need the `LANGSMITH_*` variables exported in the shell: the app reads `.env` into its settings, not into the process environment.

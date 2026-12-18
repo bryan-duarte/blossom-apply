@@ -1,6 +1,7 @@
 import asyncio
 from typing import Any
 
+import langsmith
 from anthropic import APIError
 from langchain.agents.middleware.model_call_limit import ModelCallLimitExceededError
 from langchain.agents.middleware.tool_call_limit import ToolCallLimitExceededError
@@ -31,6 +32,7 @@ FINISHED_TITLES = {
     RunStatus.FAILED: "The assistant could not finish",
 }
 ANSWERED_TITLE = "Answered your question"
+TRACE_NAMES = {RunKind.INVESTIGATION: "investigation-run", RunKind.FOLLOW_UP: "follow-up-run"}
 
 logger = get_logger(__name__)
 
@@ -94,6 +96,28 @@ class AgentRunner:
         await self._events.append(run.id, self._finished_event(run, outcome))
 
     async def _outcome_of_agent(self, run: RunRecord, prompt: str) -> RunOutcome:
+        """One LangSmith trace per run: the agent graph, its model calls and its tools nest
+        under it, and the thread id groups the runs of a case into one LangSmith thread."""
+        with langsmith.trace(
+            TRACE_NAMES[run.kind],
+            run_type="chain",
+            # The prompt holds the masked question; run.question is the unmasked original.
+            inputs={"prompt": prompt},
+            tags=[run.kind.value],
+            metadata={
+                "thread_id": str(run.thread_id),
+                "case_id": str(run.case_id),
+                "run_id": str(run.id),
+                "run_kind": run.kind.value,
+                "actor_id": run.actor_id,
+                "primary_model": self._primary_model,
+            },
+        ) as trace:
+            outcome = await self._agent_outcome(run, prompt)
+            trace.end(outputs=outcome.model_dump(mode="json"))
+        return outcome
+
+    async def _agent_outcome(self, run: RunRecord, prompt: str) -> RunOutcome:
         if self._agent is None:
             return failed("assistant_unavailable")
         try:
