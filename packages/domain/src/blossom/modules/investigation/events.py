@@ -3,6 +3,7 @@ from typing import Any
 from langchain_core.messages import AIMessage, ToolMessage
 
 from blossom.contracts.runs import NewRunEvent, RunEventType
+from blossom.core.redaction import redact
 
 TOOL_TITLES: dict[str, tuple[str, str]] = {
     "get_case": ("Reading the member's message", "Read the member's message"),
@@ -52,7 +53,9 @@ def _model_events(message: AIMessage, latency_ms: int) -> list[NewRunEvent]:
     text = message.text.strip() if isinstance(message.text, str) else ""
     if text and not message.tool_calls:
         events.append(
-            NewRunEvent(type=RunEventType.AGENT_MESSAGE, title="Assistant", payload={"text": text})
+            NewRunEvent(
+                type=RunEventType.AGENT_MESSAGE, title="Assistant", payload={"text": redact(text)}
+            )
         )
     return events
 

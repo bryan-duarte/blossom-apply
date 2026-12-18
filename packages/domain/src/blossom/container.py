@@ -166,7 +166,9 @@ async def build_container(settings: Settings) -> Container:
         run_outcomes,
         settings.agent.run_timeout_s,
     )
-    investigation = InvestigationService(ops_unit_of_work, runs, cases, runner, run_events)
+    investigation = InvestigationService(
+        ops_unit_of_work, runs, cases, runner, run_events, guardrails
+    )
     decisions = DecisionsService(
         ops_unit_of_work,
         idempotency,

@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from blossom.core.errors import Conflict
+from blossom.core.errors import Conflict, InvalidInput
 
 
 class RunAlreadyActive(Conflict):
@@ -12,3 +12,8 @@ class RunAlreadyActive(Conflict):
 class CaseCannotRun(Conflict):
     def __init__(self) -> None:
         super().__init__("case_cannot_run")
+
+
+class QuestionBlocked(InvalidInput):
+    def __init__(self) -> None:
+        super().__init__("question_blocked")

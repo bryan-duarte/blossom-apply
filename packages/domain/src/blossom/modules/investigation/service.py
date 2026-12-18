@@ -2,6 +2,7 @@ import asyncio
 from uuid import UUID
 
 from blossom.clients.cases import CasesClient
+from blossom.clients.guardrails import GuardrailsClient
 from blossom.clients.run_events import RunEventsClient
 from blossom.contracts.cases import FOLLOW_UP_STATUSES, CaseStatus
 from blossom.contracts.runs import (
@@ -17,7 +18,12 @@ from blossom.core.db.engines import UnitOfWork
 from blossom.core.errors import Conflict
 from blossom.core.logging import get_logger
 from blossom.core.messages import message_for
-from blossom.modules.investigation.errors import CaseCannotRun, RunAlreadyActive
+from blossom.core.redaction import redact
+from blossom.modules.investigation.errors import (
+    CaseCannotRun,
+    QuestionBlocked,
+    RunAlreadyActive,
+)
 from blossom.modules.investigation.prompts import FOLLOW_UP_PREFIX, INVESTIGATION_REQUEST
 from blossom.modules.investigation.runner import AgentRunner
 from blossom.modules.investigation.runs import RunsRepository
@@ -36,12 +42,14 @@ class InvestigationService:
         cases: CasesClient,
         runner: AgentRunner,
         events: RunEventsClient,
+        guardrails: GuardrailsClient,
     ) -> None:
         self._unit_of_work = unit_of_work
         self._runs = runs
         self._cases = cases
         self._runner = runner
         self._events = events
+        self._guardrails = guardrails
         self._active_tasks: set[asyncio.Task[None]] = set()
 
     async def start_run(self, case_id: UUID, actor_id: str) -> RunAccepted:
@@ -50,9 +58,19 @@ class InvestigationService:
         return RunAccepted(run_id=run.id, status=run.status)
 
     async def send_message(self, case_id: UUID, question: str, actor_id: str) -> RunAccepted:
-        run = await self._open_run(case_id, RunKind.FOLLOW_UP, actor_id, question=question)
-        self._launch(run, f"{FOLLOW_UP_PREFIX}{question}")
+        safe_question = await self._masked_question(question)
+        run = await self._open_run(case_id, RunKind.FOLLOW_UP, actor_id, question=safe_question)
+        self._launch(run, f"{FOLLOW_UP_PREFIX}{safe_question}")
         return RunAccepted(run_id=run.id, status=run.status)
+
+    async def _masked_question(self, question: str) -> str:
+        verdict = await self._guardrails.check_input(question)
+        if verdict.status != "checked" or verdict.masked_text is None:
+            logger.warning("question_check_unavailable")
+            return redact(question)
+        if verdict.injection_detected:
+            raise QuestionBlocked()
+        return verdict.masked_text
 
     async def exchanges(self, case_id: UUID) -> list[AgentExchange]:
         exchanges: list[AgentExchange] = []

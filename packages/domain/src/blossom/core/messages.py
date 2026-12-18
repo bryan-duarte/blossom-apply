@@ -33,6 +33,7 @@ CATALOG: dict[Language, dict[str, str]] = {
         "evidence_check_unavailable": "The second check of the evidence did not run.",
         "evidence_check_disagrees": "A second check does not agree with the recommendation.",
         "evidence_unclear": "A second check was not sure about the recommendation.",
+        "question_blocked": "This question tried to change the rules. Please ask it another way.",
         "run_already_active": "The assistant is already working on this case.",
         "case_transition_not_allowed": "This case cannot do that right now.",
         "case_state_changed": "Someone changed this case. Please reload it and try again.",
