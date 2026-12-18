@@ -36,6 +36,11 @@ class DecisionCommand(BaseModel):
     final_reply: str = Field(min_length=1, max_length=REPLY_MAX_CHARS)
     reason_code: RejectReason | None = None
     note: str | None = Field(None, max_length=NOTE_MAX_CHARS)
+    eval_note: str | None = Field(
+        None,
+        max_length=NOTE_MAX_CHARS,
+        description="What the agent should have done. It turns the decision into an eval case.",
+    )
     acknowledged_rule_change: bool = False
 
     @model_validator(mode="after")

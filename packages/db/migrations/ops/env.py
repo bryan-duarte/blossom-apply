@@ -17,7 +17,8 @@ DATABASE_NAME = "blossom_ops"
 
 config = context.config
 admin_url = make_url(str(MigrationSettings().admin_database_url))
-migration_url = admin_url.set(drivername="postgresql+asyncpg", database=DATABASE_NAME)
+target_database = context.get_x_argument(as_dictionary=True).get("database", DATABASE_NAME)
+migration_url = admin_url.set(drivername="postgresql+asyncpg", database=target_database)
 config.set_main_option(
     "sqlalchemy.url", migration_url.render_as_string(hide_password=False).replace("%", "%%")
 )

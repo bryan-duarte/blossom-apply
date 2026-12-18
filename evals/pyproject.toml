@@ -1,0 +1,22 @@
+[project]
+name = "blossom-evals"
+version = "0.1.0"
+description = "Blossom refund review: golden dataset, Jev-judged evals and the model comparison"
+requires-python = ">=3.12"
+dependencies = [
+    "blossom-domain",
+    "deepeval>=4.3.7",
+]
+
+[project.scripts]
+blossom-evals = "blossom.evals.__main__:main"
+
+[tool.uv.sources]
+blossom-domain = { workspace = true }
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/blossom"]

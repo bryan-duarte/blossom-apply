@@ -11,6 +11,7 @@ import { money } from './labels'
 import { RejectDialog } from './RejectDialog'
 
 const HTTP_CONFLICT = 409
+const EVAL_NOTE_MAX = 500
 const HTTP_SERVER_ERROR = 500
 
 function mayHaveBeenSaved(error: Error): boolean {
@@ -46,6 +47,8 @@ export function DecisionBar({ caseId, request, reply }: Props) {
   const pendingKey = useRef<string | null>(null)
   const [rejecting, setRejecting] = useState(false)
   const [acknowledged, setAcknowledged] = useState(false)
+  const [evalNote, setEvalNote] = useState('')
+  const replyEdited = reply.trim() !== (request.final_reply ?? request.draft_reply).trim()
   const needsAcknowledgement = request.rules_changed_since && !acknowledged
   const hasReply = reply.trim().length > 0
 
@@ -69,9 +72,20 @@ export function DecisionBar({ caseId, request, reply }: Props) {
   }
 
   const approve = () =>
-    send({ action: 'approve', final_reply: reply, acknowledged_rule_change: acknowledged })
-  const reject = (reason: RejectReason, note: string) =>
-    send({ action: 'reject', final_reply: reply, reason_code: reason, note: note || undefined })
+    send({
+      action: 'approve',
+      final_reply: reply,
+      acknowledged_rule_change: acknowledged,
+      eval_note: (replyEdited && evalNote.trim()) || undefined,
+    })
+  const reject = (reason: RejectReason, note: string, rejectEvalNote: string) =>
+    send({
+      action: 'reject',
+      final_reply: reply,
+      reason_code: reason,
+      note: note || undefined,
+      eval_note: rejectEvalNote || undefined,
+    })
 
   const isConflict = decision.error instanceof ApiError && decision.error.status === HTTP_CONFLICT
 
@@ -86,6 +100,19 @@ export function DecisionBar({ caseId, request, reply }: Props) {
             className="size-4 accent-white"
           />
           {t('decision.acknowledgeRules')}
+        </label>
+      )}
+      {replyEdited && (
+        <label className="grid gap-1.5 text-sm">
+          <span className="font-semibold">{t('evalNote.label')}</span>
+          <span className="text-white/75">{t('evalNote.hint')}</span>
+          <textarea
+            value={evalNote}
+            maxLength={EVAL_NOTE_MAX}
+            rows={2}
+            onChange={(event) => setEvalNote(event.target.value)}
+            className="w-full rounded-xl border border-white/25 bg-white/[0.06] px-4 py-3 text-base text-white focus:border-white focus:outline-none focus-visible:ring-1 focus-visible:ring-white"
+          />
         </label>
       )}
       {decision.data && (

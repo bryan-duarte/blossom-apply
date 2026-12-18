@@ -314,6 +314,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/advanced/model-comparisons": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Model Comparisons
+         * @description The latest measured runs of the model mix against Sonnet only, newest first.
+         */
+        get: operations["model_comparisons_advanced_model_comparisons_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -373,7 +393,7 @@ export interface components {
          * AiStep
          * @enum {string}
          */
-        AiStep: "input_check" | "screening" | "investigation" | "policy_research" | "policy_search" | "evidence_check" | "question_check";
+        AiStep: "input_check" | "screening" | "investigation" | "policy_research" | "policy_search" | "evidence_check" | "question_check" | "eval_drafting";
         /** AiUsageLine */
         AiUsageLine: {
             step: components["schemas"]["AiStep"];
@@ -536,6 +556,11 @@ export interface components {
             quote: string;
         };
         /**
+         * ComparisonVariant
+         * @enum {string}
+         */
+        ComparisonVariant: "mixed" | "sonnet_only";
+        /**
          * DecisionAction
          * @enum {string}
          */
@@ -555,6 +580,11 @@ export interface components {
             reason_code?: components["schemas"]["RejectReason"] | null;
             /** Note */
             note?: string | null;
+            /**
+             * Eval Note
+             * @description What the agent should have done. It turns the decision into an eval case.
+             */
+            eval_note?: string | null;
             /**
              * Acknowledged Rule Change
              * @default false
@@ -691,6 +721,27 @@ export interface components {
          * @enum {string}
          */
         MemberStatusStep: "received" | "in_review" | "answered";
+        /** ModelComparison */
+        ModelComparison: {
+            /** Dataset Version */
+            dataset_version: number;
+            /** Case Count */
+            case_count: number;
+            /** Judge Model */
+            judge_model: string;
+            /** Variants */
+            variants: components["schemas"]["VariantSummary"][];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
         /** NewMessage */
         NewMessage: {
             /** Subject */
@@ -1000,6 +1051,23 @@ export interface components {
             /** Refunds Last 12 Months */
             refunds_last_12_months: number;
         };
+        /** StepCost */
+        StepCost: {
+            step: components["schemas"]["AiStep"];
+            provider: components["schemas"]["AiProvider"];
+            /** Model */
+            model: string;
+            /** Calls */
+            calls: number;
+            /** Input Tokens */
+            input_tokens: number;
+            /** Output Tokens */
+            output_tokens: number;
+            /** Cost Usd */
+            cost_usd: string | null;
+            /** Latency Ms */
+            latency_ms: number;
+        };
         /**
          * Topic
          * @enum {string}
@@ -1042,6 +1110,24 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /** VariantSummary */
+        VariantSummary: {
+            variant: components["schemas"]["ComparisonVariant"];
+            /** Agent Models */
+            agent_models: string[];
+            /** Pass Rate */
+            pass_rate: number;
+            /** By Category */
+            by_category: {
+                [key: string]: number;
+            };
+            /** Total Cost Usd */
+            total_cost_usd: string;
+            /** Latency Ms P50 */
+            latency_ms_p50: number;
+            /** Steps */
+            steps: components["schemas"]["StepCost"][];
         };
     };
     responses: never;
@@ -1784,6 +1870,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StaffMember"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    model_comparisons_advanced_model_comparisons_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: {
+                "x-actor-role"?: string | null;
+                "x-actor-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelComparison"][];
                 };
             };
             /** @description Validation Error */

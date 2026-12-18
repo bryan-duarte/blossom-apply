@@ -3,6 +3,7 @@ from uuid import UUID
 
 from blossom.modules.ai_usage.catalog import GUARDRAIL_MODEL
 from blossom.modules.ai_usage.contract import AiProvider, AiStep, CostSource, NewAiUsage
+from blossom.modules.ai_usage.pricing import TokenCounts, price_call
 from blossom.modules.guardrails.contract import GuardrailVerdict
 
 
@@ -58,6 +59,25 @@ def embedding_usage(
         provider=AiProvider.AWS_BEDROCK,
         model=model,
         input_tokens=input_tokens,
+        latency_ms=latency_ms,
+        cost_usd=cost_usd,
+        cost_source=_cost_source(cost_usd, CostSource.PRICE_TABLE),
+    )
+
+
+def anthropic_usage(
+    case_id: UUID, step: AiStep, model: str, tokens: TokenCounts, latency_ms: int
+) -> NewAiUsage:
+    cost_usd = price_call(model, tokens)
+    return NewAiUsage(
+        case_id=case_id,
+        step=step,
+        provider=AiProvider.ANTHROPIC,
+        model=model,
+        input_tokens=tokens.prompt,
+        output_tokens=tokens.output,
+        cache_read_tokens=tokens.cache_read,
+        cache_write_tokens=tokens.cache_write,
         latency_ms=latency_ms,
         cost_usd=cost_usd,
         cost_source=_cost_source(cost_usd, CostSource.PRICE_TABLE),

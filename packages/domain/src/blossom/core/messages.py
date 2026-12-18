@@ -101,6 +101,8 @@ CATALOG: dict[Language, dict[str, str]] = {
         "screening_unavailable": "We could not check this message automatically. Please review it.",
         "topic_unclear": "We could not tell what this message is about. Please review it.",
         "guardrails_unavailable": "We could not check this message for safety. Please review it.",
+        "candidate_not_found": "We could not find this eval candidate.",
+        "candidate_not_reviewable": "This eval candidate does not wait for a review.",
     },
 }
 

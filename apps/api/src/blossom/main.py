@@ -7,7 +7,17 @@ from fastapi.middleware.cors import CORSMiddleware
 from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
 
-from blossom.api import cases, decisions, health, member, policies, runs, session, staff
+from blossom.api import (
+    advanced,
+    cases,
+    decisions,
+    health,
+    member,
+    policies,
+    runs,
+    session,
+    staff,
+)
 from blossom.api.errors import install_error_handlers
 from blossom.api.rate_limit import limiter, too_many_requests
 from blossom.api.request_context import RequestContextMiddleware
@@ -15,21 +25,12 @@ from blossom.container import Container, build_container
 from blossom.core.logging import configure_logging, get_logger
 from blossom.core.settings import get_demo_settings, get_settings
 
-REAPER_INTERVAL_S = 30
 # Every JSON body is small; the document upload sets its own, larger limit.
 MAX_BODY_BYTES = 256 * 1024
 EMBEDDING_BACKFILL_INTERVAL_S = 300
+EVAL_DRAFT_IDLE_INTERVAL_S = 5
 
 logger = get_logger(__name__)
-
-
-async def reap_stale_runs_forever(container: Container) -> None:
-    while True:
-        try:
-            await container.investigation.reap_stale_runs()
-        except Exception:
-            logger.exception("reaper_failed")
-        await asyncio.sleep(REAPER_INTERVAL_S)
 
 
 async def backfill_embeddings_forever(container: Container) -> None:
@@ -43,14 +44,27 @@ async def backfill_embeddings_forever(container: Container) -> None:
         await asyncio.sleep(EMBEDDING_BACKFILL_INTERVAL_S)
 
 
+async def draft_eval_candidates_forever(container: Container) -> None:
+    """A queued eval candidate gets its golden fields here, so staff never wait on the model."""
+    while True:
+        drafted = False
+        try:
+            drafted = await container.eval_feedback.draft_next()
+        except Exception:
+            logger.exception("eval_draft_cycle_failed")
+        if not drafted:
+            await asyncio.sleep(EVAL_DRAFT_IDLE_INTERVAL_S)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     container = await build_container(get_settings())
     app.state.container = container
     background_tasks = [
         asyncio.create_task(container.intake.process_waiting()),
-        asyncio.create_task(reap_stale_runs_forever(container)),
+        asyncio.create_task(container.reap_stale_runs_forever()),
         asyncio.create_task(backfill_embeddings_forever(container)),
+        asyncio.create_task(draft_eval_candidates_forever(container)),
     ]
     try:
         yield
@@ -88,6 +102,7 @@ def create_app() -> FastAPI:
         runs.router,
         decisions.router,
         staff.router,
+        advanced.router,
     ):
         app.include_router(router, dependencies=signed_in)
     return app

@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as ConsoleRouteImport } from './routes/_console'
 import { Route as AnaRouteImport } from './routes/ana'
 import { Route as SignInRouteImport } from './routes/sign-in'
+import { Route as ConsoleAdvancedRouteImport } from './routes/_console.advanced'
 import { Route as ConsoleDocumentsRouteImport } from './routes/_console.documents'
 import { Route as ConsoleLuisRouteImport } from './routes/_console.luis'
 import { Route as ConsoleRolesRouteImport } from './routes/_console.roles'
@@ -40,6 +41,11 @@ const SignInRoute = SignInRouteImport.update({
   id: '/sign-in',
   path: '/sign-in',
   getParentRoute: () => rootRouteImport,
+} as any)
+const ConsoleAdvancedRoute = ConsoleAdvancedRouteImport.update({
+  id: '/advanced',
+  path: '/advanced',
+  getParentRoute: () => ConsoleRoute,
 } as any)
 const ConsoleDocumentsRoute = ConsoleDocumentsRouteImport.update({
   id: '/documents',
@@ -86,6 +92,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/ana': typeof AnaRouteWithChildren
   '/sign-in': typeof SignInRoute
+  '/advanced': typeof ConsoleAdvancedRoute
   '/documents': typeof ConsoleDocumentsRoute
   '/luis': typeof ConsoleLuisRouteWithChildren
   '/roles': typeof ConsoleRolesRoute
@@ -98,6 +105,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/sign-in': typeof SignInRoute
+  '/advanced': typeof ConsoleAdvancedRoute
   '/documents': typeof ConsoleDocumentsRoute
   '/roles': typeof ConsoleRolesRoute
   '/rules': typeof ConsoleRulesRoute
@@ -112,6 +120,7 @@ export interface FileRoutesById {
   '/_console': typeof ConsoleRouteWithChildren
   '/ana': typeof AnaRouteWithChildren
   '/sign-in': typeof SignInRoute
+  '/_console/advanced': typeof ConsoleAdvancedRoute
   '/_console/documents': typeof ConsoleDocumentsRoute
   '/_console/luis': typeof ConsoleLuisRouteWithChildren
   '/_console/roles': typeof ConsoleRolesRoute
@@ -127,6 +136,7 @@ export interface FileRouteTypes {
     | '/'
     | '/ana'
     | '/sign-in'
+    | '/advanced'
     | '/documents'
     | '/luis'
     | '/roles'
@@ -139,6 +149,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/sign-in'
+    | '/advanced'
     | '/documents'
     | '/roles'
     | '/rules'
@@ -152,6 +163,7 @@ export interface FileRouteTypes {
     | '/_console'
     | '/ana'
     | '/sign-in'
+    | '/_console/advanced'
     | '/_console/documents'
     | '/_console/luis'
     | '/_console/roles'
@@ -198,6 +210,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/sign-in'
       preLoaderRoute: typeof SignInRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/_console/advanced': {
+      id: '/_console/advanced'
+      path: '/advanced'
+      fullPath: '/advanced'
+      preLoaderRoute: typeof ConsoleAdvancedRouteImport
+      parentRoute: typeof ConsoleRoute
     }
     '/_console/documents': {
       id: '/_console/documents'
@@ -273,6 +292,7 @@ const ConsoleLuisRouteWithChildren = ConsoleLuisRoute._addFileChildren(
 )
 
 interface ConsoleRouteChildren {
+  ConsoleAdvancedRoute: typeof ConsoleAdvancedRoute
   ConsoleDocumentsRoute: typeof ConsoleDocumentsRoute
   ConsoleLuisRoute: typeof ConsoleLuisRouteWithChildren
   ConsoleRolesRoute: typeof ConsoleRolesRoute
@@ -280,6 +300,7 @@ interface ConsoleRouteChildren {
 }
 
 const ConsoleRouteChildren: ConsoleRouteChildren = {
+  ConsoleAdvancedRoute: ConsoleAdvancedRoute,
   ConsoleDocumentsRoute: ConsoleDocumentsRoute,
   ConsoleLuisRoute: ConsoleLuisRouteWithChildren,
   ConsoleRolesRoute: ConsoleRolesRoute,

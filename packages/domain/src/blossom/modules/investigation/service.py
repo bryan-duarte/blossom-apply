@@ -68,7 +68,11 @@ class InvestigationService:
 
     async def start_run(self, case_id: UUID, actor_id: str) -> RunAccepted:
         run = await self._open_run(case_id, RunKind.INVESTIGATION, actor_id, question=None)
-        self._launch(run, InvestigationRequestPrompt(today=_credit_union_today()).prompt_str)
+        case = await self._cases.find(case_id)
+        prompt = InvestigationRequestPrompt(
+            today=_credit_union_today(), member_language=case.language if case else None
+        )
+        self._launch(run, prompt.prompt_str)
         return RunAccepted(run_id=run.id, status=run.status)
 
     async def send_message(self, case_id: UUID, question: str, actor_id: str) -> RunAccepted:

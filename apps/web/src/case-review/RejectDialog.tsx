@@ -16,7 +16,7 @@ const NOTE_MAX = 500
 
 type Props = {
   pending: boolean
-  onReject: (reason: RejectReason, note: string) => void
+  onReject: (reason: RejectReason, note: string, evalNote: string) => void
   onClose: () => void
 }
 
@@ -24,6 +24,7 @@ export function RejectDialog({ pending, onReject, onClose }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [reason, setReason] = useState<RejectReason | null>(null)
   const [note, setNote] = useState('')
+  const [evalNote, setEvalNote] = useState('')
   const needsNote = reason === 'other'
   const canSubmit = reason !== null && (!needsNote || note.trim().length > 0)
 
@@ -33,7 +34,7 @@ export function RejectDialog({ pending, onReject, onClose }: Props) {
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
-    if (reason && canSubmit) onReject(reason, note.trim())
+    if (reason && canSubmit) onReject(reason, note.trim(), evalNote.trim())
   }
 
   return (
@@ -86,6 +87,17 @@ export function RejectDialog({ pending, onReject, onClose }: Props) {
             maxLength={NOTE_MAX}
             rows={3}
             onChange={(event) => setNote(event.target.value)}
+            className="w-full rounded-xl border border-fog px-4 py-3 text-base focus:border-navy focus:outline-none focus-visible:ring-1 focus-visible:ring-navy"
+          />
+        </label>
+        <label className="grid gap-1.5 text-sm">
+          <span className="font-semibold">{t('evalNote.label')}</span>
+          <span className="text-steel">{t('evalNote.hint')}</span>
+          <textarea
+            value={evalNote}
+            maxLength={NOTE_MAX}
+            rows={2}
+            onChange={(event) => setEvalNote(event.target.value)}
             className="w-full rounded-xl border border-fog px-4 py-3 text-base focus:border-navy focus:outline-none focus-visible:ring-1 focus-visible:ring-navy"
           />
         </label>

@@ -75,14 +75,18 @@ async def _seed_documents(engine: AsyncEngine) -> None:
         await runtime.close()
 
 
+async def seed_policies(engine: AsyncEngine) -> None:
+    await _seed_rule_set(engine)
+    await _seed_documents(engine)
+
+
 async def main() -> None:
     admin_url = make_url(str(MigrationSettings().admin_database_url))
     engine = create_async_engine(
         admin_url.set(drivername="postgresql+asyncpg", database=OPS_DATABASE)
     )
     try:
-        await _seed_rule_set(engine)
-        await _seed_documents(engine)
+        await seed_policies(engine)
     finally:
         await engine.dispose()
 

@@ -182,7 +182,9 @@ class InvestigationTools:
         top: Annotated[int, Field(ge=1, le=MAX_SEARCH_RESULTS)] = DEFAULT_SEARCH_RESULTS,
     ) -> str:
         hits = await self._policies.search(query, top)
-        return _json(hits)
+        # Leave the document UUID out: the agent cited it as a chunk id, which
+        # create_refund_request rejects.
+        return "[" + ",".join(hit.model_dump_json(exclude={"document_id"}) for hit in hits) + "]"
 
     async def create_refund_request(
         self,

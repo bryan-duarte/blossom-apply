@@ -13,3 +13,10 @@ dist/
 
 # Internal notes and plans stay on your machine, never in the repository.
 docs/
+
+# DeepEval local cache
+.deepeval/
+
+# Playwright evidence
+tests/e2e/report/
+tests/e2e/test-results/

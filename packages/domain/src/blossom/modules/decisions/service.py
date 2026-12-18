@@ -23,6 +23,8 @@ from blossom.modules.decisions.errors import (
 )
 from blossom.modules.decisions.policy import next_step
 from blossom.modules.decisions.repository import DecisionsRepository
+from blossom.modules.eval_feedback.client import EvalCandidatesClient
+from blossom.modules.eval_feedback.contract import CandidateKind, NewCandidate
 from blossom.modules.idempotency.client import IdempotencyClient
 from blossom.modules.idempotency.contract import StoredResponse
 from blossom.modules.policies.client import PoliciesClient
@@ -56,6 +58,7 @@ class DecisionsService:
         audit: AuditClient,
         repository: DecisionsRepository,
         outbox: RefundOutboxClient,
+        eval_candidates: EvalCandidatesClient,
     ) -> None:
         self._unit_of_work = unit_of_work
         self._idempotency = idempotency
@@ -65,6 +68,7 @@ class DecisionsService:
         self._audit = audit
         self._repository = repository
         self._outbox = outbox
+        self._eval_candidates = eval_candidates
 
     async def decide(
         self, actor: Actor, case_id: UUID, key: str, command: DecisionCommand
@@ -112,6 +116,7 @@ class DecisionsService:
                 raise RequestChanged()
             decision_id = await self._repository.insert(session, request, actor, command)
             await self._apply_side_effects(session, step, request, actor, command)
+            await self._queue_eval_candidate(session, request, actor, command, decision_id)
             await self._audit.record(
                 session,
                 AuditEntry(
@@ -135,6 +140,35 @@ class DecisionsService:
 
     async def list_for_case(self, case_id: UUID) -> list[DecisionView]:
         return await self._repository.list_for_case(case_id)
+
+    async def _queue_eval_candidate(
+        self,
+        session: AsyncSession,
+        request: LockedRequest,
+        actor: Actor,
+        command: DecisionCommand,
+        decision_id: UUID,
+    ) -> None:
+        """A reject or an edited reply corrects the agent, so it becomes an eval case."""
+        is_reject = command.action is DecisionAction.REJECT
+        reply_edited = command.final_reply.strip() != request.current_reply.strip()
+        if not is_reject and not reply_edited:
+            return
+        await self._eval_candidates.enqueue(
+            session,
+            NewCandidate(
+                decision_id=decision_id,
+                case_id=request.case_id,
+                refund_request_id=request.id,
+                kind=CandidateKind.REJECT if is_reject else CandidateKind.EDIT,
+                actor_id=actor.id,
+                reason_code=command.reason_code,
+                note=command.note,
+                eval_note=command.eval_note,
+                draft_reply=request.draft_reply,
+                final_reply=command.final_reply,
+            ),
+        )
 
     async def _apply_side_effects(
         self,

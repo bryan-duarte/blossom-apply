@@ -7,6 +7,7 @@ from blossom.modules.policies.contract import (
     DocumentStatus,
     DocumentType,
     EmbeddedSection,
+    PolicyChunkView,
     PolicyDocumentView,
 )
 from blossom.modules.policies.models import PolicyChunk, PolicyDocument
@@ -15,6 +16,9 @@ TS_CONFIG_BY_LANGUAGE = {"en": "english", "es": "spanish"}
 DEFAULT_LANGUAGE = "en"
 DOCUMENT_LIST_LIMIT = 100
 BACKFILL_BATCH = 50
+# The same gate as the agent search: a document waits for the second review before anyone
+# outside the admin pages reads it.
+PUBLISHED_STATUSES = (DocumentStatus.READY, DocumentStatus.READY_PARTIAL)
 
 
 class DocumentsRepository:
@@ -131,6 +135,26 @@ class DocumentsRepository:
                 await session.execute(_document_views().where(PolicyDocument.id == document_id))
             ).first()
         return _view(row[0], row[1]) if row else None
+
+    async def published_sections(self, document_id: UUID) -> list[PolicyChunkView]:
+        async with self._sessions() as session:
+            rows = await session.execute(
+                select(
+                    PolicyChunk.id, PolicyDocument.title, PolicyChunk.heading, PolicyChunk.content
+                )
+                .join(PolicyDocument, PolicyDocument.id == PolicyChunk.document_id)
+                .where(
+                    PolicyChunk.document_id == document_id,
+                    PolicyDocument.status.in_(PUBLISHED_STATUSES),
+                )
+                .order_by(PolicyChunk.ordinal)
+            )
+            return [
+                PolicyChunkView(
+                    chunk_id=chunk_id, document_title=title, heading=heading, content=content
+                )
+                for chunk_id, title, heading, content in rows
+            ]
 
 
 def _document_views() -> Select[PolicyDocument, int]:

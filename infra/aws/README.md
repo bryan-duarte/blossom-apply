@@ -6,6 +6,7 @@ The API and the worker write JSON log lines and CloudWatch Embedded Metric Forma
 |---|---|
 | `log-groups.json` | The two log groups, their retention (30 days) and their tag. |
 | `api-task-definition.json` | The Fargate task of the API (`blossom-api`), with the `awslogs` driver. |
+| `mcp-task-definition.json` | The Fargate task of the analyst MCP server (`blossom-mcp`), with the `awslogs` driver. It reads the same database URLs and keys as the API, plus `MCP_STAFF_TOKENS` and `MCP_REQUEST_STATE_KEY`. |
 | `worker-task-definition.json` | The Fargate task of the refund worker (`blossom-worker`), with the `awslogs` driver. It reads only the two `refund_worker` database URLs. |
 
 ## Before you apply
@@ -33,8 +34,11 @@ aws logs create-log-group --log-group-name blossom-api --tags project=blossom --
 aws logs put-retention-policy --log-group-name blossom-api --retention-in-days 30 --region <REGION>
 aws logs create-log-group --log-group-name blossom-worker --tags project=blossom --region <REGION>
 aws logs put-retention-policy --log-group-name blossom-worker --retention-in-days 30 --region <REGION>
+aws logs create-log-group --log-group-name blossom-mcp --tags project=blossom --region <REGION>
+aws logs put-retention-policy --log-group-name blossom-mcp --retention-in-days 30 --region <REGION>
 aws ecs register-task-definition --cli-input-json file://infra/aws/api-task-definition.json --region <REGION>
 aws ecs register-task-definition --cli-input-json file://infra/aws/worker-task-definition.json --region <REGION>
+aws ecs register-task-definition --cli-input-json file://infra/aws/mcp-task-definition.json --region <REGION>
 ```
 
 `create-log-group` sets the tag when it makes the group. To tag a group that already exists, use `aws logs tag-resource --resource-arn arn:aws:logs:<REGION>:<ACCOUNT_ID>:log-group:blossom-api --tags project=blossom`.

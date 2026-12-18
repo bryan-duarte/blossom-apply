@@ -28,6 +28,10 @@ export type DecisionView = Schema<'DecisionView'>
 export type CaseDetail = Schema<'CaseDetail'>
 export type AiUsageSummary = Schema<'AiUsageSummary'>
 export type AiUsageLine = Schema<'AiUsageLine'>
+export type ModelComparison = Schema<'ModelComparison'>
+export type VariantSummary = Schema<'VariantSummary'>
+export type StepCost = Schema<'StepCost'>
+export type AiStep = Schema<'AiStep'>
 // The API gives acknowledged_rule_change a default, so a request can leave it out.
 export type DecisionCommand = Omit<Schema<'DecisionCommand'>, 'acknowledged_rule_change'> & {
   acknowledged_rule_change?: boolean

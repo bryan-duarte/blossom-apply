@@ -3,6 +3,7 @@
   "tags": { "project": "blossom" },
   "logGroups": [
     { "logGroupName": "blossom-api", "description": "API JSON logs and EMF metric lines" },
-    { "logGroupName": "blossom-worker", "description": "Refund dispatcher JSON logs" }
+    { "logGroupName": "blossom-worker", "description": "Refund dispatcher JSON logs" },
+    { "logGroupName": "blossom-mcp", "description": "Analyst MCP server JSON logs" }
   ]
 }
