@@ -106,19 +106,31 @@ class PoliciesService:
         embeddings = await self._embeddings.embed_all(
             [f"{section.heading}\n{section.content}" for section in sections]
         )
-        if embeddings is None:
+        missing = sum(vector is None for vector in embeddings)
+        if missing:
             logger.warning(
-                "document_saved_without_embeddings", extra={"document_id": str(document_id)}
+                "document_saved_with_missing_embeddings",
+                extra={"document_id": str(document_id), "missing": missing},
             )
         embedded_sections = [
-            EmbeddedSection(
-                heading=section.heading,
-                content=section.content,
-                embedding=embeddings[position] if embeddings else None,
-            )
-            for position, section in enumerate(sections)
+            EmbeddedSection(heading=section.heading, content=section.content, embedding=vector)
+            for section, vector in zip(sections, embeddings, strict=True)
         ]
         await self._documents.save_sections(document_id, embedded_sections)
+
+    async def backfill_embeddings(self) -> int:
+        """Embed the chunks that have no vector yet. Returns how many it completed."""
+        chunks = await self._documents.chunks_without_embedding()
+        if not chunks:
+            return 0
+        vectors = await self._embeddings.embed_all([text for _, text in chunks])
+        done = {
+            chunk_id: vector
+            for (chunk_id, _), vector in zip(chunks, vectors, strict=True)
+            if vector is not None
+        }
+        await self._documents.save_embeddings(done)
+        return len(done)
 
     async def documents(self) -> list[PolicyDocumentView]:
         return await self._documents.list_documents()

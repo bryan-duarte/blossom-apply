@@ -556,7 +556,7 @@ export interface components {
          * DocumentStatus
          * @enum {string}
          */
-        DocumentStatus: "processing" | "ready" | "failed";
+        DocumentStatus: "processing" | "ready" | "ready_partial" | "failed";
         /**
          * DocumentType
          * @enum {string}

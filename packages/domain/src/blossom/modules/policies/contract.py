@@ -59,6 +59,8 @@ class SaveRuleSet(BaseModel):
 class DocumentStatus(StrEnum):
     PROCESSING = "processing"
     READY = "ready"
+    # Searchable, but some chunks have no vector yet. The backfill completes them.
+    READY_PARTIAL = "ready_partial"
     FAILED = "failed"
 
 

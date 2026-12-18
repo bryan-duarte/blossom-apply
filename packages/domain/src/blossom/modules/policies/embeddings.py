@@ -16,6 +16,8 @@ from blossom.modules.policies.models import EMBEDDING_DIMENSIONS
 
 MAX_CONCURRENT_CALLS = 4
 CALL_TIMEOUT_S = 12
+CHUNK_ATTEMPTS = 3
+RETRY_FIRST_DELAY_S = 0.5
 TOKEN_COUNT_KEY = "inputTextTokenCount"
 
 
@@ -76,8 +78,19 @@ class EmbeddingsService:
                 raise EmbeddingsUnavailable(type(exc).__name__) from exc
         return dict(payload)
 
-    async def embed_all(self, texts: list[str]) -> list[list[float]] | None:
-        try:
-            return list(await asyncio.gather(*(self.embed(text) for text in texts)))
-        except EmbeddingsUnavailable:
-            return None
+    async def embed_all(self, texts: list[str]) -> list[list[float] | None]:
+        """One vector per text, or None for a text that failed after its retries."""
+        results = await asyncio.gather(
+            *(self._embed_with_retry(text) for text in texts), return_exceptions=True
+        )
+        return [None if isinstance(result, BaseException) else result for result in results]
+
+    async def _embed_with_retry(self, text: str) -> list[float]:
+        for attempt in range(1, CHUNK_ATTEMPTS + 1):
+            try:
+                return await self.embed(text)
+            except EmbeddingsUnavailable:
+                if attempt == CHUNK_ATTEMPTS:
+                    raise
+                await asyncio.sleep(RETRY_FIRST_DELAY_S * 2 ** (attempt - 1))
+        raise AssertionError("unreachable")

@@ -2160,6 +2160,7 @@
         "enum": [
           "processing",
           "ready",
+          "ready_partial",
           "failed"
         ],
         "title": "DocumentStatus"

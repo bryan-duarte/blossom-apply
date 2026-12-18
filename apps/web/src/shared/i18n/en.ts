@@ -327,6 +327,8 @@ export const en = {
   'documents.library': 'Documents',
   'documents.readyCount': '{ready} of {total} ready',
   'documents.readyNote': 'The assistant searches this document when it checks a case.',
+  'documents.readyPartialNote':
+    'The assistant searches this document by its words now. Some sections wait for meaning search, which finishes by itself.',
   'documents.processingNote':
     'The document is being split into sections. The assistant can search it when it is ready.',
   'documents.failedNote':

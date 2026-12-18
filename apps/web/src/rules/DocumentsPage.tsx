@@ -26,6 +26,12 @@ const STATUS: Record<
     icon: 'check',
     note: t('documents.readyNote'),
   },
+  ready_partial: {
+    label: t('documents.ready'),
+    tone: 'success',
+    icon: 'check',
+    note: t('documents.readyPartialNote'),
+  },
   failed: {
     label: t('documents.failed'),
     tone: 'error',
@@ -47,7 +53,9 @@ export function DocumentsPage() {
   const [chosenId, setChosenId] = useState<string | null>(null)
   const list = documents.data ?? []
   const selected = list.find((document) => document.id === chosenId) ?? list[0]
-  const ready = list.filter((document) => document.status === 'ready').length
+  const ready = list.filter(
+    (document) => document.status === 'ready' || document.status === 'ready_partial',
+  ).length
 
   return (
     <div className="grid max-w-[1200px] gap-6 p-4 sm:p-6 lg:p-8">
