@@ -6,20 +6,24 @@ from blossom.clients.run_events import RunEventsClient
 from blossom.contracts.cases import FOLLOW_UP_STATUSES, CaseStatus
 from blossom.contracts.runs import (
     AgentExchange,
+    NewRunEvent,
     RunAccepted,
     RunEventType,
     RunKind,
     RunRecord,
+    RunStatus,
 )
 from blossom.core.db.engines import UnitOfWork
 from blossom.core.errors import Conflict
 from blossom.core.logging import get_logger
+from blossom.core.messages import message_for
 from blossom.modules.investigation.errors import CaseCannotRun, RunAlreadyActive
 from blossom.modules.investigation.prompts import FOLLOW_UP_PREFIX, INVESTIGATION_REQUEST
 from blossom.modules.investigation.runner import AgentRunner
 from blossom.modules.investigation.runs import RunsRepository
 
 RUN_INTERRUPTED = "run_interrupted"
+INTERRUPTED_TITLE = "The assistant stopped before it finished"
 
 logger = get_logger(__name__)
 
@@ -77,6 +81,16 @@ class InvestigationService:
     async def reap_stale_runs(self) -> None:
         for run in await self._runs.fail_expired(RUN_INTERRUPTED):
             logger.warning("run_interrupted", extra={"run_id": str(run.id)})
+            await self._events.append(
+                run.id,
+                NewRunEvent(
+                    type=RunEventType.RUN_FINISHED,
+                    title=INTERRUPTED_TITLE,
+                    payload={"status": RunStatus.FAILED, "reason": message_for(RUN_INTERRUPTED)},
+                ),
+            )
+            if run.kind is RunKind.FOLLOW_UP:
+                continue
             try:
                 async with self._unit_of_work.transaction() as session:
                     await self._cases.move(

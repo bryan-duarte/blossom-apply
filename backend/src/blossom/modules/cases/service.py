@@ -113,6 +113,8 @@ class CasesService:
         if case is None:
             raise CaseNotFound()
         if case.status is target:
+            if attention_reason_code is not None:
+                await self._repository.set_attention(session, case_id, attention_reason_code)
             return case
         await transition(session, case_id, case.status, target, case.version, attention_reason_code)
         return case

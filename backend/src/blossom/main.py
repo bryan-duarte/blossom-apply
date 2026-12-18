@@ -11,15 +11,20 @@ from blossom.api import cases, decisions, health, member, policies, runs
 from blossom.api.errors import install_error_handlers
 from blossom.api.rate_limit import limiter, too_many_requests
 from blossom.container import Container, build_container
-from blossom.core.logging import configure_logging
+from blossom.core.logging import configure_logging, get_logger
 from blossom.core.settings import get_settings
 
 REAPER_INTERVAL_S = 30
 
+logger = get_logger(__name__)
+
 
 async def reap_stale_runs_forever(container: Container) -> None:
     while True:
-        await container.investigation.reap_stale_runs()
+        try:
+            await container.investigation.reap_stale_runs()
+        except Exception:
+            logger.exception("reaper_failed")
         await asyncio.sleep(REAPER_INTERVAL_S)
 
 

@@ -89,10 +89,10 @@ class AgentRunner:
             async with asyncio.timeout(self._run_timeout_s):
                 await self._stream(run, prompt)
         except TimeoutError:
-            return failed("run_timed_out")
+            return self._outcomes.take(run.id) or failed("run_timed_out")
         except Exception as exc:
             logger.exception("run_failed", extra={"run_id": str(run.id)})
-            return failed(reason_for(exc))
+            return self._outcomes.take(run.id) or failed(reason_for(exc))
         recorded = self._outcomes.take(run.id)
         if recorded is not None:
             return recorded

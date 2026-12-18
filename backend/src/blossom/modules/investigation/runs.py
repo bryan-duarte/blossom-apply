@@ -13,12 +13,14 @@ from blossom.contracts.runs import (
     RunStatus,
     RunSummary,
 )
+from blossom.core.logging import get_logger
 from blossom.core.messages import message_for
 from blossom.modules.investigation.models import AgentRun
 
 LEASE = timedelta(seconds=60)
 HEARTBEAT_S = 15
 FOLLOW_UP_HISTORY_LIMIT = 50
+logger = get_logger(__name__)
 ACTIVE_STATUS_VALUES = [status.value for status in ACTIVE_RUN_STATUSES]
 
 
@@ -83,7 +85,10 @@ class RunsRepository:
     async def keep_alive(self, run_id: UUID) -> None:
         while True:
             await asyncio.sleep(HEARTBEAT_S)
-            await self._update(run_id, lease_expires_at=func.now() + LEASE)
+            try:
+                await self._update(run_id, lease_expires_at=func.now() + LEASE)
+            except Exception:
+                logger.exception("heartbeat_failed", extra={"run_id": str(run_id)})
 
     async def finish(
         self, session: AsyncSession, run_id: UUID, status: RunStatus, reason_code: str | None
@@ -141,7 +146,7 @@ class RunsRepository:
             rows = await session.scalars(
                 select(AgentRun)
                 .where(AgentRun.case_id == case_id, AgentRun.kind == RunKind.FOLLOW_UP)
-                .order_by(AgentRun.created_at)
+                .order_by(AgentRun.created_at.desc())
                 .limit(FOLLOW_UP_HISTORY_LIMIT)
             )
-            return [_record(row) for row in rows]
+            return [_record(row) for row in reversed(list(rows))]

@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from sqlalchemy import case, or_, select
+from sqlalchemy import case, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -79,3 +79,12 @@ class CasesRepository:
     async def lock(self, session: AsyncSession, case_id: UUID) -> CaseRecord | None:
         row = await session.scalar(select(Case).where(Case.id == case_id).with_for_update())
         return _record(row) if row else None
+
+    async def set_attention(
+        self, session: AsyncSession, case_id: UUID, attention_reason_code: str
+    ) -> None:
+        await session.execute(
+            update(Case)
+            .where(Case.id == case_id)
+            .values(attention_reason_code=attention_reason_code, updated_at=func.now())
+        )
