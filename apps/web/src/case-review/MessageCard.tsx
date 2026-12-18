@@ -35,12 +35,27 @@ const PERSONAL_DATA_LABELS: Record<string, string> = {
 
 const LANGUAGES = new Intl.DisplayNames(['en'], { type: 'language' })
 
+const dataName = (type: string) =>
+  PERSONAL_DATA_LABELS[type] ?? type.toLowerCase().replaceAll('_', ' ')
+
 function personalData(types: string[]): string {
   if (types.length === 0) return t('screen.piiNone')
-  const names = types.map(
-    (type) => PERSONAL_DATA_LABELS[type] ?? type.toLowerCase().replaceAll('_', ' '),
+  return t('screen.piiHid').replace('{items}', types.map(dataName).join(', '))
+}
+
+// The guardrail writes hidden data as {TYPE}. Show a plain label in its place.
+const HIDDEN_DATA = /\{([A-Z_]+)\}/g
+
+function MaskedText({ text }: { text: string }) {
+  return text.split(HIDDEN_DATA).map((part, index) =>
+    index % 2 === 1 ? (
+      <span key={index} className="rounded-md bg-navy px-1.5 text-[0.92em] text-white">
+        {t('screen.hiddenData').replace('{item}', dataName(part))}
+      </span>
+    ) : (
+      part
+    ),
   )
-  return t('screen.piiHid').replace('{items}', names.join(', '))
 }
 
 function language(code: string | null): string {
@@ -96,7 +111,11 @@ export function MessageCard({ detail }: { detail: CaseDetail }) {
         </p>
       )}
       <p className="rounded-2xl bg-clay px-4 py-3.5 leading-relaxed break-words whitespace-pre-wrap">
-        {detail.masked_message ?? t('case.messageHidden')}
+        {detail.masked_message ? (
+          <MaskedText text={detail.masked_message} />
+        ) : (
+          t('case.messageHidden')
+        )}
       </p>
       <dl className="mt-4 grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] overflow-hidden rounded-2xl border border-sand">
         {fields.map((field) => (
