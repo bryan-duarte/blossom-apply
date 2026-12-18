@@ -9,13 +9,13 @@ from blossom.contracts.refund_requests import (
     ProposalOutcome,
     Recommendation,
     RefundProposal,
-    RefundRequestView,
 )
 from blossom.contracts.refund_rules import RefundFacts, RuleEffect, RuleEvaluation
 from blossom.core.logging import get_logger
 from blossom.modules.refund_requests.errors import ProposalRejected
 from blossom.modules.refund_requests.evidence_check import EvidenceChecker
 from blossom.modules.refund_requests.repository import RefundRequestsRepository
+from blossom.modules.refund_requests.views import RefundRequestViews
 
 logger = get_logger(__name__)
 
@@ -57,11 +57,13 @@ class RefundRequestsService:
     def __init__(
         self,
         repository: RefundRequestsRepository,
+        views: RefundRequestViews,
         rules: RefundRulesClient,
         policies: PoliciesClient,
         checker: EvidenceChecker,
     ) -> None:
         self._repository = repository
+        self._views = views
         self._rules = rules
         self._policies = policies
         self._checker = checker
@@ -73,15 +75,7 @@ class RefundRequestsService:
                 request_id = await self._create_new(proposal)
             except ProposalRejected as rejection:
                 return ProposalOutcome(rejection_code=rejection.reason_code)
-        return ProposalOutcome(request=await self.view_by_id(request_id))
-
-    async def view(self, case_id: UUID) -> RefundRequestView | None:
-        request_id = await self._repository.latest_id_for_case(case_id)
-        return await self.view_by_id(request_id) if request_id else None
-
-    async def view_by_id(self, request_id: UUID) -> RefundRequestView | None:
-        active_rule_set = await self._policies.active_rule_set()
-        return await self._repository.view(request_id, active_rule_set.version)
+        return ProposalOutcome(request=await self._views.view_by_id(request_id))
 
     async def supersede_open(self, case_id: UUID) -> None:
         await self._repository.supersede_open(case_id)

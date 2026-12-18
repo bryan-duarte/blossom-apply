@@ -2,9 +2,11 @@ from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from blossom.clients.decisions import DecisionViews
 from blossom.clients.investigation import RunSummaries
+from blossom.clients.refund_requests import RefundRequestReader
+from blossom.contracts.case_detail import CaseDetail
 from blossom.contracts.cases import (
-    CaseDetail,
     CaseRecord,
     CaseStatus,
     CaseSummary,
@@ -50,9 +52,17 @@ def screening_of(case: CaseRecord) -> ScreeningView:
 
 
 class CasesService:
-    def __init__(self, repository: CasesRepository, runs: RunSummaries) -> None:
+    def __init__(
+        self,
+        repository: CasesRepository,
+        runs: RunSummaries,
+        requests: RefundRequestReader,
+        decisions: DecisionViews,
+    ) -> None:
         self._repository = repository
         self._runs = runs
+        self._requests = requests
+        self._decisions = decisions
 
     async def open(self, new_case: NewCase) -> tuple[CaseRecord, bool]:
         return await self._repository.insert_once(new_case)
@@ -66,7 +76,12 @@ class CasesService:
         return await self._repository.find(case_id)
 
     async def queue(self) -> list[CaseSummary]:
-        return [summary_of(case) for case in await self._repository.queue()]
+        cases = await self._repository.queue()
+        amounts = await self._requests.open_amounts([case.id for case in cases])
+        return [
+            summary_of(case).model_copy(update={"amount_in_question": amounts.get(case.id)})
+            for case in cases
+        ]
 
     async def detail(self, case_id: UUID) -> CaseDetail:
         case = await self._repository.find_in_scope(case_id)
@@ -80,6 +95,8 @@ class CasesService:
             screening=screening_of(case),
             attention_reason=message_for(attention_code) if attention_code else None,
             latest_run=await self._runs.latest_for_case(case_id),
+            refund_request=await self._requests.view(case_id),
+            decisions=await self._decisions.list_for_case(case_id),
         )
 
     async def move(

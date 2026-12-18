@@ -15,6 +15,8 @@ from blossom.modules.cases.repository import CasesRepository
 from blossom.modules.cases.service import CasesService
 from blossom.modules.conversations.repository import ConversationsRepository
 from blossom.modules.conversations.service import ConversationsService
+from blossom.modules.decisions.repository import DecisionsRepository
+from blossom.modules.decisions.service import DecisionsService
 from blossom.modules.guardrails.service import GuardrailsService
 from blossom.modules.idempotency.service import IdempotencyService
 from blossom.modules.intake.service import IntakeService
@@ -32,6 +34,7 @@ from blossom.modules.policies.service import PoliciesService
 from blossom.modules.refund_requests.evidence_check import EvidenceChecker
 from blossom.modules.refund_requests.repository import RefundRequestsRepository
 from blossom.modules.refund_requests.service import RefundRequestsService
+from blossom.modules.refund_requests.views import RefundRequestViews
 from blossom.modules.refund_rules.facts import RefundFactsBuilder
 from blossom.modules.refund_rules.service import RefundRulesService
 from blossom.modules.run_events.listener import RunEventsListener
@@ -67,6 +70,7 @@ class Container:
     checkpoints: Checkpoints
     run_outcomes: RunOutcomes
     agent: Any
+    decisions: DecisionsService
 
     async def close(self) -> None:
         await self.checkpoints.close()
@@ -102,13 +106,13 @@ async def build_container(settings: Settings) -> Container:
         jev_http, jev_api_key, settings.jev.model, settings.jev.timeout_s
     )
     audit = AuditService()
+    idempotency = IdempotencyService()
     guardrails = GuardrailsService(
         ai_runtime.client, settings.bedrock.guardrail_id, settings.bedrock.guardrail_version
     )
     screening = ScreeningService(typed_decisions)
     conversations = ConversationsService(ConversationsRepository(core_sessions))
     runs = RunsRepository(ops_sessions)
-    cases = CasesService(CasesRepository(ops_sessions), runs)
     policies = PoliciesService(
         ops_unit_of_work,
         session_factory(engines.ops_agent),
@@ -117,12 +121,21 @@ async def build_container(settings: Settings) -> Container:
         EmbeddingsService(ai_runtime.client, settings.bedrock.embedding_model),
         audit,
     )
+    refund_requests_repository = RefundRequestsRepository(
+        session_factory(engines.ops_agent), ops_sessions
+    )
+    refund_request_views = RefundRequestViews(refund_requests_repository, policies)
+    decisions_repository = DecisionsRepository(ops_sessions)
+    cases = CasesService(
+        CasesRepository(ops_sessions), runs, refund_request_views, decisions_repository
+    )
     members = CoreBankingClient(core_banking_http)
     refund_rules = RefundRulesService(
         RefundFactsBuilder(session_factory(engines.core_agent), cases, members)
     )
     refund_requests = RefundRequestsService(
-        RefundRequestsRepository(session_factory(engines.ops_agent), ops_sessions),
+        refund_requests_repository,
+        refund_request_views,
         refund_rules,
         policies,
         EvidenceChecker(typed_decisions),
@@ -143,13 +156,22 @@ async def build_container(settings: Settings) -> Container:
         settings.agent.run_timeout_s,
     )
     investigation = InvestigationService(ops_unit_of_work, runs, cases, runner, run_events)
+    decisions = DecisionsService(
+        ops_unit_of_work,
+        idempotency,
+        refund_request_views,
+        policies,
+        cases,
+        audit,
+        decisions_repository,
+    )
     return Container(
         settings=settings,
         engines=engines,
         core_sessions=core_sessions,
         ops_sessions=ops_sessions,
         ops_unit_of_work=ops_unit_of_work,
-        idempotency=IdempotencyService(),
+        idempotency=idempotency,
         audit=audit,
         ai_runtime=ai_runtime,
         guardrails=guardrails,
@@ -169,4 +191,5 @@ async def build_container(settings: Settings) -> Container:
         checkpoints=checkpoints,
         run_outcomes=run_outcomes,
         agent=agent,
+        decisions=decisions,
     )

@@ -1,4 +1,4 @@
-from typing import Protocol
+from typing import Any, Protocol
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -6,6 +6,8 @@ from blossom.contracts.idempotency import ClaimResult, StoredResponse
 
 
 class IdempotencyClient(Protocol):
+    def hash_body(self, body: dict[str, Any]) -> str: ...
+
     async def claim(
         self, session: AsyncSession, principal: str, key: str, body_hash: str
     ) -> ClaimResult: ...

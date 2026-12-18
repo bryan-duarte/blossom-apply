@@ -17,6 +17,9 @@ def request_hash(body: dict[str, Any]) -> str:
 
 
 class IdempotencyService:
+    def hash_body(self, body: dict[str, Any]) -> str:
+        return request_hash(body)
+
     async def claim(
         self, session: AsyncSession, principal: str, key: str, body_hash: str
     ) -> ClaimResult:

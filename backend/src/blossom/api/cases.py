@@ -6,7 +6,8 @@ from fastapi import APIRouter, Depends
 from blossom.api.actor import require_staff
 from blossom.api.deps import container_of
 from blossom.container import Container
-from blossom.contracts.cases import CaseDetail, CaseSummary
+from blossom.contracts.case_detail import CaseDetail
+from blossom.contracts.cases import CaseSummary
 
 router = APIRouter(prefix="/cases", tags=["cases"], dependencies=[Depends(require_staff)])
 

@@ -1,3 +1,4 @@
+from decimal import Decimal
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -8,6 +9,7 @@ from blossom.contracts.refund_requests import (
     OPEN_STATUSES,
     CheckView,
     CitationView,
+    LockedRequest,
     Recommendation,
     RefundProposal,
     RefundRequestView,
@@ -228,3 +230,46 @@ class RefundRequestsRepository:
             version=request.version,
             created_at=request.created_at,
         )
+
+    async def lock_latest(self, session: AsyncSession, case_id: UUID) -> LockedRequest | None:
+        request = await session.scalar(
+            select(RefundRequest)
+            .where(RefundRequest.case_id == case_id)
+            .order_by(RefundRequest.created_at.desc())
+            .limit(1)
+            .with_for_update()
+        )
+        if request is None:
+            return None
+        return LockedRequest.model_validate(request, from_attributes=True)
+
+    async def set_status(
+        self,
+        session: AsyncSession,
+        request_id: UUID,
+        expected_version: int,
+        status: RequestStatus,
+        final_reply: str,
+    ) -> bool:
+        new_version = await session.scalar(
+            update(RefundRequest)
+            .where(RefundRequest.id == request_id, RefundRequest.version == expected_version)
+            .values(
+                status=status,
+                final_reply=final_reply,
+                version=RefundRequest.version + 1,
+                updated_at=func.now(),
+            )
+            .returning(RefundRequest.version)
+        )
+        return new_version is not None
+
+    async def open_amounts(self, case_ids: list[UUID]) -> dict[UUID, Decimal]:
+        async with self._reader_sessions() as session:
+            rows = await session.execute(
+                select(RefundRequest.case_id, RefundRequest.amount).where(
+                    RefundRequest.case_id.in_(case_ids),
+                    RefundRequest.status.in_(OPEN_STATUSES),
+                )
+            )
+            return {row.case_id: row.amount for row in rows}
