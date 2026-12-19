@@ -88,33 +88,52 @@ export function MessageCard({ detail }: { detail: CaseDetail }) {
         <Icon name="shieldCheck" size={16} />
         {t('case.checks')}
       </h3>
-      <dl className="-mt-2 grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-x-6 gap-y-3 border-y border-sand py-4">
-        {fields.map((field) => (
-          <div key={field.label}>
-            <dt className="text-[13px] text-steel">{field.label}</dt>
-            <dd
-              className={`mt-0.5 font-semibold ${
-                field.tone === 'error'
-                  ? 'text-error'
-                  : field.tone === 'success'
-                    ? 'text-success'
-                    : ''
-              }`}
-            >
-              {field.value}
-            </dd>
+      {detail.status === 'screening' ? (
+        <div className="-mt-2 grid gap-3 border-y border-sand py-4" role="status">
+          <p className="text-sm text-steel">{t('case.checksRunning')}</p>
+          <div
+            aria-hidden
+            className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-x-6 gap-y-3"
+          >
+            {fields.map((field) => (
+              <div key={field.label} className="grid gap-1.5">
+                <span className="text-[13px] text-steel">{field.label}</span>
+                <span className="h-4 w-20 animate-pulse rounded-md bg-clay" />
+              </div>
+            ))}
           </div>
-        ))}
-      </dl>
-      {screening.reasons.length > 0 && (
-        <ul className="grid gap-1.5 text-sm">
-          {screening.reasons.map((reason) => (
-            <li key={reason.code} className="flex items-start gap-2">
-              <Icon name="info" size={16} className="mt-0.5 text-steel" />
-              {reason.message}
-            </li>
-          ))}
-        </ul>
+        </div>
+      ) : (
+        <>
+          <dl className="-mt-2 grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-x-6 gap-y-3 border-y border-sand py-4">
+            {fields.map((field) => (
+              <div key={field.label}>
+                <dt className="text-[13px] text-steel">{field.label}</dt>
+                <dd
+                  className={`mt-0.5 font-semibold ${
+                    field.tone === 'error'
+                      ? 'text-error'
+                      : field.tone === 'success'
+                        ? 'text-success'
+                        : ''
+                  }`}
+                >
+                  {field.value}
+                </dd>
+              </div>
+            ))}
+          </dl>
+          {screening.reasons.length > 0 && (
+            <ul className="grid gap-1.5 text-sm">
+              {screening.reasons.map((reason) => (
+                <li key={reason.code} className="flex items-start gap-2">
+                  <Icon name="info" size={16} className="mt-0.5 text-steel" />
+                  {reason.message}
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
       )}
     </Section>
   )

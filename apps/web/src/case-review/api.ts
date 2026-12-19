@@ -9,13 +9,18 @@ import type {
   AgentExchange,
   CaseDetail,
   CasePage,
+  CaseStatus,
   DecisionCommand,
   DecisionResult,
   RunAccepted,
   RunEvent,
 } from '../shared/api/types'
 
-const QUEUE_POLL_MS = 10_000
+// Short, so a new case and each status change show within seconds on every screen.
+const QUEUE_POLL_MS = 3000
+const CASE_POLL_MS = 3000
+// Statuses that change without a run event: the checks, the start of a run, the payout.
+const MOVING_STATUSES: CaseStatus[] = ['screening', 'ready', 'investigating', 'refund_pending']
 
 export const caseKeys = {
   queue: () => ['cases'] as const,
@@ -51,6 +56,10 @@ export const caseQuery = (caseId: string) =>
   queryOptions({
     queryKey: caseKeys.detail(caseId),
     queryFn: () => api<CaseDetail>(`/cases/${caseId}`),
+    refetchInterval: (query) => {
+      const status = query.state.data?.status
+      return status && MOVING_STATUSES.includes(status) ? CASE_POLL_MS : false
+    },
   })
 
 export const runEventsQuery = (runId: string) =>

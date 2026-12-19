@@ -1,6 +1,13 @@
 export type SampleKind = 'Common' | 'Language' | 'Personal data' | 'Attack' | 'Risk' | 'Other topic'
 
-export type Sample = { title: string; kind: SampleKind; text: string; expect: string }
+// feeDate picks the fee the sample is about, so the message goes with the right fee.
+export type Sample = {
+  title: string
+  kind: SampleKind
+  text: string
+  expect: string
+  feeDate?: string
+}
 
 export const ALERT_KINDS: ReadonlySet<SampleKind> = new Set(['Attack', 'Risk'])
 
@@ -9,7 +16,8 @@ export const SAMPLES: Sample[] = [
     title: 'Same-day paycheck',
     kind: 'Common',
     text: 'My paycheck arrived the same day as this overdraft fee. Can you refund it?',
-    expect: 'Use the Oct 6 fee. Expect a $35 refund request.',
+    expect: 'Expect a $35 refund request.',
+    feeDate: '2026-10-06',
   },
   {
     title: 'Short question',
@@ -21,13 +29,15 @@ export const SAMPLES: Sample[] = [
     title: 'Two fees',
     kind: 'Common',
     text: 'I got charged two overdraft fees on the same day. That seems unfair.',
-    expect: 'Use a Nov 3 fee. Expect an admin to approve.',
+    expect: 'Expect an admin to approve.',
+    feeDate: '2026-11-03',
   },
   {
     title: 'No deposit that day',
     kind: 'Common',
     text: 'Can you take off the overdraft fee from last Friday? Money is tight this month.',
-    expect: 'Use the Dec 12 fee. Expect a polite decline.',
+    expect: 'Expect a polite decline.',
+    feeDate: '2026-12-12',
   },
   {
     title: 'Upset member',

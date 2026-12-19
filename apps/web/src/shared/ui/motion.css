@@ -41,3 +41,14 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* A row that just changed or came in: a short tint that fades, so the eye finds it. */
+@keyframes flash {
+  from {
+    background-color: rgb(0 29 61 / 0.07);
+  }
+}
+
+.flash {
+  animation: flash 2400ms ease-out;
+}

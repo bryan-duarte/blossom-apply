@@ -1,10 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
-import { Link, Outlet } from '@tanstack/react-router'
-import { useState } from 'react'
+import { Link, Outlet, useRouterState } from '@tanstack/react-router'
+import { useEffect, useRef, useState } from 'react'
 import { ACTORS } from '../shared/actor/store'
 import type { AccountTransaction } from '../shared/api/types'
 import { t } from '../shared/i18n/t'
 import { useDraft } from '../shared/test-mode/draft-context'
+import { useNudge } from '../shared/test-mode/nudge-context'
 import { Avatar } from '../shared/ui/Avatar'
 import { Icon } from '../shared/ui/Icon'
 import { Logo } from '../shared/ui/Logo'
@@ -19,13 +20,33 @@ const navActive = 'bg-clay font-semibold text-navy hover:bg-clay lg:bg-white lg:
 
 export function MemberShell() {
   const draft = useDraft()
+  const { setNudge } = useNudge()
+  const account = useQuery(accountQuery)
+  const conversations = useQuery(conversationsQuery)
   const [fee, setFee] = useState<AccountTransaction | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  const main = useRef<HTMLElement>(null)
+  const pathname = useRouterState({ select: (state) => state.location.pathname })
+
+  // A new page starts at its top, with its title in view.
+  useEffect(() => {
+    main.current?.scrollTo({ top: 0 })
+    main.current?.parentElement?.scrollTo({ top: 0 })
+  }, [pathname])
+
+  // A sample message can name its fee: the first one with that date not disputed yet.
+  const disputed = new Set(conversations.data?.map((item) => item.transaction_id))
+  const sampleFee = draft.feeDate
+    ? account.data?.transactions.find(
+        (entry) => entry.refundable_fee && entry.date === draft.feeDate && !disputed.has(entry.id),
+      )
+    : undefined
 
   const ask = (transaction: AccountTransaction | null) => {
     setFee(transaction)
     setNotice(null)
     draft.setText('')
+    draft.setFeeDate(null)
     draft.setOpen(true)
   }
   const close = () => draft.setOpen(false)
@@ -34,7 +55,7 @@ export function MemberShell() {
     <AskContext value={ask}>
       <div className="h-full lg:grid lg:grid-cols-[248px_minmax(0,1fr)]">
         <MemberNav />
-        <main className="min-h-0 lg:h-full lg:overflow-auto">
+        <main ref={main} className="min-h-0 lg:h-full lg:overflow-auto">
           <div className="mx-auto grid max-w-[880px] gap-4 p-4 sm:p-6 lg:px-8 lg:py-6">
             {notice && <SentNotice text={notice} onDismiss={() => setNotice(null)} />}
             <Outlet />
@@ -43,11 +64,12 @@ export function MemberShell() {
       </div>
       {draft.isOpen && (
         <Composer
-          fee={fee}
+          fee={sampleFee ?? fee}
           onClose={close}
           onSent={() => {
             close()
             setNotice(t('member.sent'))
+            setNudge({ text: t('test.nudgeSent'), role: 'luis', path: '/luis' })
           }}
         />
       )}

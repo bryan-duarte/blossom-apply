@@ -12,9 +12,9 @@ import { Icon, type IconName } from '../shared/ui/Icon'
 import { Logo } from '../shared/ui/Logo'
 import { SignOutButton } from '../shared/ui/SignOutButton'
 
-// The rail: one icon per area, its name in a label that shows on hover and keyboard focus.
+// The rail: one icon per area with its name under it, so nobody has to guess.
 const railItem =
-  'press group relative grid size-11 flex-none place-items-center rounded-2xl text-navy/70 hover:bg-white hover:text-navy focus-visible:outline-2 focus-visible:outline-navy'
+  'press relative flex min-h-11 flex-none items-center gap-2 rounded-2xl px-3 text-navy/70 hover:bg-white hover:text-navy focus-visible:outline-2 focus-visible:outline-navy lg:w-16 lg:flex-col lg:justify-center lg:gap-1 lg:px-1 lg:py-2'
 const railActive = 'bg-white text-navy'
 
 export function ConsoleShell() {
@@ -44,7 +44,10 @@ export function ConsoleShell() {
 
 function Rail({ me }: { me: StaffMember }) {
   const queue = useQuery(queueQuery)
-  const ready = queue.data ? countInView(queue.data.counts, 'decide') : 0
+  // Cases whose turn is this person's, the same rule as the list: an admin's are the second
+  // approvals, a reviewer's the cases ready for a decision.
+  const counts = queue.data?.counts
+  const ready = counts ? countInView(counts, isAdmin(me) ? 'supervisor' : 'decide') : 0
   return (
     <nav
       aria-label="Console"
@@ -53,17 +56,33 @@ function Rail({ me }: { me: StaffMember }) {
       <span className="flex-none px-1 lg:pb-5">
         <Logo withName={false} />
       </span>
-      <RailLink to="/luis" icon="inbox" label={t('console.cases')} count={ready} />
+      <RailLink
+        to="/luis"
+        icon="inbox"
+        label={t('console.cases')}
+        short={t('console.cases')}
+        count={ready}
+      />
       {isAdmin(me) && (
         <>
           <span
             aria-hidden
             className="mx-1 h-6 w-px flex-none bg-sand lg:mx-0 lg:my-2 lg:h-px lg:w-6"
           />
-          <RailLink to="/roles" icon="shield" label={t('nav.roles')} />
-          <RailLink to="/rules" icon="sliders" label={t('nav.rules')} />
-          <RailLink to="/documents" icon="book" label={t('nav.documents')} />
-          <RailLink to="/advanced" icon="spark" label={t('nav.advanced')} />
+          <RailLink to="/roles" icon="shield" label={t('nav.roles')} short={t('nav.rolesShort')} />
+          <RailLink to="/rules" icon="sliders" label={t('nav.rules')} short={t('nav.rulesShort')} />
+          <RailLink
+            to="/documents"
+            icon="book"
+            label={t('nav.documents')}
+            short={t('nav.documentsShort')}
+          />
+          <RailLink
+            to="/advanced"
+            icon="spark"
+            label={t('nav.advanced')}
+            short={t('nav.advancedShort')}
+          />
         </>
       )}
       <div className="ml-auto flex flex-none items-center gap-1 lg:mt-auto lg:ml-0 lg:flex-col">
@@ -86,24 +105,26 @@ type RailLinkProps = {
   to: '/luis' | '/roles' | '/rules' | '/documents' | '/advanced'
   icon: IconName
   label: string
+  short: string
   count?: number
 }
 
-function RailLink({ to, icon, label, count = 0 }: RailLinkProps) {
+function RailLink({ to, icon, label, short, count = 0 }: RailLinkProps) {
   return (
-    <Link to={to} aria-label={label} className={railItem} activeProps={{ className: railActive }}>
+    <Link to={to} title={label} className={railItem} activeProps={{ className: railActive }}>
       <Icon name={icon} size={20} />
+      <span
+        aria-hidden
+        className="text-[13px] font-medium whitespace-nowrap lg:text-[11px] lg:leading-tight"
+      >
+        {short}
+      </span>
+      <span className="sr-only">{label}</span>
       {count > 0 && (
         <span className="absolute top-1 right-1 min-w-4 rounded-full bg-navy px-1 text-center text-[10px] leading-4 font-semibold text-white tabular-nums">
           {count}
         </span>
       )}
-      <span
-        aria-hidden
-        className="pointer-events-none absolute top-1/2 left-full z-30 ml-2 hidden -translate-y-1/2 rounded-full bg-navy px-3 py-1 text-[13px] font-medium whitespace-nowrap text-white opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100 lg:block"
-      >
-        {label}
-      </span>
     </Link>
   )
 }
