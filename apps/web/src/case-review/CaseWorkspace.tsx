@@ -3,11 +3,22 @@ import { Link, Outlet, useNavigate, useParams } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
 import type { CaseSummary } from '../shared/api/types'
 import { t } from '../shared/i18n/t'
+import { meQuery } from '../shared/staff/api'
 import { Button } from '../shared/ui/Button'
 import { ErrorNotice } from '../shared/ui/ErrorNotice'
 import { Icon } from '../shared/ui/Icon'
 import { queueListQuery, queueQuery } from './api'
-import { money, STATUS_LABELS, waitingFor } from './labels'
+import {
+  GROUP_OF_STATUS,
+  groupOrder,
+  groupTitle,
+  money,
+  statusLabel,
+  turnOf,
+  waitingFor,
+  type QueueGroup,
+  type Turn,
+} from './labels'
 import {
   countInView,
   filterCases,
@@ -16,6 +27,7 @@ import {
   type QueueSearch,
   type QueueView,
 } from './search'
+import { useArrivals, type Arrivals } from './useArrivals'
 
 type Props = { search: QueueSearch; onSearch: (next: Partial<QueueSearch>) => void }
 
@@ -54,6 +66,17 @@ function CaseList({ search, onSearch: update }: Props) {
   const loaded = queue.data?.pages.flatMap((page) => page.items) ?? NO_CASES
   const cases = filterCases(loaded, search)
   const newest = newestCase(cases)
+  const viewerRole = useQuery(meQuery).data?.role
+  const arrivals = useArrivals(queue.data, String(includeResolved), loaded)
+  const arrived = loaded.find(
+    (summary) => summary.id === arrivals.fresh[0] && summary.id !== params.caseId,
+  )
+  const groups = groupOrder(viewerRole)
+    .map((group) => ({
+      group,
+      items: cases.filter((summary) => GROUP_OF_STATUS[summary.status] === group),
+    }))
+    .filter((entry) => entry.items.length > 0)
 
   // When the list has cases, one is always open: the newest, unless the person chose one.
   // A change of view, risk or search moves to the newest case if the open one left the list.
@@ -136,6 +159,13 @@ function CaseList({ search, onSearch: update }: Props) {
             </label>
           </div>
         </div>
+        {arrived && (
+          <ArrivalNotice
+            summary={arrived}
+            search={search}
+            onOpen={() => arrivals.seen(arrived.id)}
+          />
+        )}
         <div
           role="group"
           aria-label={t('queue.risk')}
@@ -178,13 +208,16 @@ function CaseList({ search, onSearch: update }: Props) {
             <p className="text-sm text-steel">{t('queue.empty')}</p>
           </div>
         )}
-        <ul>
-          {cases.map((summary) => (
-            <li key={summary.id}>
-              <CaseRow summary={summary} selected={summary.id === params.caseId} />
-            </li>
-          ))}
-        </ul>
+        {groups.map(({ group, items }) => (
+          <CaseGroup
+            key={group}
+            group={group}
+            items={items}
+            viewerRole={viewerRole}
+            selectedId={params.caseId}
+            arrivals={arrivals}
+          />
+        ))}
         {queue.hasNextPage && (
           <div className="p-4">
             <Button
@@ -201,7 +234,120 @@ function CaseList({ search, onSearch: update }: Props) {
   )
 }
 
-function CaseRow({ summary, selected }: { summary: CaseSummary; selected: boolean }) {
+type CaseGroupProps = {
+  group: QueueGroup
+  items: CaseSummary[]
+  viewerRole: string | undefined
+  selectedId: string | undefined
+  arrivals: Arrivals
+}
+
+// One group of the list, named for whose turn it is, so the order of work is plain.
+function CaseGroup({ group, items, viewerRole, selectedId, arrivals }: CaseGroupProps) {
+  const turn = turnOf(items[0].status, viewerRole)
+  const titleId = `queue-group-${group}`
+  return (
+    <section aria-labelledby={titleId}>
+      <h2
+        id={titleId}
+        className="flex items-center justify-between gap-3 border-b border-sand bg-clay/40 px-4 pt-3.5 pb-2"
+      >
+        <span
+          className={`flex items-center gap-2 text-[12px] font-bold tracking-[0.04em] uppercase ${GROUP_TEXT[turn]}`}
+        >
+          <span aria-hidden className={`size-2 rounded-full ${GROUP_DOT[turn]}`} />
+          {groupTitle(group, viewerRole)}
+        </span>
+        <span className="text-[13px] font-semibold text-steel tabular-nums">{items.length}</span>
+      </h2>
+      <ul>
+        {items.map((summary) => {
+          const changes = arrivals.changes[summary.id] ?? 0
+          return (
+            <li key={summary.id}>
+              <CaseRow
+                key={changes}
+                summary={summary}
+                turn={turnOf(summary.status, viewerRole)}
+                label={statusLabel(summary.status, viewerRole)}
+                selected={summary.id === selectedId}
+                isNew={arrivals.fresh.includes(summary.id)}
+                changed={changes > 0}
+                onOpen={() => arrivals.seen(summary.id)}
+              />
+            </li>
+          )
+        })}
+      </ul>
+    </section>
+  )
+}
+
+const GROUP_TEXT: Record<Turn, string> = {
+  you: 'text-navy',
+  working: 'text-navy',
+  waiting: 'text-steel',
+  person: 'text-steel',
+  done: 'text-steel',
+}
+
+const GROUP_DOT: Record<Turn, string> = {
+  you: 'bg-terracotta',
+  working: 'bg-navy animate-pulse',
+  waiting: 'hidden',
+  person: 'hidden',
+  done: 'hidden',
+}
+
+// Only a turn that matters now gets a chip; the rest is plain text.
+const CHIP: Record<Turn, string> = {
+  you: 'font-semibold text-navy',
+  working: 'rounded-full border border-navy px-2 font-semibold text-navy',
+  waiting: 'text-graphite',
+  person: 'text-graphite',
+  done: 'text-graphite',
+}
+
+type ArrivalNoticeProps = { summary: CaseSummary; search: QueueSearch; onOpen: () => void }
+
+// A case that came in while the list was open. The list does not move under the cursor.
+function ArrivalNotice({ summary, search, onOpen }: ArrivalNoticeProps) {
+  return (
+    <div
+      role="status"
+      className="slide-up flex items-center gap-3 rounded-2xl bg-navy px-3.5 py-2.5 text-white"
+    >
+      <span aria-hidden className="size-2 flex-none animate-pulse rounded-full bg-white/70" />
+      <span className="grid min-w-0 flex-1 text-sm leading-snug">
+        <span className="truncate font-semibold">
+          {t('queue.arrived').replace('{subject}', summary.subject)}
+        </span>
+        <span className="text-white/75">{t('queue.arrivedHint')}</span>
+      </span>
+      <Link
+        to="/luis/cases/$caseId"
+        params={{ caseId: summary.id }}
+        search={search}
+        onClick={onOpen}
+        className="press flex min-h-9 flex-none items-center rounded-full bg-white px-4 text-sm font-semibold text-navy hover:bg-white/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+      >
+        {t('queue.open')}
+      </Link>
+    </div>
+  )
+}
+
+type CaseRowProps = {
+  summary: CaseSummary
+  turn: Turn
+  label: string
+  selected: boolean
+  isNew: boolean
+  changed: boolean
+  onOpen: () => void
+}
+
+function CaseRow({ summary, turn, label, selected, isNew, changed, onOpen }: CaseRowProps) {
   const amount = Number(summary.amount_in_question ?? 0)
   const row = useRef<HTMLAnchorElement>(null)
   // The open case can be far down the list, as when the newest one opens by itself.
@@ -214,25 +360,37 @@ function CaseRow({ summary, selected }: { summary: CaseSummary; selected: boolea
       to="/luis/cases/$caseId"
       params={{ caseId: summary.id }}
       search={(previous: QueueSearch) => previous}
+      onClick={onOpen}
       aria-current={selected || undefined}
-      className={`grid gap-1 border-b border-sand px-4 py-3.5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-navy ${
+      className={`grid gap-1.5 border-b border-sand px-4 py-3.5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-navy ${
         selected ? 'bg-clay' : 'hover:bg-clay/50'
-      }`}
+      } ${changed || isNew ? 'flash' : ''}`}
     >
       <span className="flex items-baseline justify-between gap-3">
-        <span className="truncate font-semibold tracking-[-0.01em]">{summary.subject}</span>
+        <span className="flex min-w-0 items-center gap-2">
+          <span className="truncate font-semibold tracking-[-0.01em]">{summary.subject}</span>
+          {isNew && (
+            <span className="flex-none rounded-full bg-navy px-2 text-[11px] leading-5 font-semibold text-white">
+              {t('queue.new')}
+            </span>
+          )}
+        </span>
         {amount > 0 && (
           <span className="flex-none font-semibold tabular-nums">
             {money(summary.amount_in_question ?? '0')}
           </span>
         )}
       </span>
-      <span className="flex flex-wrap items-center gap-x-1.5 text-[13px] text-steel">
+      <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-steel">
+        <span className={`inline-flex items-center gap-1.5 text-xs leading-5 ${CHIP[turn]}`}>
+          {turn === 'working' && (
+            <span aria-hidden className="size-1.5 animate-pulse rounded-full bg-navy" />
+          )}
+          {label}
+        </span>
         <span>{summary.member_label}</span>
         <span aria-hidden>·</span>
         <span className="tabular-nums">{waitingFor(summary.waiting_since)}</span>
-        <span aria-hidden>·</span>
-        <span className="text-graphite">{STATUS_LABELS[summary.status]}</span>
         {summary.risk_level === 'high' && (
           <span className="flex items-center gap-1 font-medium text-error">
             <Icon name="alert" size={13} />

@@ -13,12 +13,15 @@ import { AgentChat } from './AgentChat'
 import { caseQuery, useRunAgain } from './api'
 import { DecisionBar } from './DecisionBar'
 import { TransactionList } from './EvidencePanel'
-import { canDecide, money, STATUS_LABELS, STATUS_TONES, waitingFor } from './labels'
+import { FlowStrip } from './FlowStrip'
+import { canDecide, elapsed, money, statusLabel, turnOf, TURN_TONES, waitingFor } from './labels'
 import { MessageCard } from './MessageCard'
 import { ReplyEditor } from './ReplyEditor'
 import { RuleChecklist } from './RuleChecklist'
 import { RunDetails } from './RunDetails'
 import { RunTimeline } from './RunTimeline'
+import { NextCaseLink } from './NextCaseLink'
+import { useNow } from './useNow'
 import { useRunEvents } from './useRunEvents'
 
 const NEEDS_ATTENTION: CaseStatus[] = ['manual_review', 'blocked', 'needs_triage', 'ready']
@@ -61,11 +64,13 @@ function CaseView({ detail }: { detail: CaseDetail }) {
 type LayoutProps = { detail: CaseDetail; tabs: Tab[]; rail: ReactNode; railFooter?: ReactNode }
 
 function CaseLayout({ detail, tabs, rail, railFooter }: LayoutProps) {
+  const viewerRole = useQuery(meQuery).data?.role
   return (
     <article className="fade-in min-[1360px]:grid min-[1360px]:h-full min-[1360px]:grid-cols-[minmax(0,1fr)_400px]">
       <div className="min-w-0 min-[1360px]:overflow-auto">
         <div className="grid gap-6 px-5 pt-6 pb-10 sm:px-8">
           <CaseHeader detail={detail} />
+          <FlowStrip detail={detail} viewerRole={viewerRole} />
           <CaseTabs tabs={tabs} />
         </div>
       </div>
@@ -232,31 +237,17 @@ function OpenCase({ detail }: { detail: CaseDetail }) {
 
 function StatusPanel({ detail }: { detail: CaseDetail }) {
   const runAgain = useRunAgain(detail.id)
+  const viewerRole = useQuery(meQuery).data?.role
   const isWorking = detail.latest_run?.is_active ?? false
   const status = (
     <span className="justify-self-start">
-      <Badge tone={STATUS_TONES[detail.status]}>{STATUS_LABELS[detail.status]}</Badge>
+      <Badge tone={TURN_TONES[turnOf(detail.status, viewerRole)]}>
+        {statusLabel(detail.status, viewerRole)}
+      </Badge>
     </span>
   )
   if (isWorking || !NEEDS_ATTENTION.includes(detail.status)) {
-    return (
-      <div role="status" className="grid gap-5">
-        {status}
-        <div className="flex items-center gap-4">
-          <Illustration name="assistant-orb" size="xs" priority />
-          <div className="grid gap-0.5">
-            <p className="font-semibold">{t('case.working')}</p>
-            <p className="text-sm text-steel">{t('case.workingHint')}</p>
-          </div>
-        </div>
-        <div aria-hidden className="space-y-2.5">
-          <div className="h-8 w-1/2 animate-pulse rounded-xl bg-clay" />
-          {['w-4/5', 'w-3/5', 'w-2/3'].map((width) => (
-            <div key={width} className={`h-3 animate-pulse rounded-lg bg-clay ${width}`} />
-          ))}
-        </div>
-      </div>
-    )
+    return <RunningPanel detail={detail} status={status} />
   }
   return (
     <div className="grid gap-5">
@@ -293,12 +284,62 @@ function StatusPanel({ detail }: { detail: CaseDetail }) {
   )
 }
 
+// While the checks or the assistant work: what runs now, each step so far, and that the
+// person has nothing to do yet.
+function RunningPanel({ detail, status }: { detail: CaseDetail; status: ReactNode }) {
+  const run = detail.latest_run?.is_active ? detail.latest_run : null
+  const now = useNow(run !== null)
+  if (!run && turnOf(detail.status, undefined) === 'done') {
+    return (
+      <div className="grid gap-5">
+        {status}
+        <p className="text-[22px] leading-snug font-semibold tracking-[-0.02em]">
+          {t('case.done')}
+        </p>
+      </div>
+    )
+  }
+  const title =
+    detail.status === 'screening'
+      ? t('case.screeningTitle')
+      : run
+        ? t('case.runningTitle')
+        : t('case.waitingRun')
+  return (
+    <div role="status" className="grid gap-5">
+      {status}
+      <div className="flex items-start gap-4">
+        <Illustration name="assistant-orb" size="xs" priority />
+        <div className="grid gap-1">
+          <p className="text-[22px] leading-snug font-semibold tracking-[-0.02em]">{title}</p>
+          {run && (
+            <p className="text-sm text-steel tabular-nums">
+              {t('case.runningSince').replace('{time}', elapsed(run.started_at, now))}
+            </p>
+          )}
+        </div>
+      </div>
+      {run && (
+        <div className="border-t border-sand pt-5">
+          <RunTimeline key={run.id} run={run} />
+        </div>
+      )}
+      <p className="border-t border-sand pt-4 text-sm leading-relaxed text-steel">
+        {t('case.runningHint')}
+      </p>
+    </div>
+  )
+}
+
 function RequestCase({ detail, request }: { detail: CaseDetail; request: RefundRequestView }) {
   const me = useQuery(meQuery)
+  const viewerRole = me.data?.role
   const [reply, setReply] = useState(request.final_reply ?? request.draft_reply)
   const mayDecide = me.data ? canDecide(me.data.role, request) : false
   const isDone = DECIDED.includes(detail.status)
   const note = isDone ? decidedNote(detail.decisions) : decisionNote(request, mayDecide)
+  const lastDecision = detail.decisions.at(-1)
+  const decidedByViewer = !mayDecide && lastDecision?.actor_role === viewerRole
 
   const tabs: Tab[] = [
     {
@@ -362,7 +403,10 @@ function RequestCase({ detail, request }: { detail: CaseDetail; request: RefundR
 
   const rail = (
     <>
-      <Recommendation request={request} status={detail.status} />
+      <Recommendation request={request} status={detail.status} viewerRole={viewerRole} />
+      {(request.requires_supervisor || detail.decisions.length > 0) && (
+        <ApprovalChain request={request} decisions={detail.decisions} viewerRole={viewerRole} />
+      )}
       <Section
         title={t('case.reply')}
         description={mayDecide ? t('case.replyNote') : t('case.replyReadOnly')}
@@ -376,19 +420,28 @@ function RequestCase({ detail, request }: { detail: CaseDetail; request: RefundR
       </Section>
     </>
   )
-  const footer = (
-    <>
-      <p className="flex items-start gap-2 text-sm text-steel">
-        <Icon name="info" size={16} className="mt-0.5 flex-none" />
-        {note}
-      </p>
-      {mayDecide && <DecisionBar caseId={detail.id} request={request} reply={reply} />}
-    </>
-  )
+  const footer =
+    decidedByViewer && lastDecision ? (
+      <DecisionDone detail={detail} request={request} decidedAt={lastDecision.created_at} />
+    ) : (
+      <>
+        <p className="flex items-start gap-2 text-sm text-steel">
+          <Icon name="info" size={16} className="mt-0.5 flex-none" />
+          {note}
+        </p>
+        {mayDecide && <DecisionBar caseId={detail.id} request={request} reply={reply} />}
+      </>
+    )
   return <CaseLayout detail={detail} tabs={tabs} rail={rail} railFooter={footer} />
 }
 
-function Recommendation({ request, status }: { request: RefundRequestView; status: CaseStatus }) {
+type RecommendationProps = {
+  request: RefundRequestView
+  status: CaseStatus
+  viewerRole: string | undefined
+}
+
+function Recommendation({ request, status, viewerRole }: RecommendationProps) {
   const isRefund = request.recommendation === 'refund'
   const percent = Math.round(request.agent_confidence * PERCENT)
   const passed = request.rule_results.filter((check) => check.effect === 'pass').length
@@ -408,13 +461,15 @@ function Recommendation({ request, status }: { request: RefundRequestView; statu
     },
     {
       label: t('case.factApprover'),
-      value: request.requires_supervisor ? t('role.supervisor') : t('role.luis'),
+      value: request.requires_supervisor ? t('case.approverBoth') : t('role.luis'),
     },
   ]
   return (
     <section aria-labelledby="recommendation-title" className="grid gap-4">
       <span className="justify-self-start">
-        <Badge tone={STATUS_TONES[status]}>{STATUS_LABELS[status]}</Badge>
+        <Badge tone={TURN_TONES[turnOf(status, viewerRole)]}>
+          {statusLabel(status, viewerRole)}
+        </Badge>
       </span>
       <div className="grid gap-2">
         <h2
@@ -547,5 +602,156 @@ function History({ decisions }: { decisions: DecisionView[] }) {
         </ol>
       )}
     </Section>
+  )
+}
+
+type ChainStep = {
+  key: string
+  label: string
+  meta: string
+  state: 'done' | 'rejected' | 'you' | 'next'
+}
+
+// Who did what on this request, and who acts next. Each person sees the same chain.
+function ApprovalChain({
+  request,
+  decisions,
+  viewerRole,
+}: {
+  request: RefundRequestView
+  decisions: DecisionView[]
+  viewerRole: string | undefined
+}) {
+  const steps: ChainStep[] = [
+    {
+      key: 'assistant',
+      label:
+        request.recommendation === 'refund'
+          ? t('chain.suggested').replace('{amount}', money(request.amount))
+          : t('chain.suggestedDecline'),
+      meta: WHEN.format(new Date(request.created_at)),
+      state: 'done',
+    },
+    ...decisions.map((decision): ChainStep => {
+      const approved = decision.action === 'approve'
+      return {
+        key: decision.id,
+        label: t(approved ? 'chain.approved' : 'chain.rejected').replace(
+          '{role}',
+          ROLE_LABELS[decision.actor_role],
+        ),
+        meta: WHEN.format(new Date(decision.created_at)),
+        state: approved ? 'done' : 'rejected',
+      }
+    }),
+  ]
+  if (request.status === 'pending_review') {
+    const yours = viewerRole === 'luis'
+    steps.push({
+      key: 'reviewer',
+      label: t('chain.reviewer'),
+      meta: yours ? t('chain.you') : t('chain.next'),
+      state: yours ? 'you' : 'next',
+    })
+  }
+  if (
+    request.requires_supervisor &&
+    ['pending_review', 'awaiting_supervisor'].includes(request.status)
+  ) {
+    const yours = request.status === 'awaiting_supervisor' && viewerRole === 'supervisor'
+    steps.push({
+      key: 'admin',
+      label: t('chain.admin'),
+      meta: yours ? t('chain.you') : t('chain.next'),
+      state: yours ? 'you' : 'next',
+    })
+  }
+  return (
+    <Section title={t('chain.title')}>
+      <ol className="grid">
+        {steps.map((step, index) => (
+          <li key={step.key} className="grid grid-cols-[24px_minmax(0,1fr)_auto] gap-x-3">
+            <span className="flex flex-col items-center">
+              <span
+                className={`grid size-6 flex-none place-items-center rounded-full ${CHAIN_DOT[step.state]}`}
+              >
+                {step.state === 'done' && <Icon name="check" size={13} strokeWidth={3} />}
+                {step.state === 'rejected' && <Icon name="x" size={13} strokeWidth={3} />}
+              </span>
+              {index < steps.length - 1 && <span aria-hidden className="w-px flex-1 bg-sand" />}
+            </span>
+            <span
+              className={`pb-4 text-sm ${
+                step.state === 'you'
+                  ? 'font-semibold text-navy'
+                  : step.state === 'next'
+                    ? 'text-steel'
+                    : 'font-medium'
+              }`}
+            >
+              {step.label}
+            </span>
+            <span className="text-[13px] text-steel tabular-nums">{step.meta}</span>
+          </li>
+        ))}
+      </ol>
+    </Section>
+  )
+}
+
+const CHAIN_DOT: Record<ChainStep['state'], string> = {
+  done: 'bg-success text-white',
+  rejected: 'bg-error text-white',
+  you: 'border-2 border-terracotta bg-white',
+  next: 'border-2 border-sand bg-white',
+}
+
+const TIME = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' })
+
+// After this person decided: what the decision did, and the next case to open.
+function DecisionDone({
+  detail,
+  request,
+  decidedAt,
+}: {
+  detail: CaseDetail
+  request: RefundRequestView
+  decidedAt: string
+}) {
+  const amount = money(request.amount)
+  const rejected = detail.decisions.at(-1)?.action === 'reject'
+  let title = t('done.rejectedTitle')
+  let body = t('done.rejectedBody')
+  if (detail.status === 'awaiting_supervisor') {
+    title = t('done.escalatedTitle')
+    body = t('done.escalatedBody')
+  } else if (!rejected && request.recommendation === 'decline') {
+    title = t('flow.reply')
+  } else if (!rejected && detail.status === 'refund_pending') {
+    title = t('done.pendingTitle')
+    body = t('done.pendingBody').replace('{amount}', amount)
+  } else if (!rejected) {
+    title = t('done.refundedTitle')
+    body = t('done.refundedBody').replace('{amount}', amount)
+  }
+  return (
+    <div className="grid gap-4">
+      <div
+        role="status"
+        className="slide-up flex items-start gap-3 rounded-2xl bg-navy p-4 text-white"
+      >
+        <span className="grid size-8 flex-none place-items-center rounded-full bg-success">
+          <Icon name="check" size={16} strokeWidth={2.6} />
+        </span>
+        <span className="grid gap-1">
+          <span className="font-semibold">{title}</span>
+          <span className="text-sm leading-relaxed text-white/80">{body}</span>
+          <span className="text-[13px] text-white/60">
+            {t('done.at').replace('{time}', TIME.format(new Date(decidedAt)))}
+          </span>
+        </span>
+      </div>
+      <NextCaseLink currentId={detail.id} />
+    </div>
   )
 }

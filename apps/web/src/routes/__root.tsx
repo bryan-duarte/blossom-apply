@@ -4,6 +4,7 @@ import { ActorProvider } from '../shared/actor/ActorContext'
 import { useActor } from '../shared/actor/context'
 import { SIGN_IN_PATH } from '../shared/session/store'
 import { DraftProvider } from '../shared/test-mode/draft'
+import { NudgeProvider } from '../shared/test-mode/nudge'
 import { TestRibbon } from '../shared/test-mode/TestRibbon'
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
@@ -16,10 +17,12 @@ function RootLayout() {
   return (
     <ActorProvider>
       <DraftProvider>
-        <div className="flex h-dvh flex-col">
-          {!onSignIn && <TestRibbon />}
-          <Product />
-        </div>
+        <NudgeProvider>
+          <div className="flex h-dvh flex-col">
+            {!onSignIn && <TestRibbon />}
+            <Product />
+          </div>
+        </NudgeProvider>
       </DraftProvider>
     </ActorProvider>
   )

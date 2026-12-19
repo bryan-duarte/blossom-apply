@@ -17,7 +17,8 @@ export async function signIn(page: Page, persona: Persona): Promise<void> {
   const passwordField = page.getByRole('textbox', { name: 'Password' })
   await passwordField.fill(password)
   await passwordField.press('Enter')
-  await page.waitForURL(/\/luis/)
+  // A fresh browser starts as Ana, where the demo flow starts.
+  await page.waitForURL(/\/(ana|luis)/)
   await page.getByRole('radio', { name: persona }).click()
   await expect(page.getByRole('radio', { name: persona })).toBeChecked()
 }

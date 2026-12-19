@@ -3,6 +3,7 @@ import { ApiError } from '../shared/api/http'
 import { newIdempotencyKey } from '../shared/api/idempotency'
 import type { DecisionCommand, RefundRequestView, RejectReason } from '../shared/api/types'
 import { t } from '../shared/i18n/t'
+import { useNudge } from '../shared/test-mode/nudge-context'
 import { Button } from '../shared/ui/Button'
 import { ErrorNotice } from '../shared/ui/ErrorNotice'
 import { Icon, type IconName } from '../shared/ui/Icon'
@@ -44,6 +45,7 @@ function primaryLabel(action: PrimaryAction, amount: string): string {
 export function DecisionBar({ caseId, request, reply }: Props) {
   const action = primaryAction(request)
   const decision = useDecision(caseId)
+  const { setNudge } = useNudge()
   const pendingKey = useRef<string | null>(null)
   const [rejecting, setRejecting] = useState(false)
   const [acknowledged, setAcknowledged] = useState(false)
@@ -60,9 +62,18 @@ export function DecisionBar({ caseId, request, reply }: Props) {
         body: { ...body, request_id: request.id, expected_version: request.version },
       },
       {
-        onSuccess: () => {
+        onSuccess: (result) => {
           pendingKey.current = null
           setRejecting(false)
+          setNudge(
+            result.case_status === 'awaiting_supervisor'
+              ? {
+                  text: t('test.nudgeEscalated'),
+                  role: 'supervisor',
+                  path: `/luis/cases/${caseId}`,
+                }
+              : { text: t('test.nudgeDecided'), role: 'member', path: '/ana/requests' },
+          )
         },
         onError: (error) => {
           if (!mayHaveBeenSaved(error)) pendingKey.current = null
